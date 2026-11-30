@@ -33,7 +33,7 @@
         <archunit.version>1.5.1</archunit.version>
         <jqwik.version>1.10.2</jqwik.version>
         <wiremock.version>3.13.2</wiremock.version>
-        <rest-assured.version>6.3.0</rest-assured.version>
+        <rest-assured.version>7.0.0</rest-assured.version>
         <!-- Rate limiting and the distributed lock for the nightly demo reset (A5). Released more than two weeks
              before they were added (2026-11-24): bucket4j 8.22.0 on 2026-11-03, ShedLock 7.11.0 on 2026-11-07. -->
         <bucket4j.version>8.22.0</bucket4j.version>
