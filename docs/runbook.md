@@ -171,7 +171,8 @@ Needs Terraform 1.11 or newer (CI uses 1.17.3), AWS CLI v2 and jq, and credentia
 6. **Database role**: `scripts/aws/db-bootstrap.sh` (creates `ledgerline_app` and database `ledgerline`; idempotent).
 7. **Pipeline**: copy `terraform output github_actions_variables` into the repository's Actions variables (not
    secrets: none of them is secret). Then run the Deploy workflow by hand once (Actions, Deploy, Run workflow on main).
-   Until then the service has no image to run and its events show pull errors; that is expected.
+   Until then the service has no image to run and its events show pull errors for the `initial` tag; that is expected,
+   and that first deploy does not roll back to it on failure.
 
 #### Everyday operations
 

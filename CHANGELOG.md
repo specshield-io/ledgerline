@@ -44,6 +44,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - AWS deploy role: it trusted the old OIDC subject format (`repo:owner/name`), but this repository issues immutable
   subject claims (`repo:owner@<id>/name@<id>`), so the first deploy could not assume the role. The subject prefix is now a
   variable (`github_oidc_subject_prefix`) set to the repository's immutable form.
+- Deploy workflow, first deploy: it waited for the whole service to be stable, which the failing placeholder deployment
+  (Terraform's `initial` image tag, never pushed) prevented, and then "rolled back" to that placeholder. It now waits for
+  its own deployment (up to 20 minutes) and rolls back only to a revision whose image exists in ECR.
 - Deploy workflow: the image build is retried up to 3 times, because Maven Central can rate-limit shared runners (HTTP 429).
 - AWS deploy role: added `ecr:DescribeRepositories`, which the Deploy workflow uses to look up the repository URI.
 - Terraform no longer shows a change to the RDS parameter group on every plan (`rds.force_ssl` is applied on reboot).
