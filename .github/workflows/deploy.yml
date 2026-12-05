@@ -70,7 +70,14 @@ jobs:
           fi
           aws ecr get-login-password | docker login --username AWS --password-stdin "${repo_uri%%/*}"
           version=$(git describe --tags --always)
-          docker build --platform linux/amd64 --build-arg GIT_SHA="$GIT_SHA" --build-arg APP_VERSION="$version" -t "$image" .
+          # Maven Central sometimes rate-limits shared runners (HTTP 429); retry the build before failing the deploy.
+          for attempt in 1 2 3; do
+            docker build --platform linux/amd64 --build-arg GIT_SHA="$GIT_SHA" --build-arg APP_VERSION="$version" \
+              -t "$image" . && break
+            [ "$attempt" -lt 3 ] || { echo "::error::Image build failed 3 times"; exit 1; }
+            echo "::warning::Image build attempt ${attempt} failed; retrying in $((attempt * 30)) s"
+            sleep $((attempt * 30))
+          done
           docker push "$image"
 
       # Copy of the service's current task definition with only the image changed. Terraform owns everything else
