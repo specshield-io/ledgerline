@@ -177,9 +177,14 @@ variable "db_bootstrap_image" {
 
 # ---- Deploys ----
 
-variable "github_repository" {
-  description = "owner/name of the repository whose main branch may deploy this app."
+variable "github_oidc_subject_prefix" {
+  description = "Start of the GitHub OIDC token's sub claim for the repository whose main branch may deploy this app: \"repo:owner/name\", or \"repo:owner@<id>/name@<id>\" when the repository uses immutable subject claims."
   type        = string
+
+  validation {
+    condition     = startswith(var.github_oidc_subject_prefix, "repo:") && !endswith(var.github_oidc_subject_prefix, ":")
+    error_message = "Use the form repo:owner/name or repo:owner@<id>/name@<id>, without the :ref part."
+  }
 }
 
 variable "github_oidc_provider_arn" {

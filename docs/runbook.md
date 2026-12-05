@@ -150,7 +150,9 @@ Needs Terraform 1.11 or newer (CI uses 1.17.3), AWS CLI v2 and jq, and credentia
    cd infra/bootstrap && terraform init && terraform apply -var state_bucket_name=specshield-terraform-state-<account id>
    ```
 2. **Inputs**: in `infra/envs/prod`, copy `backend.hcl.example` to `backend.hcl` and `terraform.tfvars.example` to
-   `terraform.tfvars` (both git-ignored), fill in the bucket, `domain` and `alert_email`.
+   `terraform.tfvars` (both git-ignored), fill in the bucket, `domain` and `alert_email`. For a fork, also set
+   `github_oidc_subject_prefix` to what `gh api repos/<owner>/<name>/actions/oidc/customization/sub` shows
+   (`sub_claim_prefix` when `use_immutable_subject` is true, otherwise `repo:<owner>/<name>`).
 3. **Certificate first** (the apply waits for DNS validation):
    ```bash
    terraform init -backend-config=backend.hcl

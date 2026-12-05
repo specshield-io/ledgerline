@@ -15,6 +15,14 @@ variable "github_repository" {
   default     = "specshield-io/ledgerline"
 }
 
+# The repository issues immutable subject claims (owner and repository IDs in the sub claim, so a deleted and re-created
+# repository of the same name cannot deploy). See it with: gh api repos/<owner>/<name>/actions/oidc/customization/sub
+variable "github_oidc_subject_prefix" {
+  description = "Start of the sub claim of the repository's GitHub OIDC tokens, without the :ref part."
+  type        = string
+  default     = "repo:specshield-io@317316025/ledgerline@1468809285"
+}
+
 variable "create_github_oidc_provider" {
   description = "Create the account's GitHub OIDC provider. Set false if the account already has one."
   type        = bool

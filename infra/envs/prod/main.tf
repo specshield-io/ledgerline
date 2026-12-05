@@ -82,8 +82,8 @@ module "ledgerline" {
   db_password_parameter = "db-password"
   db_master_secret_arn  = module.database.master_secret_arn
 
-  github_repository        = var.github_repository
-  github_oidc_provider_arn = local.github_oidc_provider_arn
+  github_oidc_subject_prefix = var.github_oidc_subject_prefix
+  github_oidc_provider_arn   = local.github_oidc_provider_arn
 }
 
 # ---- GitHub Actions OIDC provider (one per AWS account) ----------------------------------------------------------
