@@ -291,5 +291,5 @@ ledgerline:
         password-hash: ${LEDGERLINE_VIEWER_PASSWORD_HASH:}
         role: VIEWER
   rate-limit:
-    # Comma-separated CIDRs of the Fly.io / Cloudflare proxies in front of the app. Unset: X-Forwarded-For ignored.
+    # Comma-separated CIDRs of the proxies in front of the app (load balancer, Caddy, Cloudflare). Unset: X-Forwarded-For ignored.
     trusted-proxies: ${LEDGERLINE_TRUSTED_PROXIES:}

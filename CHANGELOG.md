@@ -8,6 +8,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- Production stack for a single server, `docker-compose.prod.yml`: Caddy with automatic HTTPS in front of the app,
+  PostgreSQL 17 on an internal network, a daily `pg_dump` with retention, read-only root filesystem, dropped
+  capabilities and log rotation. Configuration template in `deploy/prod.env.example`; procedures in the runbook.
+- CI job `container` (HOST-T01..T03, `scripts/container-check.sh`): the production image under that compose file is
+  healthy within 60 s, runs as UID 10001 with a read-only root filesystem, and is under 300 MB.
+
+### Changed
+
+- The image ships a JVM AOT cache recorded at build time, which roughly halves startup (6.3 s to 3.3 s at 1 vCPU,
+  76 s to 39 s at 0.25 vCPU, measured locally; see the runbook). The jar is now extracted as `app.jar` plus `lib/`
+  and started with `java -jar`, and the image carries the OCI `revision` and `version` labels.
+- README limitations: the CodeQL alert is fixed, so the evidence file reports `codeql: pass`.
+
 ### Security
 
 - The webhook signature verifier feeds the timestamp prefix and the raw body to the HMAC separately instead of
@@ -16,10 +31,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Request methods and URIs are sanitised before they are logged (non-printable characters replaced, length
   capped at 512), so a crafted request cannot forge log lines in the plain-text log format (CodeQL
   `java/log-injection`, alerts #9 and #10).
-
-### Changed
-
-- README limitations: the CodeQL alert is fixed, so the evidence file reports `codeql: pass`.
 
 ## [1.0.0] - 2026-11-24
 

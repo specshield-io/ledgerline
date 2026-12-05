@@ -10,17 +10,37 @@ Contents: [Deploy](#deploy) · [Reset the demo data](#reset-the-demo-data) ·
 
 ## Deploy
 
-The service is one container image (API and console) plus PostgreSQL 17. The repository has no deployment
-manifest for a hosting provider; the steps below apply to any container platform.
+The service is one container image (API and console) plus PostgreSQL 17. The steps below apply to any container
+platform; for a single server, the repository includes a ready stack ([Single server](#single-server-docker-composeprodyml)).
+There is no manifest for a specific cloud provider yet.
 
 ### 1. Build the image
 
 ```bash
-docker build --build-arg GIT_SHA=$(git rev-parse --short HEAD) -t ledgerline-api:$(git rev-parse --short HEAD) .
+docker build --build-arg GIT_SHA=$(git rev-parse --short HEAD) --build-arg APP_VERSION=1.0.0 \
+  -t ledgerline-api:$(git rev-parse --short HEAD) .
 ```
 
 The build runs `./mvnw package` inside the image (tests run in CI, not in the image build). CI scans the same
-image with Trivy and fails on any CRITICAL vulnerability (LL-N05).
+image with Trivy and fails on any CRITICAL vulnerability (LL-N05), and runs it under the production compose file
+(HOST-T01..T03: healthy within 60 s, UID 10001, read-only root filesystem, under 300 MB).
+
+What the image does for production:
+
+- Runs as UID 10001 and needs only `/tmp` writable: run it with a read-only root filesystem and a tmpfs on `/tmp`.
+- Has no `HEALTHCHECK`; the platform checks `GET /actuator/health` (compose healthcheck, load balancer target group).
+- Carries the OCI labels `org.opencontainers.image.revision` (`GIT_SHA`) and `.version` (`APP_VERSION`).
+- Ships a **JVM AOT cache** (Java 25, the successor of CDS), recorded by a training start during the build, which
+  roughly halves startup. Measured with `docker run --cpus` on an Apple silicon laptop (Colima), time to Spring's
+  "Started" line, mean of 2 to 3 runs:
+
+  | CPU limit | Without the cache | With the cache |
+  |---|---|---|
+  | 1 vCPU | 6.3 s | 3.3 s |
+  | 0.25 vCPU | 76 s | 39 s |
+
+  Startup is CPU-bound: on a 0.25 vCPU task allow a health-check grace period of at least 90 s, or use 0.5 vCPU.
+  The cache costs about 33 MB of image size (213 MB in total).
 
 ### 2. Configure the `prod` profile
 
@@ -66,6 +86,41 @@ version runs on the newer schema. Never edit or delete an applied migration.
 
 **More than one instance**: safe for the outbox relay (`SKIP LOCKED`, [ADR 0004](adr/0004-postgres-skip-locked-over-a-broker.md))
 and the nightly reset (ShedLock). Rate limits are per instance, so the effective limit is N times higher.
+
+### Single server (`docker-compose.prod.yml`)
+
+One server with Docker runs the whole stack: Caddy (automatic HTTPS from Let's Encrypt, HTTP/3) in front of the app,
+PostgreSQL 17 on an internal network, and a backup container. Only ports 80 and 443 are published.
+
+```bash
+cp deploy/prod.env.example .env.prod        # fill in every value (git-ignored)
+GIT_SHA=$(git rev-parse --short HEAD) docker compose --env-file .env.prod -f docker-compose.prod.yml up -d --build --wait
+docker compose --env-file .env.prod -f docker-compose.prod.yml logs -f app
+```
+
+- **Before the first start**, point `LEDGERLINE_DOMAIN`'s DNS at the server and open ports 80 and 443; Caddy needs
+  both to obtain the certificate.
+- **Hardening** in the compose file: read-only root filesystem with a 128 MB tmpfs on `/tmp`, all Linux capabilities
+  dropped, `no-new-privileges`, 1 GB memory limit, log rotation (5 files of 10 MB per container), restart
+  `unless-stopped`. The app trusts `X-Forwarded-For` only from Caddy's fixed address.
+- **Upgrades** restart the app container, so a single server has a short outage (the app starts in seconds; webhook
+  senders retry). For zero-downtime deploys use a platform that runs old and new side by side, as in
+  [Roll out](#3-roll-out).
+- **Backups**: the `backup` container writes a `pg_dump` (custom format) at start and every 24 h to the `pgbackups`
+  volume and deletes dumps older than `LEDGERLINE_BACKUP_KEEP_DAYS` (default 7). Copy them off the server as well,
+  for example with a nightly `rsync` or an object-storage upload: a backup on the same disk does not survive losing
+  the disk. Restore:
+
+  ```bash
+  c="docker compose --env-file .env.prod -f docker-compose.prod.yml"
+  $c exec backup ls -l /backups                                  # pick a dump
+  $c stop app
+  $c exec backup sh -c 'PGPASSWORD="$POSTGRES_PASSWORD" pg_restore --clean --if-exists \
+    -h postgres -U "$POSTGRES_USER" -d "$POSTGRES_DB" /backups/<file>.dump'
+  $c start app
+  ```
+
+`scripts/container-check.sh` runs this stack (without Caddy) with throwaway secrets, as CI does.
 
 ### Local stack
 
