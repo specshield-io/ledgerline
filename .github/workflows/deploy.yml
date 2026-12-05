@@ -1,0 +1,163 @@
+name: Deploy
+
+# Deploys main to AWS (ECS Fargate) after CI passed on that commit; also runnable by hand on main.
+# Skipped until the repository variables exist (terraform output github_actions_variables, docs/runbook.md): AWS_REGION,
+# AWS_DEPLOY_ROLE_ARN, ECR_REPOSITORY, ECS_CLUSTER, ECS_SERVICE, LEDGERLINE_PUBLIC_URL. No AWS keys are stored: the job
+# assumes the deploy role through GitHub's OIDC token, which the role accepts only for refs/heads/main of this repository.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions: {}
+
+# One deploy at a time, never cancelled half-way.
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: deploy
+    if: >-
+      vars.AWS_DEPLOY_ROLE_ARN != '' && (
+        (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+        (github.event_name == 'workflow_run' &&
+         github.event.workflow_run.conclusion == 'success' &&
+         github.event.workflow_run.event == 'push' &&
+         github.event.workflow_run.head_repository.full_name == github.repository))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      AWS_REGION: ${{ vars.AWS_REGION }}
+      ECR_REPOSITORY: ${{ vars.ECR_REPOSITORY }}
+      ECS_CLUSTER: ${{ vars.ECS_CLUSTER }}
+      ECS_SERVICE: ${{ vars.ECS_SERVICE }}
+      PUBLIC_URL: ${{ vars.LEDGERLINE_PUBLIC_URL }}
+      # The commit CI tested (workflow_run), or main's head (manual run).
+      GIT_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+    steps:
+      - name: Checkout the tested commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.GIT_SHA }}
+          fetch-depth: 0 # tags, for the image version label
+          persist-credentials: false
+
+      - name: AWS credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          role-session-name: ledgerline-deploy-${{ github.run_id }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      # Tags are immutable (the git SHA), so a re-run of the same commit reuses the image it already pushed.
+      - name: Build and push the image (tag = git SHA)
+        id: image
+        run: |
+          repo_uri=$(aws ecr describe-repositories --repository-names "$ECR_REPOSITORY" \
+            --query 'repositories[0].repositoryUri' --output text)
+          image="${repo_uri}:${GIT_SHA}"
+          echo "image=${image}" >> "$GITHUB_OUTPUT"
+          if aws ecr describe-images --repository-name "$ECR_REPOSITORY" --image-ids imageTag="$GIT_SHA" >/dev/null 2>&1; then
+            echo "Image ${image} already exists; not rebuilding."
+            exit 0
+          fi
+          aws ecr get-login-password | docker login --username AWS --password-stdin "${repo_uri%%/*}"
+          version=$(git describe --tags --always)
+          docker build --platform linux/amd64 --build-arg GIT_SHA="$GIT_SHA" --build-arg APP_VERSION="$version" -t "$image" .
+          docker push "$image"
+
+      # Copy of the service's current task definition with only the image changed. Terraform owns everything else
+      # (environment, secrets, roles, sizes); the service ignores task definition changes made here.
+      - name: Register the task definition
+        id: taskdef
+        env:
+          IMAGE: ${{ steps.image.outputs.image }}
+        run: |
+          previous=$(aws ecs describe-services --cluster "$ECS_CLUSTER" --services "$ECS_SERVICE" \
+            --query 'services[0].taskDefinition' --output text)
+          echo "previous=${previous}" >> "$GITHUB_OUTPUT"
+          aws ecs describe-task-definition --task-definition "$previous" --query taskDefinition --output json \
+            | jq --arg image "$IMAGE" '
+                (.containerDefinitions[] | select(.name == "app") | .image) = $image
+                | del(.taskDefinitionArn, .revision, .status, .requiresAttributes, .compatibilities,
+                      .registeredAt, .registeredBy, .deregisteredAt)' > taskdef.json
+          new=$(aws ecs register-task-definition --cli-input-json file://taskdef.json \
+            --query 'taskDefinition.taskDefinitionArn' --output text)
+          echo "new=${new}" >> "$GITHUB_OUTPUT"
+          echo "Previous: ${previous}"
+          echo "New:      ${new}"
+
+      # Rolling, zero downtime (minimum healthy 100 %, maximum 200 %). ECS's circuit breaker rolls a failing deployment
+      # back by itself and the service then becomes stable on the OLD task definition, so check which one is running.
+      - name: Deploy and wait until stable
+        env:
+          NEW: ${{ steps.taskdef.outputs.new }}
+        run: |
+          aws ecs update-service --cluster "$ECS_CLUSTER" --service "$ECS_SERVICE" --task-definition "$NEW" >/dev/null
+          aws ecs wait services-stable --cluster "$ECS_CLUSTER" --services "$ECS_SERVICE"
+          state=$(aws ecs describe-services --cluster "$ECS_CLUSTER" --services "$ECS_SERVICE" \
+            --query "services[0].{td: taskDefinition, rollout: deployments[?status=='PRIMARY'] | [0].rolloutState}" --output json)
+          echo "$state"
+          if [ "$(jq -r .td <<<"$state")" != "$NEW" ] || [ "$(jq -r .rollout <<<"$state")" != "COMPLETED" ]; then
+            echo "::error::The deployment did not complete on ${NEW} (ECS circuit breaker rolled back?). See the service events."
+            aws ecs describe-services --cluster "$ECS_CLUSTER" --services "$ECS_SERVICE" \
+              --query 'services[0].events[:10].[createdAt, message]' --output text
+            exit 1
+          fi
+
+      # HOST-T04: the public URL serves this commit, and a payment goes through end to end.
+      - name: Smoke test (HOST-T04)
+        run: |
+          meta=""
+          for _ in $(seq 1 12); do
+            meta=$(curl -fsS "${PUBLIC_URL}/api/v1/meta" || true)
+            [ "$(jq -r '.gitSha // empty' <<<"$meta" 2>/dev/null)" = "$GIT_SHA" ] && break
+            sleep 5
+          done
+          echo "meta: ${meta}"
+          [ "$(jq -r .demo <<<"$meta")" = "true" ] || { echo "::error::HOST-T04 FAILED: /api/v1/meta demo is not true"; exit 1; }
+          [ "$(jq -r .gitSha <<<"$meta")" = "$GIT_SHA" ] || { echo "::error::HOST-T04 FAILED: gitSha is not ${GIT_SHA}"; exit 1; }
+
+          run=$(curl -fsS -X POST "${PUBLIC_URL}/api/v1/chaos/scenarios/happy-path" -H "Idempotency-Key: deploy-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}")
+          order_id=$(jq -r .orderId <<<"$run")
+          status=""
+          for _ in $(seq 1 10); do
+            status=$(curl -fsS "${PUBLIC_URL}/api/v1/orders/${order_id}" | jq -r .status)
+            [ "$status" = "PAID" ] && break
+            sleep 1
+          done
+          echo "happy-path order ${order_id}: ${status}"
+          [ "$status" = "PAID" ] || { echo "::error::HOST-T04 FAILED: happy-path order not PAID within 10 s (${status})"; exit 1; }
+
+      - name: Roll back to the previous task definition
+        if: failure() && steps.taskdef.outputs.previous != ''
+        env:
+          PREVIOUS: ${{ steps.taskdef.outputs.previous }}
+        run: |
+          echo "::warning::Rolling back to ${PREVIOUS}"
+          aws ecs update-service --cluster "$ECS_CLUSTER" --service "$ECS_SERVICE" --task-definition "$PREVIOUS" >/dev/null
+          aws ecs wait services-stable --cluster "$ECS_CLUSTER" --services "$ECS_SERVICE"
+          echo "Rolled back to ${PREVIOUS}."
+
+      - name: Summary
+        if: always()
+        env:
+          IMAGE: ${{ steps.image.outputs.image }}
+          NEW: ${{ steps.taskdef.outputs.new }}
+          PREVIOUS: ${{ steps.taskdef.outputs.previous }}
+          STATUS: ${{ job.status }}
+        run: |
+          {
+            echo "### Deploy ${STATUS}"
+            echo "- Commit: \`${GIT_SHA}\`"
+            echo "- Image: \`${IMAGE:-not built}\`"
+            echo "- Task definition: \`${NEW:-not registered}\` (previous \`${PREVIOUS:-n/a}\`)"
+            echo "- URL: ${PUBLIC_URL}"
+          } >> "$GITHUB_STEP_SUMMARY"

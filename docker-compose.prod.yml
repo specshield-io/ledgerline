@@ -60,7 +60,8 @@ services:
     env_file:
       - ${LEDGERLINE_ENV_FILE:-.env.prod}
     environment:
-      SPRING_PROFILES_ACTIVE: prod
+      # prod,demo: the hosted demo, with the payment simulator and demo merchant (application.yml). prod alone has neither.
+      SPRING_PROFILES_ACTIVE: ${LEDGERLINE_PROFILES:-prod,demo}
       LEDGERLINE_DB_URL: jdbc:postgresql://postgres:5432/${LEDGERLINE_DB_NAME:-ledgerline}
       LEDGERLINE_TRUSTED_PROXIES: 172.30.10.10/32
     # Hardened: read-only root filesystem (the JVM and Tomcat only write to /tmp), no Linux capabilities, no privilege

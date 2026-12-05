@@ -48,3 +48,12 @@ ops-console/test-results/
 ops-console/playwright-report/
 ops-console/blob-report/
 ops-console/results/
+
+# Terraform: local state, plans, provider caches and environment-specific inputs (examples are committed)
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+crash.log
+infra/**/terraform.tfvars
+infra/**/backend.hcl

@@ -4,7 +4,7 @@ Operational procedures for Ledgerline, a SpecShield Labs internal demonstration 
 is not a production payment system; these procedures show how we would run it, and they work against the stack
 in this repository.
 
-Contents: [Deploy](#deploy) · [Reset the demo data](#reset-the-demo-data) ·
+Contents: [Deploy](#deploy) · [AWS](#aws-ecs-fargate-rds-terraform) · [Reset the demo data](#reset-the-demo-data) ·
 [Rotate a webhook secret with zero downtime](#rotate-a-webhook-secret-with-zero-downtime) ·
 [Read the metrics](#read-the-metrics) · [Common incidents](#common-incidents)
 
@@ -12,7 +12,8 @@ Contents: [Deploy](#deploy) · [Reset the demo data](#reset-the-demo-data) ·
 
 The service is one container image (API and console) plus PostgreSQL 17. The steps below apply to any container
 platform; for a single server, the repository includes a ready stack ([Single server](#single-server-docker-composeprodyml)).
-There is no manifest for a specific cloud provider yet.
+For AWS, `infra/` holds the Terraform and `.github/workflows/deploy.yml` the pipeline
+([AWS](#aws-ecs-fargate-rds-terraform)).
 
 ### 1. Build the image
 
@@ -50,7 +51,7 @@ default.
 
 | Variable | Meaning |
 |---|---|
-| `SPRING_PROFILES_ACTIVE=prod` | JSON (ECS) logs, Swagger UI off, no built-in secrets or accounts |
+| `SPRING_PROFILES_ACTIVE=prod` | JSON (ECS) logs, Swagger UI off, no built-in secrets or accounts. The hosted demo runs `prod,demo`: the `demo` profile adds the payment simulator (signing with `LEDGERLINE_MOCKPAY_WEBHOOK_SECRETS`) and the built-in demo merchant (verifying with `LEDGERLINE_MERCHANT_SIGNING_SECRETS`), so the chaos scenarios work |
 | `LEDGERLINE_DB_URL`, `LEDGERLINE_DB_USER`, `LEDGERLINE_DB_PASSWORD` | PostgreSQL 17 (JDBC URL) |
 | `LEDGERLINE_MOCKPAY_WEBHOOK_SECRETS` | Webhook receiver secrets, comma separated, at least 32 characters each |
 | `LEDGERLINE_MERCHANT_URL` | Where merchant notifications are POSTed |
@@ -122,6 +123,118 @@ docker compose --env-file .env.prod -f docker-compose.prod.yml logs -f app
   ```
 
 `scripts/container-check.sh` runs this stack (without Caddy) with throwaway secrets, as CI does.
+
+### AWS (ECS Fargate, RDS, Terraform)
+
+`infra/` deploys Ledgerline to `us-east-1`. One internet-facing Application Load Balancer (certificate for
+`*.labs.<domain>`) routes `ledgerline.labs.<domain>` to an ECS Fargate service (one task, 0.25 vCPU, 1 GB, x86_64, read-only
+root filesystem, public IP, reachable only from the load balancer). One RDS PostgreSQL 17 instance (`db.t4g.micro`, private
+subnets, TLS required, 7-day backups) holds one database per app. There is no NAT gateway. Configuration comes from SSM
+Parameter Store: Terraform generates the random secrets write-only (never in state), and you create the ADMIN password hash.
+AgentGate (H4) reuses the network, cluster, load balancer and database with two more `module "service"` blocks.
+
+| Path | What |
+|---|---|
+| `infra/bootstrap/` | S3 bucket for Terraform state (versioned, encrypted, TLS only), applied once with local state |
+| `infra/envs/prod/` | The environment: modules wired together, GitHub OIDC provider, AWS Budgets and Cost Anomaly Detection |
+| `infra/modules/network`, `database`, `cluster`, `service` | VPC; RDS; ECS cluster + load balancer + certificate + security groups; one app |
+| `scripts/aws/db-bootstrap.sh` | Runs the one-off task that creates the app's login role and database (the database has no public endpoint) |
+| `.github/workflows/deploy.yml` | Build, push, deploy, smoke test, roll back on failure |
+
+Needs Terraform 1.11 or newer (CI uses 1.17.3), AWS CLI v2 and jq, and credentials for the account (`aws login` or SSO).
+
+#### First deployment
+
+1. **State bucket** (once per account):
+   ```bash
+   cd infra/bootstrap && terraform init && terraform apply -var state_bucket_name=specshield-terraform-state-<account id>
+   ```
+2. **Inputs**: in `infra/envs/prod`, copy `backend.hcl.example` to `backend.hcl` and `terraform.tfvars.example` to
+   `terraform.tfvars` (both git-ignored), fill in the bucket, `domain` and `alert_email`.
+3. **Certificate first** (the apply waits for DNS validation):
+   ```bash
+   terraform init -backend-config=backend.hcl
+   terraform apply -target=module.cluster.aws_acm_certificate.this
+   terraform state show module.cluster.aws_acm_certificate.this | grep resource_record_
+   ```
+   In Cloudflare, create that CNAME (`resource_record_name` to `resource_record_value`), **DNS only** (grey cloud).
+4. **Everything else**: `terraform plan -out=prod.tfplan`, review, `terraform apply prod.tfplan`. Then create the
+   `ledgerline.labs.<domain>` CNAME to the load balancer from `terraform output dns_records`, DNS only. Proxying through
+   Cloudflare would make every client appear as a Cloudflare address to the rate limiter.
+5. **ADMIN password hash** (the only secret you set by hand; single quotes keep the `$` signs):
+   ```bash
+   hash=$(docker run --rm caddy:2-alpine caddy hash-password --plaintext 'the-password')
+   aws ssm put-parameter --name /ledgerline/prod/admin-password-hash --type SecureString --value "$hash"
+   ```
+6. **Database role**: `scripts/aws/db-bootstrap.sh` (creates `ledgerline_app` and database `ledgerline`; idempotent).
+7. **Pipeline**: copy `terraform output github_actions_variables` into the repository's Actions variables (not
+   secrets: none of them is secret). Then run the Deploy workflow by hand once (Actions, Deploy, Run workflow on main).
+   Until then the service has no image to run and its events show pull errors; that is expected.
+
+#### Everyday operations
+
+- **Plan and apply**: `cd infra/envs/prod && terraform plan -out=prod.tfplan && terraform apply prod.tfplan`. The ECS service
+  ignores task definition changes, so an apply never rolls back a deploy. Terraform changes to the task definition
+  (environment, secrets, size) take effect at the next deploy, or now with
+  `aws ecs update-service --cluster specshield-labs --service ledgerline --force-new-deployment`.
+- **Deploy**: merging to main. When CI passes, `deploy.yml` builds the image (tag = git SHA, immutable), registers a
+  task definition with only the image changed, updates the service (rolling: a new task must pass the load balancer
+  health check before the old one stops; ECS's circuit breaker rolls a failing deployment back), checks that the new
+  task definition is the one running, and runs HOST-T04 against the public URL: `/api/v1/meta` reports this commit and
+  a happy-path payment ends `PAID` within 10 s. If any step fails, it redeploys the previous task definition.
+- **Rollback by hand**: list recent revisions and point the service at one; it rolls like a deploy.
+  ```bash
+  aws ecs list-task-definitions --family-prefix ledgerline --sort DESC --max-items 5
+  aws ecs update-service --cluster specshield-labs --service ledgerline --task-definition ledgerline:<revision>
+  aws ecs wait services-stable --cluster specshield-labs --services ledgerline
+  ```
+- **Logs**: `aws logs tail /ecs/ledgerline --follow --since 30m` (JSON lines; filter with
+  `--filter-pattern '{ $.log.level = "ERROR" }'`). Deployment problems: `aws ecs describe-services --cluster
+  specshield-labs --services ledgerline --query 'services[0].events[:10]'`.
+- **Scale**: set `ledgerline_desired_count` in `terraform.tfvars` and apply (the outbox relay and the nightly reset are
+  safe with several tasks; rate limits are per task). More CPU: `cpu` in the module call. At 0.25 vCPU the app starts
+  in about 40 s; the health check grace period is 90 s.
+
+#### Rotate secrets on AWS
+
+ECS reads secrets when a task starts, and a deploy starts new tasks before stopping old ones. So a rotation is "change
+the parameter, force a new deployment", and the two-secret support of the webhook and notification signatures keeps it
+free of failed deliveries:
+
+```bash
+p=/ledgerline/prod/mockpay-webhook-secrets              # or merchant-signing-secrets
+old=$(aws ssm get-parameter --name $p --with-decryption --query Parameter.Value --output text)
+new=$(openssl rand -hex 32)
+aws ssm put-parameter --name $p --type SecureString --overwrite --value "${old},${new}"   # 1. both
+aws ecs update-service --cluster specshield-labs --service ledgerline --force-new-deployment
+aws ecs wait services-stable --cluster specshield-labs --services ledgerline
+aws ssm put-parameter --name $p --type SecureString --overwrite --value "${new}"          # 2. new only
+aws ecs update-service --cluster specshield-labs --service ledgerline --force-new-deployment
+```
+
+In the hosted demo, MockPay signs with the same parameter the receiver verifies, so step 1 makes every delivery carry
+both signatures and step 2 removes the old one. The ADMIN hash: put the new value, force a new deployment. The
+database password is the exception: `ledgerline_app` has one password, so put a new value in
+`/ledgerline/prod/db-password`, run `scripts/aws/db-bootstrap.sh` (sets it on the role) and force a new deployment
+right away. Connections already open keep working; new connections from old tasks fail until the new task is up, so
+expect a short window of errors.
+
+#### Estimated monthly cost
+
+List prices for `us-east-1` as of this writing, on-demand, before credits; check them in the
+[AWS Pricing Calculator](https://calculator.aws/) before relying on them. Traffic is assumed small (a demo).
+
+| Component | Basis | Per month |
+|---|---|---|
+| Fargate task (Ledgerline) | 0.25 vCPU + 1 GB, x86_64, always on | ~$11 |
+| Application Load Balancer | hourly charge plus a few LCUs; shared by every app | ~$18–22 |
+| RDS PostgreSQL `db.t4g.micro` | single-AZ instance + 20 GB gp3; backups up to the database size are free | ~$14 |
+| Public IPv4 addresses | load balancer (2) + task (1), $0.005 per hour each | ~$11 |
+| CloudWatch Logs, ECR, Secrets Manager | small log volume, about 5 GB of images, 1 secret (RDS master) | ~$2–3 |
+| SSM Parameter Store | standard parameters | $0 |
+| **Total for Ledgerline** | | **~$56–61** |
+
+AgentGate adds two tasks and their public IPs (about $15 each) to the same load balancer and database.
 
 ### Local stack
 

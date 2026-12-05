@@ -76,6 +76,9 @@ RUN java -XX:AOTCacheOutput=/app/app.aot -Xlog:aot=error \
       -jar app.jar
 
 USER 10001:10001
+# /tmp is the only path the JVM and Tomcat write to. Declared as a volume so platforms that mount an empty volume there
+# (ECS Fargate, with a read-only root filesystem) copy the image's /tmp, including its 1777 permissions, into it.
+VOLUME ["/tmp"]
 EXPOSE 8080
 ENV JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=75 -XX:+ExitOnOutOfMemoryError"
 ENV LEDGERLINE_GIT_SHA=${GIT_SHA}

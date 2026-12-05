@@ -9,7 +9,7 @@
 # HOST-T02  the container runs as UID 10001, not root, and cannot write to its root filesystem
 # HOST-T03  the compressed image (what a registry stores and a host pulls) is smaller than MAX_IMAGE_MB (default 300)
 # Also: the ADMIN BCrypt hash from the env file works (an admin endpoint answers 200), the daily backup wrote a dump,
-# and the Caddyfile is valid. Every secret is generated for this run and thrown away. Needs docker (with compose),
+# the Caddyfile is valid, and the happy-path scenario ends PAID under the prod,demo profiles. Every secret is generated for this run and thrown away. Needs docker (with compose),
 # openssl and python3.
 set -euo pipefail
 
@@ -108,6 +108,23 @@ echo "HOST-T02 root filesystem is read-only"
 status=$(http_get /api/v1/admin/outbox "check-admin:${admin_password}" | head -1)
 echo "admin endpoint: ${status}"
 echo "$status" | grep -q ' 200' || fail "the ADMIN account from the env file does not authenticate"
+
+# The demo profile (prod,demo): the payment simulator signs with the configured secrets and the order ends PAID.
+http_post() { # path idempotency-key -> status line and body
+  docker exec "$app" bash -c "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'POST $1 HTTP/1.0\\r\\nHost: localhost\\r\\nIdempotency-Key: $2\\r\\nContent-Length: 0\\r\\n\\r\\n' >&3 && cat <&3"
+}
+body() { python3 -c 'import sys; print(sys.stdin.read().split("\r\n\r\n", 1)[1])'; }
+run=$(http_post /api/v1/chaos/scenarios/happy-path "container-check-$(date +%s)" | body)
+run_id=$(python3 -c 'import json,sys; print(json.load(sys.stdin)["scenarioRunId"])' <<<"$run")
+order_id=$(python3 -c 'import json,sys; print(json.load(sys.stdin)["orderId"])' <<<"$run")
+order_status=""
+for _ in $(seq 1 20); do
+  order_status=$(http_get "/api/v1/orders/${order_id}" | body | python3 -c 'import json,sys; print(json.load(sys.stdin)["status"])')
+  [ "$order_status" = "PAID" ] && break
+  sleep 1
+done
+echo "demo profile: happy-path run ${run_id}, order ${order_id} ${order_status}"
+[ "$order_status" = "PAID" ] || fail "the happy-path scenario did not end PAID under prod,demo (got ${order_status})"
 
 backup=$("${compose[@]}" exec -T backup sh -c 'ls /backups/*.dump 2>/dev/null | head -1' || true)
 [ -n "$backup" ] || fail "the backup service wrote no dump"

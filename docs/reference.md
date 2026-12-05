@@ -277,6 +277,8 @@ manual run on `main` (linked under `sources`).
 | OpenSSF Scorecard | | push to `main`, weekly | (score published, badge in the README) |
 | Fresh clone (`fresh-clone`) | LL-N06 | every push and PR | not healthy within 180 s of `docker compose up -d` on a clean runner, or the curl scenario fails |
 | Production container (`container`) | HOST-T01..T03 | every push and PR | `docker-compose.prod.yml` app not healthy within 60 s, image user not UID 10001 or root filesystem writable, compressed image 300 MB or larger, invalid Caddyfile, ADMIN hash not working, or no backup dump |
+| Infrastructure (`infra`) | HOST-T06, HOST-T07 | every push and PR | `terraform fmt`, `terraform validate` (with the committed lock files) or `tflint` fails; Trivy config scan finds a HIGH or CRITICAL misconfiguration in `infra/` |
+| Deploy smoke test (`deploy.yml`) | HOST-T04 | every deploy of main to AWS | the public URL does not report the deployed commit, or a happy-path payment is not `PAID` within 10 s; the previous task definition is redeployed |
 | Link check (`link-check`, lychee) | | every push and PR | any broken link or `#anchor` in any Markdown file |
 
 The CycloneDX SBOM is attached as `bom.json` to every GitHub release; pushing a `vX.Y.Z` tag creates the release

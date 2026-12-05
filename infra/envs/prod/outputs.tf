@@ -1,0 +1,40 @@
+output "ledgerline_url" {
+  description = "Public URL of the demo."
+  value       = "https://${local.ledgerline_host}"
+}
+
+output "dns_records" {
+  description = "Create these in Cloudflare (DNS only, grey cloud): the app host name and the ACM validation records."
+  value = concat(
+    [{ name = local.ledgerline_host, type = "CNAME", value = module.cluster.alb_dns_name }],
+    module.cluster.acm_validation_records,
+  )
+}
+
+output "github_actions_variables" {
+  description = "Repository variables for .github/workflows/deploy.yml (Settings > Secrets and variables > Actions > Variables)."
+  value = {
+    AWS_REGION            = var.region
+    AWS_DEPLOY_ROLE_ARN   = module.ledgerline.deploy_role_arn
+    ECR_REPOSITORY        = module.ledgerline.ecr_repository_name
+    ECS_CLUSTER           = module.cluster.cluster_name
+    ECS_SERVICE           = module.ledgerline.service_name
+    LEDGERLINE_PUBLIC_URL = "https://${local.ledgerline_host}"
+  }
+}
+
+output "db_bootstrap" {
+  description = "Inputs for scripts/aws/db-bootstrap.sh."
+  value = {
+    cluster         = module.cluster.cluster_name
+    task_definition = module.ledgerline.db_bootstrap_task_family
+    subnets         = module.network.public_subnet_ids
+    security_group  = module.cluster.tasks_security_group_id
+    log_group       = module.ledgerline.log_group_name
+  }
+}
+
+output "operator_parameters" {
+  description = "SecureString parameters to create with the AWS CLI before the first deploy."
+  value       = module.ledgerline.operator_parameter_names
+}
