@@ -258,13 +258,16 @@ resource "aws_ecs_service" "this" {
 # Run once before the first deploy, and again after rotating the database password (scripts/aws/db-bootstrap.sh).
 # It runs inside the VPC because the database has no public endpoint, and is idempotent.
 
+# RDS's master user is not a superuser: it cannot set SUPERUSER or REPLICATION on a role, even to turn them off. A new
+# role has none of SUPERUSER, CREATEDB, CREATEROLE or REPLICATION, so only LOGIN and the password are set (the ALTER also
+# applies a rotated password).
 locals {
   db_bootstrap_script = <<-EOT
     set -eu
     export PGHOST="$DB_HOST" PGPORT="$DB_PORT" PGSSLMODE=require PGUSER="$MASTER_USER" PGPASSWORD="$MASTER_PASSWORD"
     PGDATABASE=postgres psql -v ON_ERROR_STOP=1 -v app_user="$APP_USER" -v app_password="$APP_PASSWORD" -v app_db="$APP_DB" <<'SQL'
     SELECT format('CREATE ROLE %I LOGIN', :'app_user') WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = :'app_user') \gexec
-    SELECT format('ALTER ROLE %I WITH LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION PASSWORD %L', :'app_user', :'app_password') \gexec
+    SELECT format('ALTER ROLE %I WITH LOGIN PASSWORD %L', :'app_user', :'app_password') \gexec
     SELECT format('CREATE DATABASE %I', :'app_db') WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = :'app_db') \gexec
     SELECT format('REVOKE ALL ON DATABASE %I FROM PUBLIC', :'app_db') \gexec
     SELECT format('GRANT CONNECT, TEMPORARY ON DATABASE %I TO %I', :'app_db', :'app_user') \gexec
@@ -370,7 +373,7 @@ data "aws_iam_policy_document" "deploy_assume" {
     condition {
       test     = "StringEquals"
       variable = "token.actions.githubusercontent.com:sub"
-      values   = ["repo:${var.github_repository}:ref:refs/heads/main"]
+      values   = ["${var.github_oidc_subject_prefix}:ref:refs/heads/main"]
     }
   }
 }
@@ -397,6 +400,7 @@ data "aws_iam_policy_document" "deploy" {
       "ecr:BatchGetImage",
       "ecr:CompleteLayerUpload",
       "ecr:DescribeImages",
+      "ecr:DescribeRepositories",
       "ecr:GetDownloadUrlForLayer",
       "ecr:InitiateLayerUpload",
       "ecr:PutImage",
