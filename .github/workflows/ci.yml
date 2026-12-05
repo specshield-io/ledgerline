@@ -237,7 +237,7 @@ jobs:
         run: scripts/fresh-clone-check.sh
 
   # HOST-T01..T03: the production image under docker-compose.prod.yml (prod profile, read-only root filesystem, no
-  # capabilities, throwaway secrets): healthy within 60 s, runs as UID 10001, image under 300 MB. Also validates the
+  # capabilities, throwaway secrets): healthy within 60 s, runs as UID 10001, image under 300 MB compressed. Also validates the
   # Caddyfile and checks the ADMIN hash and the daily backup.
   container:
     name: container

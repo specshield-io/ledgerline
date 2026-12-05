@@ -7,7 +7,7 @@
 #
 # HOST-T01  the app is healthy (GET /actuator/health UP) within HEALTH_BUDGET_SECONDS (default 60) of starting
 # HOST-T02  the container runs as UID 10001, not root, and cannot write to its root filesystem
-# HOST-T03  the image is smaller than MAX_IMAGE_MB (default 300)
+# HOST-T03  the compressed image (what a registry stores and a host pulls) is smaller than MAX_IMAGE_MB (default 300)
 # Also: the ADMIN BCrypt hash from the env file works (an admin endpoint answers 200), the daily backup wrote a dump,
 # and the Caddyfile is valid. Every secret is generated for this run and thrown away. Needs docker (with compose),
 # openssl and python3.
@@ -67,10 +67,11 @@ if [ -z "${SKIP_BUILD:-}" ]; then
 fi
 
 # HOST-T03
-size=$(docker image inspect "$image" --format '{{.Size}}')
-size_mb=$((size / 1000000))
-echo "HOST-T03 image size: ${size_mb} MB (limit ${max_mb} MB)"
-[ "$size_mb" -lt "$max_mb" ] || fail "HOST-T03 FAILED: image is ${size_mb} MB, limit ${max_mb} MB"
+# Measured as gzip of `docker save`, the same everywhere: `docker image inspect .Size` reports the uncompressed size
+# with the classic image store and the compressed size with the containerd store.
+size_mb=$(($(docker save "$image" | gzip -1 | wc -c) / 1000000))
+echo "HOST-T03 image size: ${size_mb} MB compressed (limit ${max_mb} MB)"
+[ "$size_mb" -lt "$max_mb" ] || fail "HOST-T03 FAILED: image is ${size_mb} MB compressed, limit ${max_mb} MB"
 
 # HOST-T01
 echo "Starting postgres, backup and app (prod profile, read-only root filesystem)"

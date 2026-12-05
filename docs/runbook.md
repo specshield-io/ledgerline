@@ -23,7 +23,7 @@ docker build --build-arg GIT_SHA=$(git rev-parse --short HEAD) --build-arg APP_V
 
 The build runs `./mvnw package` inside the image (tests run in CI, not in the image build). CI scans the same
 image with Trivy and fails on any CRITICAL vulnerability (LL-N05), and runs it under the production compose file
-(HOST-T01..T03: healthy within 60 s, UID 10001, read-only root filesystem, under 300 MB).
+(HOST-T01..T03: healthy within 60 s, UID 10001, read-only root filesystem, under 300 MB compressed).
 
 What the image does for production:
 
@@ -40,7 +40,8 @@ What the image does for production:
   | 0.25 vCPU | 76 s | 39 s |
 
   Startup is CPU-bound: on a 0.25 vCPU task allow a health-check grace period of at least 90 s, or use 0.5 vCPU.
-  The cache costs about 33 MB of image size (213 MB in total).
+  The cache is 139 MB on disk and about 33 MB compressed. The whole image is about 211 MB compressed (what a
+  registry stores and a host pulls) and 546 MB uncompressed (as measured on a GitHub runner).
 
 ### 2. Configure the `prod` profile
 

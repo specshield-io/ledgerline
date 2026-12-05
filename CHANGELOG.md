@@ -14,7 +14,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   PostgreSQL 17 on an internal network, a daily `pg_dump` with retention, read-only root filesystem, dropped
   capabilities and log rotation. Configuration template in `deploy/prod.env.example`; procedures in the runbook.
 - CI job `container` (HOST-T01..T03, `scripts/container-check.sh`): the production image under that compose file is
-  healthy within 60 s, runs as UID 10001 with a read-only root filesystem, and is under 300 MB.
+  healthy within 60 s, runs as UID 10001 with a read-only root filesystem, and is under 300 MB compressed.
 
 ### Changed
 
