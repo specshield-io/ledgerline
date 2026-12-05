@@ -236,7 +236,7 @@ problem+json.
   `X-Content-Type-Options: nosniff`, a `Content-Security-Policy` allowing only this origin (scripts, styles, images,
   API calls) with `frame-ancestors 'none'`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`,
   `Permissions-Policy` (camera, microphone, geolocation, payment, usb off) and `Cross-Origin-Opener-Policy: same-origin`.
-- **CORS**: `/api/**` from `https://www.specshield.example` (plus `http://localhost:5173` and `:3000` in `local`),
+- **CORS**: `/api/**` from `https://www.specshieldlab.com` (plus `http://localhost:5173`, `:3000`, `:4321` and `:4322` in `local`),
   methods GET and POST, no credentials.
 - **CSRF** protection is off only for `/api/**`, `/webhooks/**` and the demo merchant: they use no cookies or sessions,
   and every state-changing API call needs the `Idempotency-Key` header, which a browser cannot send cross-origin

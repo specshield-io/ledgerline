@@ -170,13 +170,13 @@ class SecurityIT extends ApiTestSupport {
     @Test
     @DisplayName("CORS: the configured origins may call the API from a browser; others are refused")
     void cors() {
-        given().header("Origin", "https://www.specshield.example")
+        given().header("Origin", "https://www.specshieldlab.com")
                 .header("Access-Control-Request-Method", "POST")
                 .header("Access-Control-Request-Headers", "content-type,idempotency-key")
                 .options("/api/v1/chaos/scenarios/happy-path")
                 .then()
                 .statusCode(200)
-                .header("Access-Control-Allow-Origin", "https://www.specshield.example")
+                .header("Access-Control-Allow-Origin", "https://www.specshieldlab.com")
                 .header("Access-Control-Allow-Headers", startsWith("content-type"));
         given().header("Origin", "http://localhost:5173")
                 .get("/api/v1/meta")
