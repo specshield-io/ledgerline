@@ -40,8 +40,8 @@ What the image does for production:
   | 0.25 vCPU | 76 s | 39 s |
 
   Startup is CPU-bound: on a 0.25 vCPU task allow a health-check grace period of at least 90 s, or use 0.5 vCPU.
-  The cache is 139 MB on disk and about 33 MB compressed. The whole image is about 211 MB compressed (what a
-  registry stores and a host pulls) and 546 MB uncompressed (as measured on a GitHub runner).
+  The cache is 139 MB on disk and about 33 MB compressed. The whole image is about 211 MB (arm64) to 231 MB (amd64)
+  compressed, which is what a registry stores and a host pulls, and 546 MB uncompressed on a GitHub runner (amd64).
 
 ### 2. Configure the `prod` profile
 
