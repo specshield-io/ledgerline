@@ -237,7 +237,7 @@ PostgreSQL behaviour (unique indexes under concurrency, `FOR UPDATE`, `SKIP LOCK
                  ▲   E2E (Playwright + axe)          LL-E01..E07   real stack in docker compose
                 ▲▲▲  Integration (Testcontainers)    LL-I, LL-C    real PostgreSQL 17, real HTTP (WireMock)
             ▲▲▲▲▲▲▲  Unit + property + architecture  LL-U, LL-P, LL-A  JUnit 6, jqwik, ArchUnit; PIT-gated
-  Console unit tests (Vitest, Testing Library, MSW) LL-F01..F05 · Non-functional: k6, ZAP, Trivy, CodeQL, LL-N06
+  Console unit tests (Vitest, Testing Library, MSW) LL-F01..F05 · Non-functional: k6, ZAP, Trivy, CodeQL, LL-N06, HOST-T01..T03
 ```
 
 **Counts**, from the [evidence file](https://specshield-io.github.io/ledgerline/evidence/latest.json) CI produced
@@ -267,6 +267,7 @@ Console unit tests (Vitest) run in CI but are not yet counted in the evidence fi
 | End to end | `docker compose up --build --wait`, then `ops-console/scripts/e2e-docker.sh` (pinned Playwright image, as CI) |
 | Load test | `docker compose -f docker-compose.yml -f docker-compose.perf.yml up --build --wait && perf/run.sh` |
 | Fresh clone (LL-N06) | `scripts/fresh-clone-check.sh` |
+| Production container (HOST-T01..T03) | `scripts/container-check.sh` |
 | Evidence assembler | `node --test evidence/assemble.test.mjs` |
 
 All quality gates and when they run: [reference](docs/reference.md#evidence-and-quality-gates).

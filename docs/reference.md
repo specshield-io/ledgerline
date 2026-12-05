@@ -276,6 +276,7 @@ manual run on `main` (linked under `sources`).
 | CodeQL (Java, TypeScript) | | every push, PR, weekly | GitHub code scanning alerts |
 | OpenSSF Scorecard | | push to `main`, weekly | (score published, badge in the README) |
 | Fresh clone (`fresh-clone`) | LL-N06 | every push and PR | not healthy within 180 s of `docker compose up -d` on a clean runner, or the curl scenario fails |
+| Production container (`container`) | HOST-T01..T03 | every push and PR | `docker-compose.prod.yml` app not healthy within 60 s, image user not UID 10001 or root filesystem writable, compressed image 300 MB or larger, invalid Caddyfile, ADMIN hash not working, or no backup dump |
 | Link check (`link-check`, lychee) | | every push and PR | any broken link or `#anchor` in any Markdown file |
 
 The CycloneDX SBOM is attached as `bom.json` to every GitHub release; pushing a `vX.Y.Z` tag creates the release

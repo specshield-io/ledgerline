@@ -236,6 +236,24 @@ jobs:
           HEALTH_BUDGET_SECONDS: "180"
         run: scripts/fresh-clone-check.sh
 
+  # HOST-T01..T03: the production image under docker-compose.prod.yml (prod profile, read-only root filesystem, no
+  # capabilities, throwaway secrets): healthy within 60 s, runs as UID 10001, image under 300 MB compressed. Also validates the
+  # Caddyfile and checks the ADMIN hash and the daily backup.
+  container:
+    name: container
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Production image and compose checks (HOST-T01..T03)
+        env:
+          GIT_SHA: ${{ github.sha }}
+        run: scripts/container-check.sh
+
   # Every link and #anchor in every Markdown file resolves (configuration and exclusions: lychee.toml).
   link-check:
     name: link-check

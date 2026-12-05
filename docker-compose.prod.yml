@@ -1,0 +1,148 @@
+# Production stack on one server ("Option B"): Caddy (automatic HTTPS) -> Ledgerline -> PostgreSQL 17, plus a daily
+# pg_dump. SpecShield Labs internal demonstration. Synthetic data only.
+#
+#   cp deploy/prod.env.example .env.prod      # fill in every value; .env.prod is git-ignored
+#   GIT_SHA=$(git rev-parse --short HEAD) docker compose --env-file .env.prod -f docker-compose.prod.yml up -d --build --wait
+#
+# --env-file matters: it supplies the database credentials to PostgreSQL and LEDGERLINE_DOMAIN to Caddy; env_file below
+# passes the same file to the app.
+#
+# Point the domain's DNS at the server and open ports 80 and 443 first: Caddy gets the certificate from Let's Encrypt.
+# Nothing but Caddy is reachable from outside; PostgreSQL is on an internal network. See docs/runbook.md.
+name: ledgerline-prod
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+x-db-env: &db-env
+  POSTGRES_DB: ${LEDGERLINE_DB_NAME:-ledgerline}
+  POSTGRES_USER: ${LEDGERLINE_DB_USER:?run with --env-file .env.prod}
+  POSTGRES_PASSWORD: ${LEDGERLINE_DB_PASSWORD:?run with --env-file .env.prod}
+
+services:
+  caddy:
+    image: caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    restart: unless-stopped
+    depends_on:
+      app:
+        condition: service_healthy
+    environment:
+      LEDGERLINE_DOMAIN: ${LEDGERLINE_DOMAIN:-ledgerline.labs.specshield.example}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./deploy/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      edge:
+        # Fixed, so the app trusts X-Forwarded-For from Caddy and from nothing else (LEDGERLINE_TRUSTED_PROXIES).
+        ipv4_address: 172.30.10.10
+    logging: *logging
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        GIT_SHA: ${GIT_SHA:-unknown}
+        APP_VERSION: ${APP_VERSION:-dev}
+    image: ${LEDGERLINE_IMAGE:-ledgerline-api:local}
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    env_file:
+      - ${LEDGERLINE_ENV_FILE:-.env.prod}
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      LEDGERLINE_DB_URL: jdbc:postgresql://postgres:5432/${LEDGERLINE_DB_NAME:-ledgerline}
+      LEDGERLINE_TRUSTED_PROXIES: 172.30.10.10/32
+    # Hardened: read-only root filesystem (the JVM and Tomcat only write to /tmp), no Linux capabilities, no privilege
+    # escalation, bounded memory (the JVM uses 75 % of it, JAVA_TOOL_OPTIONS in the Dockerfile).
+    read_only: true
+    tmpfs:
+      - /tmp:size=128m,mode=1777
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 1g
+    stop_grace_period: 30s
+    healthcheck:
+      # The JRE image ships without curl; use bash's /dev/tcp to query the health endpoint.
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /actuator/health HTTP/1.0\\r\\nHost: localhost\\r\\n\\r\\n' >&3 && grep -q '\"status\":\"UP\"' <&3"]
+      interval: 15s
+      timeout: 5s
+      retries: 4
+      start_period: 120s
+      start_interval: 2s
+    networks: [edge, db]
+    logging: *logging
+
+  postgres:
+    image: postgres:17-alpine@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73
+    restart: unless-stopped
+    environment: *db-env
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 10s
+    shm_size: 128m
+    networks: [db]
+    logging: *logging
+
+  # One pg_dump (custom format) at start and then every 24 h into the pgbackups volume; dumps older than
+  # LEDGERLINE_BACKUP_KEEP_DAYS are deleted. Copy them off the server too (see docs/runbook.md): a backup on the same
+  # disk does not survive losing the disk.
+  backup:
+    image: postgres:17-alpine@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      <<: *db-env
+      PGHOST: postgres
+      KEEP_DAYS: ${LEDGERLINE_BACKUP_KEEP_DAYS:-7}
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        set -eu
+        export PGUSER="$$POSTGRES_USER" PGPASSWORD="$$POSTGRES_PASSWORD" PGDATABASE="$$POSTGRES_DB"
+        while true; do
+          file="/backups/$${PGDATABASE}-$$(date -u +%Y%m%dT%H%M%SZ).dump"
+          if pg_dump --format=custom --file="$$file.partial" && mv "$$file.partial" "$$file"; then
+            echo "backup written: $$file"
+          else
+            echo "backup FAILED" >&2; rm -f "$$file.partial"
+          fi
+          find /backups -name '*.dump' -mtime +"$$KEEP_DAYS" -delete
+          sleep 86400
+        done
+    volumes:
+      - pgbackups:/backups
+    networks: [db]
+    logging: *logging
+
+networks:
+  edge:
+    ipam:
+      config:
+        - subnet: 172.30.10.0/24
+  db:
+    internal: true
+
+volumes:
+  pgdata:
+  pgbackups:
+  caddy_data:
+  caddy_config:

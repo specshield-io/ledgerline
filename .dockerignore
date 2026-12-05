@@ -15,3 +15,9 @@ perf/
 evidence/
 .env
 .env.*
+docs/
+scripts/
+deploy/
+.zap/
+*.md
+docker-compose*.yml

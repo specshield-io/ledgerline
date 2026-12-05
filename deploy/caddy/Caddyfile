@@ -1,0 +1,21 @@
+# Caddy in front of Ledgerline (docker-compose.prod.yml). Automatic HTTPS from Let's Encrypt for LEDGERLINE_DOMAIN,
+# HTTP redirected to HTTPS, HTTP/3 enabled. Caddy adds X-Forwarded-For, which the app trusts from Caddy only.
+{
+	admin off
+}
+
+{$LEDGERLINE_DOMAIN} {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
+	reverse_proxy app:8080 {
+		health_uri /actuator/health
+		health_interval 15s
+	}
+	log {
+		output stdout
+		format json
+	}
+}
