@@ -170,6 +170,8 @@ Requires JDK 25 (`JAVA_HOME` must point at it) and Docker (for Testcontainers an
 | `node --test evidence/assemble.test.mjs` | Evidence assembler tests (LL-N08) |
 | `scripts/fresh-clone-check.sh` | Quick start from a clean state: compose up, healthy within 180 s, one scenario, tear down (LL-N06) |
 | `scripts/container-check.sh` | Production image under `docker-compose.prod.yml`: healthy within 60 s, UID 10001, read-only root, under 300 MB compressed (HOST-T01..T03) |
+| `terraform -chdir=infra/envs/prod init -backend=false && terraform -chdir=infra/envs/prod validate` | Terraform checks as CI's `infra` job (also `terraform fmt -check -recursive infra`, tflint, Trivy config; HOST-T06, HOST-T07) |
+| `scripts/aws/db-bootstrap.sh` | AWS only: create or update the app's database role (needs AWS credentials; see the runbook) |
 | `docker run --rm -v "$PWD:/input:ro" -w /input lycheeverse/lychee:0.24.2 --config lychee.toml './**/*.md'` | Link and anchor check of all Markdown, as CI's `link-check` |
 
 Docker notes: with Colima, export `DOCKER_HOST=unix://$HOME/.colima/default/docker.sock` and

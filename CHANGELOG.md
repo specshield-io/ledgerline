@@ -15,12 +15,26 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   capabilities and log rotation. Configuration template in `deploy/prod.env.example`; procedures in the runbook.
 - CI job `container` (HOST-T01..T03, `scripts/container-check.sh`): the production image under that compose file is
   healthy within 60 s, runs as UID 10001 with a read-only root filesystem, and is under 300 MB compressed.
+- AWS deployment as code in `infra/` (Terraform, `us-east-1`): VPC without a NAT gateway, ECS Fargate behind an
+  Application Load Balancer with an ACM certificate, RDS PostgreSQL 17 with one database and login role per app, ECR,
+  configuration in SSM Parameter Store (random secrets written write-only, never in state), least-privilege IAM, a
+  GitHub OIDC deploy role limited to main, AWS Budgets and Cost Anomaly Detection. Modules are reusable for more apps.
+- `.github/workflows/deploy.yml`: after CI passes on main, build and push the image (tag = git SHA), roll it out on ECS,
+  smoke-test the public URL (HOST-T04) and redeploy the previous task definition on failure. Skipped until the AWS
+  repository variables exist.
+- CI job `infra` (HOST-T06, HOST-T07): `terraform fmt`, `validate`, `tflint` and a Trivy config scan with no HIGH or
+  CRITICAL findings.
+- `demo` Spring profile, used with `prod` for the hosted demo: enables the payment simulator and the built-in demo
+  merchant with the production secrets, so the chaos scenarios run end to end. `docker-compose.prod.yml` uses
+  `prod,demo` by default.
 
 ### Changed
 
 - The image ships a JVM AOT cache recorded at build time, which roughly halves startup (6.3 s to 3.3 s at 1 vCPU,
   76 s to 39 s at 0.25 vCPU, measured locally; see the runbook). The jar is now extracted as `app.jar` plus `lib/`
   and started with `java -jar`, and the image carries the OCI `revision` and `version` labels.
+- The `prod` profile caps the database pool at 10 connections with a 5 s connection timeout, and the image declares
+  `/tmp` as a volume so platforms that mount an empty volume there (ECS Fargate) keep it writable.
 - README limitations: the CodeQL alert is fixed, so the evidence file reports `codeql: pass`.
 
 ### Security

@@ -254,6 +254,51 @@ jobs:
           GIT_SHA: ${{ github.sha }}
         run: scripts/container-check.sh
 
+  # HOST-T06: Terraform formatted, valid (with the committed provider lock files) and lint-clean.
+  # HOST-T07: no HIGH or CRITICAL misconfiguration (Trivy config scan); accepted findings carry a reason in the code.
+  infra:
+    name: infra
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Terraform
+        uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: 1.17.3
+          terraform_wrapper: false
+
+      - name: terraform fmt and validate (HOST-T06)
+        run: |
+          terraform fmt -check -recursive -diff infra
+          for root in infra/envs/prod infra/bootstrap; do
+            terraform -chdir="$root" init -backend=false -input=false -lockfile=readonly
+            terraform -chdir="$root" validate
+          done
+
+      - name: Set up TFLint
+        uses: terraform-linters/setup-tflint@6ffdbaa3be476b3431f7275c26966ef32ff60337 # v6.3.2
+        with:
+          tflint_version: v0.66.0
+
+      - name: tflint (HOST-T06)
+        working-directory: infra
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          tflint --config "$PWD/.tflint.hcl" --init
+          tflint --config "$PWD/.tflint.hcl" --recursive
+
+      - name: Trivy config scan (HOST-T07)
+        run: |
+          docker run --rm -v "$PWD/infra:/infra:ro" \
+            aquasec/trivy:0.76.1@sha256:790fd66d1697395d8693d1acaa1ea702406a20f109b6fc7bac8db623eca6c06c \
+            config --severity HIGH,CRITICAL --exit-code 1 /infra
+
   # Every link and #anchor in every Markdown file resolves (configuration and exclusions: lychee.toml).
   link-check:
     name: link-check

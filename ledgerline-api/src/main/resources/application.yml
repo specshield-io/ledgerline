@@ -263,6 +263,10 @@ spring:
     url: ${LEDGERLINE_DB_URL}
     username: ${LEDGERLINE_DB_USER}
     password: ${LEDGERLINE_DB_PASSWORD}
+    hikari:
+      # Sized for a small managed instance (db.t4g.micro); fail fast instead of queueing for 30 s.
+      maximum-pool-size: 10
+      connection-timeout: 5000 # milliseconds (Hikari takes a plain number)
 springdoc:
   swagger-ui:
     enabled: false
@@ -293,3 +297,21 @@ ledgerline:
   rate-limit:
     # Comma-separated CIDRs of the proxies in front of the app (load balancer, Caddy, Cloudflare). Unset: X-Forwarded-For ignored.
     trusted-proxies: ${LEDGERLINE_TRUSTED_PROXIES:}
+
+---
+# The hosted public demo: the prod profile plus the payment-provider simulator and the built-in demo merchant, so the
+# chaos scenarios run end to end. Always together with prod: SPRING_PROFILES_ACTIVE=prod,demo. The simulator signs with
+# the secrets the webhook receiver verifies, and the demo merchant verifies with the merchant signing secrets, so this
+# profile needs no configuration of its own. Synthetic data only.
+spring:
+  config:
+    activate:
+      on-profile: demo
+ledgerline:
+  mockpay:
+    enabled: true
+    signing-secrets: ${LEDGERLINE_MOCKPAY_WEBHOOK_SECRETS}
+  merchant:
+    sink:
+      enabled: true
+      secrets: ${LEDGERLINE_MERCHANT_SIGNING_SECRETS}

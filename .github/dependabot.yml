@@ -43,3 +43,9 @@ updates:
     ignore:
       - dependency-name: "postgres"
         update-types: ["version-update:semver-major"]
+
+  # infra/: AWS and random providers (the lock files and the exact pins in the root modules).
+  - package-ecosystem: terraform
+    directories: ["/infra/envs/prod", "/infra/bootstrap"]
+    schedule:
+      interval: weekly
