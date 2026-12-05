@@ -37,6 +37,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   `/tmp` as a volume so platforms that mount an empty volume there (ECS Fargate) keep it writable.
 - README limitations: the CodeQL alert is fixed, so the evidence file reports `codeql: pass`.
 
+### Fixed
+
+- AWS database bootstrap: the app role is created with `LOGIN` and a password only, because RDS's master user cannot set
+  `SUPERUSER` or `REPLICATION` attributes (the first run failed with "permission denied to alter role").
+- Terraform no longer shows a change to the RDS parameter group on every plan (`rds.force_ssl` is applied on reboot).
+
 ### Security
 
 - The webhook signature verifier feeds the timestamp prefix and the raw body to the HMAC separately instead of

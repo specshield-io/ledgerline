@@ -31,9 +31,12 @@ resource "aws_db_parameter_group" "this" {
   family      = "postgres17"
   description = "Ledgerline: TLS required, slow statements logged"
 
+  # Static on RDS (AWS stores it as pending-reboot; without this Terraform shows a diff on every plan). It is also the
+  # PostgreSQL 15+ default, so TLS is required from the first boot.
   parameter {
-    name  = "rds.force_ssl"
-    value = "1"
+    name         = "rds.force_ssl"
+    value        = "1"
+    apply_method = "pending-reboot"
   }
 
   parameter {
