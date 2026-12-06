@@ -38,3 +38,14 @@ output "operator_parameters" {
   description = "SecureString parameters to create with the AWS CLI before the first deploy."
   value       = module.ledgerline.operator_parameter_names
 }
+
+# Read by infra/dns (terraform_remote_state): the CNAME target for every *.labs host and the certificate records.
+output "load_balancer_dns_name" {
+  description = "DNS name of the shared load balancer; every *.labs host is a CNAME to it."
+  value       = module.cluster.alb_dns_name
+}
+
+output "acm_validation_records" {
+  description = "DNS records that validate (and renew) the *.labs certificate."
+  value       = module.cluster.acm_validation_records
+}

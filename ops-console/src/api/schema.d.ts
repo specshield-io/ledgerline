@@ -139,7 +139,7 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    /** Deployment banner: demo flag, data reset time, version */
+    /** Deployment banner: demo flag, data reset time, version, browser error reporting */
     get: operations["meta"];
     put?: never;
     post?: never;
@@ -308,6 +308,15 @@ export interface components {
       roles?: string[];
       username?: string;
     };
+    /** @description Sentry settings for the operations console */
+    BrowserMonitoring: {
+      /** @description Sentry DSN of the console's project (public: it can only submit events) */
+      dsn?: string;
+      /** @example production */
+      environment?: string;
+      /** @description Git SHA of this build */
+      release?: string;
+    };
     ChaosScenario: {
       description?: string;
       /** @example duplicate-storm */
@@ -346,6 +355,8 @@ export interface components {
       demo?: boolean;
       /** @description Commit of this build, or 'unknown' */
       gitSha?: string;
+      /** @description Browser error reporting for the console; null when it is off */
+      sentry?: components["schemas"]["BrowserMonitoring"];
       /** @example 0.1.0-SNAPSHOT */
       version?: string;
     };

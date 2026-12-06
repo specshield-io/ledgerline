@@ -177,9 +177,11 @@ Needs Terraform 1.11 or newer (CI uses 1.17.3), AWS CLI v2 and jq, and credentia
 #### Everyday operations
 
 - **Plan and apply**: `cd infra/envs/prod && terraform plan -out=prod.tfplan && terraform apply prod.tfplan`. The ECS service
-  ignores task definition changes, so an apply never rolls back a deploy. Terraform changes to the task definition
-  (environment, secrets, size) take effect at the next deploy, or now with
-  `aws ecs update-service --cluster specshield-labs --service ledgerline --force-new-deployment`.
+  ignores task definition changes, so an apply never rolls back a deploy. A Terraform change to the task definition
+  (environment, secrets, size) registers a new revision; the next deploy copies the newest revision in the family and
+  only swaps the image, so it carries the change. To apply it now, run the Deploy workflow by hand (Actions, Deploy,
+  Run workflow): it reuses the image already pushed for main. (`--force-new-deployment` restarts the revision the
+  service runs, without the Terraform change; use it to re-read secrets.)
 - **Deploy**: merging to main. When CI passes, `deploy.yml` builds the image (tag = git SHA, immutable), registers a
   task definition with only the image changed, updates the service (rolling: a new task must pass the load balancer
   health check before the old one stops; ECS's circuit breaker rolls a failing deployment back), checks that the new
@@ -238,6 +240,16 @@ List prices for `us-east-1` as of this writing, on-demand, before credits; check
 | **Total for Ledgerline** | | **~$56–61** |
 
 AgentGate adds two tasks and their public IPs (about $15 each) to the same load balancer and database.
+
+#### DNS, monitoring, alerts and the monthly review
+
+[dns-monitoring-alerts.md](dns-monitoring-alerts.md) is the H3 checklist, with most of it as code:
+- **DNS:** `infra/dns`, the Cloudflare records, CAA, SPF/DKIM/DMARC and the apex redirect.
+- **Uptime monitoring:** `infra/monitoring`, the Better Stack monitors, alerts and status page.
+- **Error reporting:** Sentry.
+- **Synthetic check:** the HOST-T05 journey every 30 minutes.
+- **Cost guardrails:** first weekday of each month, run `scripts/aws/cost-review.sh` and go through the checklist in
+  `docs/ops/monthly-review.ics` (import it into your calendar).
 
 ### Local stack
 
@@ -320,7 +332,7 @@ Counters are per instance and reset on restart; use `rate()` / `increase()` acro
 
 ### What to alert on
 
-| Signal | Meaning | Suggested alert (not yet configured anywhere) |
+| Signal | Meaning | Suggested alert (not yet configured: the H3 monitors check health from outside, Sentry reports errors) |
 |---|---|---|
 | `ledgerline_outbox_oldest_pending_age_seconds` | Age of the oldest undelivered notification | above 15 min: a merchant is down or the relay is stuck |
 | `ledgerline_outbox_dead_total` | Notifications that exhausted 8 attempts | any increase: replay after the merchant recovers (below) |

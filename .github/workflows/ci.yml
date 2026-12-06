@@ -281,7 +281,7 @@ jobs:
       - name: terraform fmt and validate (HOST-T06)
         run: |
           terraform fmt -check -recursive -diff infra
-          for root in infra/envs/prod infra/bootstrap; do
+          for root in infra/envs/prod infra/bootstrap infra/dns infra/monitoring; do
             terraform -chdir="$root" init -backend=false -input=false -lockfile=readonly
             terraform -chdir="$root" validate
           done

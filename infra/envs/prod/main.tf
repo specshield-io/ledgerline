@@ -67,6 +67,10 @@ module "ledgerline" {
     LEDGERLINE_MERCHANT_URL    = "http://localhost:8080/demo/merchant-sink"
     LEDGERLINE_ADMIN_USERNAME  = var.ledgerline_admin_username
     LEDGERLINE_TRUSTED_PROXIES = module.network.vpc_cidr_block # the load balancer adds X-Forwarded-For
+    # Sentry (H3): off while the DSNs are empty. Release = the image's git SHA (set by the image build).
+    SENTRY_ENVIRONMENT = "production"
+    SENTRY_DSN         = var.sentry_dsn
+    SENTRY_BROWSER_DSN = var.sentry_browser_dsn
   }
   secret_environment = {
     LEDGERLINE_DB_PASSWORD              = "db-password"

@@ -1,0 +1,98 @@
+name: Synthetic check
+
+# HOST-T05: every 30 minutes, the Playwright journey LL-E01 (run the happy-path scenario in the console, the order
+# reaches PAID within 5 s, the timeline shows Received and Applied) against production. A failure opens an issue
+# labelled synthetic-check (or comments on the open one); the next pass closes it.
+# Skipped until the repository variable LEDGERLINE_PUBLIC_URL exists (set for the AWS deploy, docs/runbook.md).
+# GitHub pauses scheduled workflows in a repository with no activity for 60 days; a push or a manual run resumes them.
+on:
+  schedule:
+    - cron: "7,37 * * * *" # off the hour, when GitHub's scheduler is busiest
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: synthetic-check
+  cancel-in-progress: false
+
+jobs:
+  journey:
+    name: LL-E01 against production
+    if: vars.LEDGERLINE_PUBLIC_URL != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    # Browsers preinstalled; the same pinned image as ops-console/scripts/e2e-docker.sh.
+    container:
+      image: mcr.microsoft.com/playwright:v1.65.0-noble@sha256:9beb546099e11f52d62e505537914870e01a67e0e6b00ae41da4775324e73dbe
+      options: --init --ipc=host
+    defaults:
+      run:
+        working-directory: ops-console
+    env:
+      E2E_BASE_URL: ${{ vars.LEDGERLINE_PUBLIC_URL }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install
+        run: npm ci --no-audit --no-fund --loglevel=error
+
+      # One retry: a single network blip between GitHub and AWS is not an outage.
+      - name: Playwright LL-E01
+        run: npx playwright test --project desktop --grep "LL-E01" --retries 1
+
+      - name: Upload Playwright report
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: synthetic-playwright-report
+          path: |
+            ops-console/playwright-report/
+            ops-console/test-results/
+          if-no-files-found: warn
+          retention-days: 14
+
+  report:
+    name: open or close the issue
+    needs: journey
+    if: always() && (needs.journey.result == 'success' || needs.journey.result == 'failure')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RESULT: ${{ needs.journey.result }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      PUBLIC_URL: ${{ vars.LEDGERLINE_PUBLIC_URL }}
+    steps:
+      - name: Open, update or close the synthetic-check issue
+        run: |
+          open=$(gh issue list --label synthetic-check --state open --limit 1 --json number --jq '.[0].number // empty')
+          now=$(date -u +'%Y-%m-%d %H:%M UTC')
+          if [ "$RESULT" = "failure" ]; then
+            if [ -n "$open" ]; then
+              gh issue comment "$open" --body "Still failing at ${now}: ${RUN_URL}"
+            else
+              gh label create synthetic-check --color B60205 \
+                --description "HOST-T05 synthetic journey against production" 2>/dev/null || true
+              gh issue create --label synthetic-check \
+                --title "Synthetic check failing: LL-E01 against production" \
+                --body "$(printf '%s\n' \
+                  "HOST-T05: the Playwright journey LL-E01 failed against ${PUBLIC_URL} at ${now} (after one retry)." \
+                  "" \
+                  "- Run and Playwright report: ${RUN_URL}" \
+                  "- Health: ${PUBLIC_URL}/actuator/health" \
+                  "- Runbook: docs/runbook.md, \"Common incidents\"" \
+                  "" \
+                  "This issue closes itself on the next passing run.")"
+            fi
+          elif [ -n "$open" ]; then
+            gh issue close "$open" --comment "Passing again at ${now}: ${RUN_URL}"
+          fi

@@ -55,7 +55,7 @@ import org.springframework.web.filter.CorsFilter;
  * cross-origin without a CORS preflight, and the preflight succeeds only for the configured origins.
  */
 @Configuration(proxyBeanMethods = false)
-@EnableConfigurationProperties({SecurityProperties.class, RateLimitProperties.class})
+@EnableConfigurationProperties({SecurityProperties.class, RateLimitProperties.class, BrowserMonitoringProperties.class})
 public class SecurityConfig {
 
     static final String REALM = "ledgerline";
@@ -69,13 +69,29 @@ public class SecurityConfig {
                     + " img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self';"
                     + " form-action 'self'; frame-ancestors 'none'";
 
+    /**
+     * {@link #CONTENT_SECURITY_POLICY}, plus the Sentry host in {@code connect-src} when browser error reporting is on.
+     */
+    public static String contentSecurityPolicy(BrowserMonitoringProperties monitoring) {
+        return monitoring
+                .sentryOrigin()
+                .map(origin ->
+                        CONTENT_SECURITY_POLICY.replace("connect-src 'self';", "connect-src 'self' " + origin + ";"))
+                .orElse(CONTENT_SECURITY_POLICY);
+    }
+
     /** No page needs these browser features. */
     public static final String PERMISSIONS_POLICY = "camera=(), microphone=(), geolocation=(), payment=(), usb=()";
 
     @Bean
     SecurityFilterChain securityFilterChain(
-            HttpSecurity http, ProblemResponses problems, RateLimiter rateLimiter, RateLimitProperties rateLimits)
+            HttpSecurity http,
+            ProblemResponses problems,
+            RateLimiter rateLimiter,
+            RateLimitProperties rateLimits,
+            BrowserMonitoringProperties monitoring)
             throws Exception {
+        String contentSecurityPolicy = contentSecurityPolicy(monitoring);
         http.authorizeHttpRequests(auth -> auth.requestMatchers(HttpMethod.GET, "/api/v1/admin/**")
                         .hasAnyRole("VIEWER", "ADMIN")
                         .requestMatchers("/api/v1/admin/**")
@@ -116,7 +132,7 @@ public class SecurityConfig {
                                 .maxAgeInSeconds(31_536_000))
                         .contentTypeOptions(options -> {})
                         .frameOptions(frame -> frame.deny())
-                        .contentSecurityPolicy(csp -> csp.policyDirectives(CONTENT_SECURITY_POLICY))
+                        .contentSecurityPolicy(csp -> csp.policyDirectives(contentSecurityPolicy))
                         .crossOriginOpenerPolicy(coop ->
                                 coop.policy(CrossOriginOpenerPolicyHeaderWriter.CrossOriginOpenerPolicy.SAME_ORIGIN))
                         .addHeaderWriter(new StaticHeadersWriter("Permissions-Policy", PERMISSIONS_POLICY))

@@ -498,7 +498,7 @@
             "description" : "Error"
           }
         },
-        "summary" : "Deployment banner: demo flag, data reset time, version",
+        "summary" : "Deployment banner: demo flag, data reset time, version, browser error reporting",
         "tags" : [ "Meta" ]
       }
     },
@@ -1096,6 +1096,24 @@
           }
         }
       },
+      "BrowserMonitoring" : {
+        "type" : "object",
+        "description" : "Sentry settings for the operations console",
+        "properties" : {
+          "dsn" : {
+            "type" : "string",
+            "description" : "Sentry DSN of the console's project (public: it can only submit events)"
+          },
+          "environment" : {
+            "type" : "string",
+            "example" : "production"
+          },
+          "release" : {
+            "type" : "string",
+            "description" : "Git SHA of this build"
+          }
+        }
+      },
       "ChaosScenario" : {
         "type" : "object",
         "properties" : {
@@ -1164,6 +1182,11 @@
           "gitSha" : {
             "type" : "string",
             "description" : "Commit of this build, or 'unknown'"
+          },
+          "sentry" : {
+            "type" : "null",
+            "$ref" : "#/components/schemas/BrowserMonitoring",
+            "description" : "Browser error reporting for the console; null when it is off"
           },
           "version" : {
             "type" : "string",
