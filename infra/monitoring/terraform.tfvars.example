@@ -1,0 +1,6 @@
+# Copy to terraform.tfvars (git-ignored).
+domain = "specshieldlab.com"
+
+# status_page_subdomain   = "specshieldlab"  # <subdomain>.betteruptime.com, unique across Better Stack
+# check_frequency_seconds = 180              # free plan minimum; 60 on a paid plan (H3 asks for 1 minute)
+# agentgate_live          = false            # true once AgentGate is deployed

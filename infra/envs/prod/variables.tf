@@ -69,3 +69,16 @@ variable "anomaly_threshold_usd" {
   type        = number
   default     = 10
 }
+
+variable "sentry_dsn" {
+  description = "Sentry DSN of the Ledgerline backend project (Spring Boot). Empty turns backend error reporting off."
+  type        = string
+  default     = ""
+  sensitive   = true
+}
+
+variable "sentry_browser_dsn" {
+  description = "Sentry DSN of the operations console project (React). Public by design; empty turns it off."
+  type        = string
+  default     = ""
+}

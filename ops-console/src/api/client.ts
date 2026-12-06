@@ -12,7 +12,9 @@ export type OrderDelivery = Schema<"OrderDelivery">;
 export type OutboxMessage = Omit<Schema<"OutboxMessage">, "payload"> & { payload: Json };
 export type OutboxStatus = OutboxMessage["status"];
 export type Stats = Schema<"Stats">;
-export type Meta = Schema<"Meta">;
+export type BrowserMonitoring = Schema<"BrowserMonitoring">;
+/** sentry is null when browser error reporting is off (the OpenAPI 3.1 document does not say so). */
+export type Meta = Omit<Schema<"Meta">, "sentry"> & { sentry: BrowserMonitoring | null };
 export type ScenarioRun = Schema<"ScenarioRun">;
 export type ScenarioRunStarted = Schema<"ScenarioRunStarted">;
 

@@ -70,6 +70,19 @@ springdoc:
   writer-with-default-pretty-printer: true
   default-produces-media-type: application/json
 
+# Error reporting (H3). Off while SENTRY_DSN is empty (the default, and in every test). Release = the image's git SHA.
+# No personal data: no client IPs, users, cookies or Authorization headers; no request bodies; no performance traces.
+sentry:
+  dsn: ${SENTRY_DSN:}
+  environment: ${SENTRY_ENVIRONMENT:local}
+  release: ${LEDGERLINE_GIT_SHA:unknown}
+  send-default-pii: false
+  max-request-body-size: none
+  # Unhandled exceptions, and ERROR log lines (handled failures such as a 500 problem response are logged at ERROR).
+  logging:
+    minimum-event-level: error
+    minimum-breadcrumb-level: info
+
 logging:
   level:
     # Spring logs every client 405/404-for-handler at WARN here. Client mistakes are not server warnings;
@@ -137,6 +150,12 @@ ledgerline:
     data-resets-at: "03:00 UTC"
     # Set by the image build (Dockerfile ARG GIT_SHA); "unknown" otherwise.
     git-sha: ${LEDGERLINE_GIT_SHA:unknown}
+  # Sentry for the operations console, handed to the browser by GET /api/v1/meta. A browser DSN is public by design
+  # (it can only submit events); it is a separate Sentry project from the backend's. Empty = off.
+  browser-monitoring:
+    sentry-dsn: ${SENTRY_BROWSER_DSN:}
+    environment: ${SENTRY_ENVIRONMENT:local}
+    release: ${LEDGERLINE_GIT_SHA:unknown}
   security:
     cors-allowed-origins:
       - "https://www.specshieldlab.com"

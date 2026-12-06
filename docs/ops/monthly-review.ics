@@ -1,0 +1,31 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//SpecShield Labs//Ledgerline runbook//EN
+CALSCALE:GREGORIAN
+BEGIN:VEVENT
+UID:ledgerline-monthly-cost-review@specshieldlab.com
+DTSTAMP:20261206T000000Z
+DTSTART:20270104T093000
+DURATION:PT30M
+RRULE:FREQ=MONTHLY;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=1
+SUMMARY:SpecShield: monthly cost and alert review
+DESCRIPTION:Monthly cost and alert review (docs/runbook.md\, "Monthly revie
+ w")\, about 15 minutes:\n1. AWS: run scripts/aws/cost-review.sh (charges\,
+  credits used\, budgets). Open Billing > Credits: remaining balance and ex
+ piry date of each credit. If a credit expires within 60 days or the balanc
+ e covers fewer than 3 months\, plan the fallback (single server\, docker-c
+ ompose.prod.yml).\n2. AWS Budgets and Cost Anomaly Detection: any alert e-
+ mails this month? Is the budget amount still right?\n3. Anthropic Console:
+  usage this month against the monthly spend limit (about $30).\n4. Cloudfl
+ are: still on the Free plan\, no paid add-ons.\n5. Better Stack: monitors 
+ all active\, status page green\, alert e-mail and phone app still reach yo
+ u.\n6. Sentry: events and quota on the free plan\; resolve or mute noise.\
+ n7. GitHub: open synthetic-check issues\, Dependabot PRs\, security alerts
+ .
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Monthly cost and alert review
+TRIGGER:-PT15M
+END:VALARM
+END:VEVENT
+END:VCALENDAR

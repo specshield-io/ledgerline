@@ -1,5 +1,6 @@
 package com.specshield.ledgerline.web;
 
+import com.specshield.ledgerline.config.BrowserMonitoringProperties;
 import com.specshield.ledgerline.demo.DemoProperties;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -22,18 +23,33 @@ public class MetaController {
             @Schema(example = "0.1.0-SNAPSHOT") String version,
 
             @Schema(description = "Commit of this build, or 'unknown'")
-            String gitSha) {}
+            String gitSha,
+
+            @Schema(description = "Browser error reporting for the console; null when it is off", nullable = true)
+            BrowserMonitoring sentry) {}
+
+    @Schema(name = "BrowserMonitoring", description = "Sentry settings for the operations console")
+    public record BrowserMonitoring(
+            @Schema(description = "Sentry DSN of the console's project (public: it can only submit events)")
+            String dsn,
+
+            @Schema(example = "production") String environment,
+            @Schema(description = "Git SHA of this build") String release) {}
 
     private final MetaResponse meta;
 
-    public MetaController(DemoProperties demo, ObjectProvider<BuildProperties> build) {
+    public MetaController(
+            DemoProperties demo, BrowserMonitoringProperties monitoring, ObjectProvider<BuildProperties> build) {
         BuildProperties info = build.getIfAvailable();
+        BrowserMonitoring sentry = monitoring.enabled()
+                ? new BrowserMonitoring(monitoring.sentryDsn(), monitoring.environment(), monitoring.release())
+                : null;
         this.meta = new MetaResponse(
-                true, demo.dataResetsAt(), info == null ? "unknown" : info.getVersion(), demo.gitSha());
+                true, demo.dataResetsAt(), info == null ? "unknown" : info.getVersion(), demo.gitSha(), sentry);
     }
 
     @GetMapping("/api/v1/meta")
-    @Operation(summary = "Deployment banner: demo flag, data reset time, version")
+    @Operation(summary = "Deployment banner: demo flag, data reset time, version, browser error reporting")
     MetaResponse meta() {
         return meta;
     }

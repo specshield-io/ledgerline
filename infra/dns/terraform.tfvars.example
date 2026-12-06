@@ -1,0 +1,11 @@
+# Copy to terraform.tfvars (git-ignored).
+domain               = "specshieldlab.com"
+state_bucket         = "specshield-terraform-state-<account id>" # same as infra/envs/prod/backend.hcl
+pages_project_domain = "<project>.pages.dev"                     # Cloudflare Pages, Custom domains
+dmarc_report_address = "dmarc@specshieldlab.com"                 # route it in Cloudflare Email Routing
+security_contact     = "security@specshieldlab.com"
+
+# google_dkim_txt = "v=DKIM1; k=rsa; p=MIIB..."  # Google Admin console, Apps, Gmail, Authenticate email
+# dmarc_policy    = "none"                        # "quarantine" after 14 days of clean reports
+# status_page_ready = true                      # after infra/monitoring is applied
+# labs_hosts      = ["ledgerline", "agentgate", "auth"]

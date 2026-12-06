@@ -3,10 +3,13 @@ package com.specshield.ledgerline.web;
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.equalTo;
+import static org.hamcrest.Matchers.hasKey;
 import static org.hamcrest.Matchers.not;
+import static org.hamcrest.Matchers.nullValue;
 import static org.hamcrest.Matchers.startsWith;
 
 import io.restassured.response.Response;
+import io.sentry.Sentry;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.micrometer.metrics.test.autoconfigure.AutoConfigureMetrics;
@@ -191,5 +194,16 @@ class SecurityIT extends ApiTestSupport {
         Response foreign = given().header("Origin", "https://evil.example").get("/api/v1/meta");
         assertThat(foreign.statusCode()).isEqualTo(403);
         assertThat(foreign.header("Access-Control-Allow-Origin")).isNull();
+    }
+
+    @Test
+    @DisplayName("without SENTRY_DSN and SENTRY_BROWSER_DSN, Sentry is off and /api/v1/meta reports sentry: null")
+    void sentryOffByDefault() {
+        assertThat(Sentry.isEnabled()).isFalse();
+        given().get("/api/v1/meta")
+                .then()
+                .statusCode(200)
+                .body("$", hasKey("sentry"))
+                .body("sentry", nullValue());
     }
 }

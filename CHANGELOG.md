@@ -10,6 +10,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- H3, DNS, monitoring, alerts and cost caps (`docs/dns-monitoring-alerts.md`):
+  - `infra/dns`: the Cloudflare zone as Terraform. It covers `www` on Pages, the proxied apex record (the redirect rule
+    stays in the dashboard), the `*.labs` hosts (DNS only), the ACM validation record, `status` (once the status page
+    exists), CAA, SPF, DKIM and DMARC (`p=none` with reports; quarantine after 14 days). Existing records are adopted
+    with import blocks.
+  - `infra/monitoring`: Better Stack as Terraform. It covers monitors for the website, the Ledgerline and AgentGate
+    health and the MCP endpoint (expects 401), e-mail and phone alerts, and the status page.
+  - Sentry in the API and the console, off unless a DSN is set:
+    - environment tag, and release = git SHA;
+    - no personal data, checked by `SentryIT`;
+    - the console's DSN comes from `GET /api/v1/meta`, which gains a `sentry` field, and the CSP allows its host.
+  - HOST-T05: `synthetic.yml` runs LL-E01 against production every 30 minutes, opens an issue on failure and closes it
+    on recovery.
+  - `scripts/aws/cost-review.sh` and a monthly review reminder, `docs/ops/monthly-review.ics`.
 - Production stack for a single server, `docker-compose.prod.yml`: Caddy with automatic HTTPS in front of the app,
   PostgreSQL 17 on an internal network, a daily `pg_dump` with retention, read-only root filesystem, dropped
   capabilities and log rotation. Configuration template in `deploy/prod.env.example`; procedures in the runbook.
@@ -39,6 +53,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- Deploys now copy the newest task definition in the family, not the one the service runs. Before, a Terraform change
+  to the environment or secrets never reached the running app.
 - AWS database bootstrap: the app role is created with `LOGIN` and a password only, because RDS's master user cannot set
   `SUPERUSER` or `REPLICATION` attributes (the first run failed with "permission denied to alter role").
 - AWS deploy role: it trusted the old OIDC subject format (`repo:owner/name`), but this repository issues immutable

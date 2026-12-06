@@ -269,6 +269,7 @@ Console unit tests (Vitest) run in CI but are not yet counted in the evidence fi
 | Fresh clone (LL-N06) | `scripts/fresh-clone-check.sh` |
 | Production container (HOST-T01..T03) | `scripts/container-check.sh` |
 | Infrastructure as code (HOST-T06, HOST-T07) | `terraform fmt`/`validate`, `tflint` and Trivy config on `infra/` (CI job `infra`) |
+| Synthetic journey on production (HOST-T05) | `.github/workflows/synthetic.yml`, every 30 minutes; or `E2E_BASE_URL=https://ledgerline.labs.<domain> E2E_DOCKER_NETWORK=bridge ops-console/scripts/e2e-docker.sh --project desktop --grep LL-E01` |
 | Evidence assembler | `node --test evidence/assemble.test.mjs` |
 
 All quality gates and when they run: [reference](docs/reference.md#evidence-and-quality-gates).
