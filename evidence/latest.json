@@ -1,12 +1,12 @@
 {
   "repo": "specshield-io/ledgerline",
-  "gitSha": "1b81277de68f3014571346e1025f093d0ec6836d",
-  "builtAt": "2026-12-06T11:51:22.338Z",
+  "gitSha": "d33b8892a65db3d91d298ccd555acd6a53c1dfdc",
+  "builtAt": "2026-12-06T18:10:39.749Z",
   "tests": {
-    "unit": 226,
-    "integration": 134,
+    "unit": 229,
+    "integration": 137,
     "e2e": 11,
-    "total": 371,
+    "total": 377,
     "failed": 0
   },
   "coverage": {
@@ -32,6 +32,6 @@
   "sbomUrl": "https://specshield-io.github.io/ledgerline/evidence/bom.json",
   "sources": {
     "zap": "https://github.com/specshield-io/ledgerline/actions/runs/46438098004",
-    "codeql": "https://github.com/specshield-io/ledgerline/actions/runs/47645342159"
+    "codeql": "https://github.com/specshield-io/ledgerline/actions/runs/47682685807"
   }
 }

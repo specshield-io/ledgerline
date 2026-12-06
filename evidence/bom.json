@@ -9059,6 +9059,316 @@
     },
     {
       "type" : "library",
+      "bom-ref" : "pkg:maven/io.sentry/sentry-spring-boot-4@8.65.0?type=jar",
+      "group" : "io.sentry",
+      "name" : "sentry-spring-boot-4",
+      "version" : "8.65.0",
+      "description" : "SDK for sentry.io",
+      "scope" : "required",
+      "hashes" : [
+        {
+          "alg" : "MD5",
+          "content" : "13464e7b96ce581838feac9249b008b2"
+        },
+        {
+          "alg" : "SHA-1",
+          "content" : "2888576afa57ad996b94e266021de7ef92a8d34a"
+        },
+        {
+          "alg" : "SHA-256",
+          "content" : "65a6bf2fb0108ac4587a927c503b7293b760c8fd2e77bbb0ace2ec02a5ef9964"
+        },
+        {
+          "alg" : "SHA-512",
+          "content" : "bd065ec15d759b231e1a7201b6e023aa1918a80ebefc1ea1e418c990dd7115cb7cfb74500238ddff1af32828f8282369836d97790674b24ad70b210822098055"
+        },
+        {
+          "alg" : "SHA-384",
+          "content" : "bbfd2066b8c2595ed7c1706e11aebd9a9775517fbc430f99077928e2c2855e6219d5f949a1a246846b6eadddac50d16b"
+        },
+        {
+          "alg" : "SHA3-384",
+          "content" : "fc8f1ba04088103ab4dc2f4ce04d1a237c62c9a6b9da761405e5e2ddc77586701fb9d11643d0677b0aaab656bba46200"
+        },
+        {
+          "alg" : "SHA3-256",
+          "content" : "99b44b291f524ad05faa48dd7a00e30e9fecfeedb91008d275cc7deb047962c2"
+        },
+        {
+          "alg" : "SHA3-512",
+          "content" : "b3c39d3ed08de4177e7aa01ddb011cdeb34b858e74b674b853e103d575cb7375e8c7dd5c9ee5f6066db4acddaa2d0d06dd6de84102e41576b04b9551a15696be"
+        }
+      ],
+      "licenses" : [
+        {
+          "license" : {
+            "id" : "MIT",
+            "url" : "https://opensource.org/license/mit/"
+          }
+        }
+      ],
+      "purl" : "pkg:maven/io.sentry/sentry-spring-boot-4@8.65.0?type=jar",
+      "externalReferences" : [
+        {
+          "type" : "website",
+          "url" : "https://github.com/getsentry/sentry-java"
+        },
+        {
+          "type" : "vcs",
+          "url" : "https://github.com/getsentry/sentry-java"
+        }
+      ]
+    },
+    {
+      "type" : "library",
+      "bom-ref" : "pkg:maven/io.sentry/sentry@8.65.0?type=jar",
+      "group" : "io.sentry",
+      "name" : "sentry",
+      "version" : "8.65.0",
+      "description" : "SDK for sentry.io",
+      "scope" : "required",
+      "hashes" : [
+        {
+          "alg" : "MD5",
+          "content" : "597975aaf6d905a2572096e8ae576fb1"
+        },
+        {
+          "alg" : "SHA-1",
+          "content" : "a0390d72c262dd6a0a8b9dc6adff88a5057f06e3"
+        },
+        {
+          "alg" : "SHA-256",
+          "content" : "c8dd312452a96cfce0d50319d11b4601d6747de3d2554c938b89df9e71c25b14"
+        },
+        {
+          "alg" : "SHA-512",
+          "content" : "9c7b10aa1a266161708d7e405e725c1de82d52ae90bb5607cfef3c0bea3b3bfd2302a26912e86e4180b7a4e48a62890b3f8e23da25cccfda486699e52aed22f8"
+        },
+        {
+          "alg" : "SHA-384",
+          "content" : "84dbebcc9f32f6bd8b80c41f95aa02c1d12f9edbf65b896c1cfcfe6b7535a125b03b61d210fbd848847f103cf803bf7c"
+        },
+        {
+          "alg" : "SHA3-384",
+          "content" : "31c7d0c4fb8d563f19c24c328626de082b82c0f6c4a5c1f174575fea46041961b7b6bfa1c26b8448dd4e56dd7e6b7450"
+        },
+        {
+          "alg" : "SHA3-256",
+          "content" : "382be66eb2f706a02edf9182e0a4d9fa6fd1f712d1f33f34509a3cc99b9e67ea"
+        },
+        {
+          "alg" : "SHA3-512",
+          "content" : "344290841da1473708a41ecd2fcf5882bd6af8168d61a786de8ac5284840b07244bb9813da3eeb1740bec0324657ccaa7cabf86781d3fadd757acf5dd11787a7"
+        }
+      ],
+      "licenses" : [
+        {
+          "license" : {
+            "id" : "MIT",
+            "url" : "https://opensource.org/license/mit/"
+          }
+        }
+      ],
+      "purl" : "pkg:maven/io.sentry/sentry@8.65.0?type=jar",
+      "externalReferences" : [
+        {
+          "type" : "website",
+          "url" : "https://github.com/getsentry/sentry-java"
+        },
+        {
+          "type" : "vcs",
+          "url" : "https://github.com/getsentry/sentry-java"
+        }
+      ]
+    },
+    {
+      "type" : "library",
+      "bom-ref" : "pkg:maven/io.sentry/sentry-spring-7@8.65.0?type=jar",
+      "group" : "io.sentry",
+      "name" : "sentry-spring-7",
+      "version" : "8.65.0",
+      "description" : "SDK for sentry.io",
+      "scope" : "required",
+      "hashes" : [
+        {
+          "alg" : "MD5",
+          "content" : "7b7a1cc3b8ab99eee012bd6879599997"
+        },
+        {
+          "alg" : "SHA-1",
+          "content" : "68725506247670946de69829a955012472eb5658"
+        },
+        {
+          "alg" : "SHA-256",
+          "content" : "9af38671486c3793b5d1ebb6b22dd71ffb346a26ac360b37ebe871b3e2a614f6"
+        },
+        {
+          "alg" : "SHA-512",
+          "content" : "2d7e9b793f5cb7cc09f454d070293c7d51118413ea5a0caf7e3af9a88647ea755b2c5b92652b3513415e4a0b272971e42dcb2c9f4905673ed9f0d3e50c0bf372"
+        },
+        {
+          "alg" : "SHA-384",
+          "content" : "2002932d58aa42413ad287a0e756f80c2cca7f9787168482c104163479ddfdbb2f057436c24aff52ead26a4fa3368df3"
+        },
+        {
+          "alg" : "SHA3-384",
+          "content" : "545bb0e580afc36aa20c53de9d07a0d2ffc04d832c96aa5f0ff8a3b93f7402b357482547add71b870b341c0177c2ae3e"
+        },
+        {
+          "alg" : "SHA3-256",
+          "content" : "fa3d3c3e4ef77d418ac2b76011ba3dbab5c0fc0c4c7a61ca36a4ba3fe2d25841"
+        },
+        {
+          "alg" : "SHA3-512",
+          "content" : "b54d87a31dde8856e0161cbd1fa0281a1214d96af5fdfb3750f94a6c1ca5ddef9ea42a7302c01252c58d4922aa75c8aa5c0e7587bbd472bd79d360fef0d0dac1"
+        }
+      ],
+      "licenses" : [
+        {
+          "license" : {
+            "id" : "MIT",
+            "url" : "https://opensource.org/license/mit/"
+          }
+        }
+      ],
+      "purl" : "pkg:maven/io.sentry/sentry-spring-7@8.65.0?type=jar",
+      "externalReferences" : [
+        {
+          "type" : "website",
+          "url" : "https://github.com/getsentry/sentry-java"
+        },
+        {
+          "type" : "vcs",
+          "url" : "https://github.com/getsentry/sentry-java"
+        }
+      ]
+    },
+    {
+      "type" : "library",
+      "bom-ref" : "pkg:maven/io.sentry/sentry-reactor@8.65.0?type=jar",
+      "group" : "io.sentry",
+      "name" : "sentry-reactor",
+      "version" : "8.65.0",
+      "description" : "SDK for sentry.io",
+      "scope" : "required",
+      "hashes" : [
+        {
+          "alg" : "MD5",
+          "content" : "661aa84b52057e54910d8d92b939041e"
+        },
+        {
+          "alg" : "SHA-1",
+          "content" : "4c1a7216fde739eaab313bf31311cb5251be90d2"
+        },
+        {
+          "alg" : "SHA-256",
+          "content" : "cd7cde5c34e903ab148d78a4dbbb63e9790244b6fe5e48a910e976ae9bb4e32a"
+        },
+        {
+          "alg" : "SHA-512",
+          "content" : "3c2639a99bd43d4098e493a09548414fe4a67580179b75057abaa0f83c4ce3a54b84b6ef719c180557908b9f0d8fcf47df9115ca9944cb57b59ec43568ff6514"
+        },
+        {
+          "alg" : "SHA-384",
+          "content" : "111c5c0bcc48c6248e3c30259a0a51fa11c1863326ddf9f0e2d850e3e20d9f51cfcae69cd8fd949160cb7f5d311be69f"
+        },
+        {
+          "alg" : "SHA3-384",
+          "content" : "e2cec8fc7c46ad60ea65782bce48f1d766561abba5a8f47e5d0f730a1ba98e95ea4072c09563cc53f6ab22740dd7ba51"
+        },
+        {
+          "alg" : "SHA3-256",
+          "content" : "7ea171f7d35dc44fe4d60e444feec808b1bc178428cc2d35a853673b13ce216d"
+        },
+        {
+          "alg" : "SHA3-512",
+          "content" : "314b95a4364af9f543acc16b8ad1778e1cc26275d19f00cf320e1e7e4c718b1c1b9643ac6ea08bca4e10d7781fd66144cf341bba8a18fff4762b612b79cefc9c"
+        }
+      ],
+      "licenses" : [
+        {
+          "license" : {
+            "id" : "MIT",
+            "url" : "https://opensource.org/license/mit/"
+          }
+        }
+      ],
+      "purl" : "pkg:maven/io.sentry/sentry-reactor@8.65.0?type=jar",
+      "externalReferences" : [
+        {
+          "type" : "website",
+          "url" : "https://github.com/getsentry/sentry-java"
+        },
+        {
+          "type" : "vcs",
+          "url" : "https://github.com/getsentry/sentry-java"
+        }
+      ]
+    },
+    {
+      "type" : "library",
+      "bom-ref" : "pkg:maven/io.sentry/sentry-logback@8.65.0?type=jar",
+      "group" : "io.sentry",
+      "name" : "sentry-logback",
+      "version" : "8.65.0",
+      "description" : "SDK for sentry.io",
+      "scope" : "required",
+      "hashes" : [
+        {
+          "alg" : "MD5",
+          "content" : "17f9c5161041579129faa0d3cd37e25f"
+        },
+        {
+          "alg" : "SHA-1",
+          "content" : "a8b7bacecab21f15f268b829b9825536e74c0308"
+        },
+        {
+          "alg" : "SHA-256",
+          "content" : "24816195503e5c90f28fb1bf4a652b872cc91f666d7ba3af1f99a7ec91a55465"
+        },
+        {
+          "alg" : "SHA-512",
+          "content" : "19febbb01ebbc95ad64aae24d9b63ef3bdee37fa57864a3631125d05292591a97a4b5ff9fe3c9feeab7b7a5b6ac8a966e95fa6db5d1823fc62a280a1b3488293"
+        },
+        {
+          "alg" : "SHA-384",
+          "content" : "4072d824af34b83b325aec317834102e470571d8141e4f96849144e93185f7a7b0f3d2e470ec06a03ae5e1969a3990fe"
+        },
+        {
+          "alg" : "SHA3-384",
+          "content" : "df37b17372217c49cc8a17b3207bbdc630c563fe9fa8a0b1fcf897f2d7de6dc56c6f2e2fe1ed8e81ee7389e121055489"
+        },
+        {
+          "alg" : "SHA3-256",
+          "content" : "121398b8c50c691ff0825e74be813ea932fa75c83b2c25562365293a73859ecd"
+        },
+        {
+          "alg" : "SHA3-512",
+          "content" : "c390d59a9201d2228c08fb468bc4657607bfaac1ed21b4ef78742927cbd397bb8ed37f14d95ba7a84755441659a3d836a491fa23309f58e470526a2da44eef16"
+        }
+      ],
+      "licenses" : [
+        {
+          "license" : {
+            "id" : "MIT",
+            "url" : "https://opensource.org/license/mit/"
+          }
+        }
+      ],
+      "purl" : "pkg:maven/io.sentry/sentry-logback@8.65.0?type=jar",
+      "externalReferences" : [
+        {
+          "type" : "website",
+          "url" : "https://github.com/getsentry/sentry-java"
+        },
+        {
+          "type" : "vcs",
+          "url" : "https://github.com/getsentry/sentry-java"
+        }
+      ]
+    },
+    {
+      "type" : "library",
       "bom-ref" : "pkg:maven/com.bucket4j/bucket4j_jdk17-core@8.22.0?type=jar",
       "group" : "com.bucket4j",
       "name" : "bucket4j_jdk17-core",
@@ -10204,6 +10514,8 @@
         "pkg:maven/org.springframework.boot/spring-boot-starter-opentelemetry@4.0.10?type=jar",
         "pkg:maven/io.micrometer/micrometer-registry-prometheus@1.16.9?type=jar",
         "pkg:maven/org.springdoc/springdoc-openapi-starter-webmvc-ui@3.0.3?type=jar",
+        "pkg:maven/io.sentry/sentry-spring-boot-4@8.65.0?type=jar",
+        "pkg:maven/io.sentry/sentry-logback@8.65.0?type=jar",
         "pkg:maven/com.bucket4j/bucket4j_jdk17-core@8.22.0?type=jar",
         "pkg:maven/com.github.ben-manes.caffeine/caffeine@3.2.4?type=jar",
         "pkg:maven/net.javacrumbs.shedlock/shedlock-core@7.11.0?type=jar",
@@ -11242,6 +11554,37 @@
       "ref" : "pkg:maven/org.webjars/webjars-locator-lite@1.1.5?type=jar",
       "dependsOn" : [
         "pkg:maven/org.jspecify/jspecify@1.0.1?type=jar"
+      ]
+    },
+    {
+      "ref" : "pkg:maven/io.sentry/sentry-spring-boot-4@8.65.0?type=jar",
+      "dependsOn" : [
+        "pkg:maven/io.sentry/sentry@8.65.0?type=jar",
+        "pkg:maven/io.sentry/sentry-spring-7@8.65.0?type=jar",
+        "pkg:maven/io.sentry/sentry-reactor@8.65.0?type=jar"
+      ]
+    },
+    {
+      "ref" : "pkg:maven/io.sentry/sentry@8.65.0?type=jar",
+      "dependsOn" : [ ]
+    },
+    {
+      "ref" : "pkg:maven/io.sentry/sentry-spring-7@8.65.0?type=jar",
+      "dependsOn" : [
+        "pkg:maven/io.sentry/sentry@8.65.0?type=jar",
+        "pkg:maven/io.sentry/sentry-reactor@8.65.0?type=jar"
+      ]
+    },
+    {
+      "ref" : "pkg:maven/io.sentry/sentry-reactor@8.65.0?type=jar",
+      "dependsOn" : [
+        "pkg:maven/io.sentry/sentry@8.65.0?type=jar"
+      ]
+    },
+    {
+      "ref" : "pkg:maven/io.sentry/sentry-logback@8.65.0?type=jar",
+      "dependsOn" : [
+        "pkg:maven/io.sentry/sentry@8.65.0?type=jar"
       ]
     },
     {

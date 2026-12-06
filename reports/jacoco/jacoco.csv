@@ -100,13 +100,13 @@ ledgerline-api,com.specshield.ledgerline.web,DemoAdminController.ResetInProgress
 ledgerline-api,com.specshield.ledgerline.web,IdempotencyFilter.CachedBodyRequest.new ServletInputStream() {...},15,22,2,0,3,3,4,3,3,3
 ledgerline-api,com.specshield.ledgerline.web,CorrelationIdFilter,3,73,0,4,2,17,1,6,1,4
 ledgerline-api,com.specshield.ledgerline.web,IdempotencyFilter,28,222,2,20,9,51,2,16,0,6
-ledgerline-api,com.specshield.ledgerline.web,MetaController.MetaResponse,0,15,0,0,0,1,0,1,0,1
+ledgerline-api,com.specshield.ledgerline.web,MetaController.MetaResponse,0,18,0,0,0,1,0,1,0,1
 ledgerline-api,com.specshield.ledgerline.web,StatsController,0,73,0,2,0,17,0,8,0,7
 ledgerline-api,com.specshield.ledgerline.web,RateLimiter.new TimeMeter() {...},2,24,0,0,1,3,1,2,1,2
 ledgerline-api,com.specshield.ledgerline.web,OrderController,0,110,0,0,0,25,0,9,0,9
 ledgerline-api,com.specshield.ledgerline.web,DemoAdminController.ResetResponse,0,9,0,0,0,1,0,1,0,1
 ledgerline-api,com.specshield.ledgerline.web,OutboxPageResponse,0,41,0,0,0,7,0,3,0,3
-ledgerline-api,com.specshield.ledgerline.web,MetaController,2,24,1,1,0,6,1,2,0,2
+ledgerline-api,com.specshield.ledgerline.web,MetaController,2,40,1,3,0,9,1,3,0,2
 ledgerline-api,com.specshield.ledgerline.web,DemoAdminController,0,24,0,2,0,6,0,3,0,2
 ledgerline-api,com.specshield.ledgerline.web,OutboxAdminController,0,30,0,0,0,6,0,3,0,3
 ledgerline-api,com.specshield.ledgerline.web,ChaosController.RunResponse,0,69,0,0,0,13,0,3,0,3
@@ -119,6 +119,7 @@ ledgerline-api,com.specshield.ledgerline.web,RateLimiter,0,100,0,4,0,24,0,7,0,5
 ledgerline-api,com.specshield.ledgerline.web,RateLimiter.Key,0,9,0,0,0,1,0,1,0,1
 ledgerline-api,com.specshield.ledgerline.web,ClientIpResolver,2,208,5,43,1,44,5,23,0,4
 ledgerline-api,com.specshield.ledgerline.web,ApiExceptionHandler,91,310,10,12,16,62,12,24,3,20
+ledgerline-api,com.specshield.ledgerline.web,MetaController.BrowserMonitoring,0,12,0,0,0,1,0,1,0,1
 ledgerline-api,com.specshield.ledgerline.web,OutboxMessageResponse,0,59,0,0,0,12,0,2,0,2
 ledgerline-api,com.specshield.ledgerline.web,ProblemErrorController,12,49,5,5,1,15,5,2,0,2
 ledgerline-api,com.specshield.ledgerline.web,StatsController.StatsResponse,0,24,0,0,0,1,0,1,0,1
@@ -137,7 +138,8 @@ ledgerline-api,com.specshield.ledgerline.config,OtlpEnvironment,4,126,2,14,1,28,
 ledgerline-api,com.specshield.ledgerline.config,SecurityProperties.User,25,39,8,8,4,8,9,2,1,2
 ledgerline-api,com.specshield.ledgerline.config,SecurityProperties.Role,0,15,0,0,0,3,0,1,0,1
 ledgerline-api,com.specshield.ledgerline.config,OpenApiConfig,0,166,0,0,0,37,0,7,0,7
-ledgerline-api,com.specshield.ledgerline.config,SecurityConfig,0,446,1,11,0,71,1,32,0,27
+ledgerline-api,com.specshield.ledgerline.config,SecurityConfig,0,465,1,11,0,77,1,34,0,29
+ledgerline-api,com.specshield.ledgerline.config,BrowserMonitoringProperties,3,94,5,19,0,16,5,11,0,4
 ledgerline-api,com.specshield.ledgerline.config,DomainConfig,0,16,0,0,0,3,0,3,0,3
 ledgerline-api,com.specshield.ledgerline.config,SecurityProperties,4,23,2,2,0,5,2,2,0,2
 ledgerline-api,com.specshield.ledgerline.config,ChaosConfig,1,5,0,0,0,2,1,2,1,2

@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>MetaController.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">ledgerline-api</a> &gt; <a href="index.source.html" class="el_package">com.specshield.ledgerline.web</a> &gt; <span class="el_source">MetaController.java</span></div><h1>MetaController.java</h1><pre class="source lang-java linenums">package com.specshield.ledgerline.web;
 
+import com.specshield.ledgerline.config.BrowserMonitoringProperties;
 import com.specshield.ledgerline.demo.DemoProperties;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -14,7 +15,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class MetaController {
 
     @Schema(name = &quot;Meta&quot;, description = &quot;Banner data for UIs&quot;)
-<span class="fc" id="L17">    public record MetaResponse(</span>
+<span class="fc" id="L18">    public record MetaResponse(</span>
             @Schema(description = &quot;Always true: synthetic data only&quot;)
             boolean demo,
 
@@ -22,20 +23,35 @@ public class MetaController {
             @Schema(example = &quot;0.1.0-SNAPSHOT&quot;) String version,
 
             @Schema(description = &quot;Commit of this build, or 'unknown'&quot;)
-            String gitSha) {}
+            String gitSha,
+
+            @Schema(description = &quot;Browser error reporting for the console; null when it is off&quot;, nullable = true)
+            BrowserMonitoring sentry) {}
+
+    @Schema(name = &quot;BrowserMonitoring&quot;, description = &quot;Sentry settings for the operations console&quot;)
+<span class="fc" id="L32">    public record BrowserMonitoring(</span>
+            @Schema(description = &quot;Sentry DSN of the console's project (public: it can only submit events)&quot;)
+            String dsn,
+
+            @Schema(example = &quot;production&quot;) String environment,
+            @Schema(description = &quot;Git SHA of this build&quot;) String release) {}
 
     private final MetaResponse meta;
 
-<span class="fc" id="L29">    public MetaController(DemoProperties demo, ObjectProvider&lt;BuildProperties&gt; build) {</span>
-<span class="fc" id="L30">        BuildProperties info = build.getIfAvailable();</span>
-<span class="fc" id="L31">        this.meta = new MetaResponse(</span>
-<span class="pc bpc" id="L32" title="1 of 2 branches missed.">                true, demo.dataResetsAt(), info == null ? &quot;unknown&quot; : info.getVersion(), demo.gitSha());</span>
-<span class="fc" id="L33">    }</span>
+    public MetaController(
+<span class="fc" id="L42">            DemoProperties demo, BrowserMonitoringProperties monitoring, ObjectProvider&lt;BuildProperties&gt; build) {</span>
+<span class="fc" id="L43">        BuildProperties info = build.getIfAvailable();</span>
+<span class="fc bfc" id="L44" title="All 2 branches covered.">        BrowserMonitoring sentry = monitoring.enabled()</span>
+<span class="fc" id="L45">                ? new BrowserMonitoring(monitoring.sentryDsn(), monitoring.environment(), monitoring.release())</span>
+<span class="fc" id="L46">                : null;</span>
+<span class="fc" id="L47">        this.meta = new MetaResponse(</span>
+<span class="pc bpc" id="L48" title="1 of 2 branches missed.">                true, demo.dataResetsAt(), info == null ? &quot;unknown&quot; : info.getVersion(), demo.gitSha(), sentry);</span>
+<span class="fc" id="L49">    }</span>
 
     @GetMapping(&quot;/api/v1/meta&quot;)
-    @Operation(summary = &quot;Deployment banner: demo flag, data reset time, version&quot;)
+    @Operation(summary = &quot;Deployment banner: demo flag, data reset time, version, browser error reporting&quot;)
     MetaResponse meta() {
-<span class="fc" id="L38">        return meta;</span>
+<span class="fc" id="L54">        return meta;</span>
     }
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

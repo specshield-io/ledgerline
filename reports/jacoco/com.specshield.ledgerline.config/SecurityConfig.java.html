@@ -55,7 +55,7 @@ import org.springframework.web.filter.CorsFilter;
  * cross-origin without a CORS preflight, and the preflight succeeds only for the configured origins.
  */
 @Configuration(proxyBeanMethods = false)
-@EnableConfigurationProperties({SecurityProperties.class, RateLimitProperties.class})
+@EnableConfigurationProperties({SecurityProperties.class, RateLimitProperties.class, BrowserMonitoringProperties.class})
 <span class="fc" id="L59">public class SecurityConfig {</span>
 
     static final String REALM = &quot;ledgerline&quot;;
@@ -69,20 +69,36 @@ import org.springframework.web.filter.CorsFilter;
                     + &quot; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self';&quot;
                     + &quot; form-action 'self'; frame-ancestors 'none'&quot;;
 
+    /**
+     * {@link #CONTENT_SECURITY_POLICY}, plus the Sentry host in {@code connect-src} when browser error reporting is on.
+     */
+    public static String contentSecurityPolicy(BrowserMonitoringProperties monitoring) {
+<span class="fc" id="L76">        return monitoring</span>
+<span class="fc" id="L77">                .sentryOrigin()</span>
+<span class="fc" id="L78">                .map(origin -&gt;</span>
+<span class="fc" id="L79">                        CONTENT_SECURITY_POLICY.replace(&quot;connect-src 'self';&quot;, &quot;connect-src 'self' &quot; + origin + &quot;;&quot;))</span>
+<span class="fc" id="L80">                .orElse(CONTENT_SECURITY_POLICY);</span>
+    }
+
     /** No page needs these browser features. */
     public static final String PERMISSIONS_POLICY = &quot;camera=(), microphone=(), geolocation=(), payment=(), usb=()&quot;;
 
     @Bean
     SecurityFilterChain securityFilterChain(
-            HttpSecurity http, ProblemResponses problems, RateLimiter rateLimiter, RateLimitProperties rateLimits)
+            HttpSecurity http,
+            ProblemResponses problems,
+            RateLimiter rateLimiter,
+            RateLimitProperties rateLimits,
+            BrowserMonitoringProperties monitoring)
             throws Exception {
-<span class="fc" id="L79">        http.authorizeHttpRequests(auth -&gt; auth.requestMatchers(HttpMethod.GET, &quot;/api/v1/admin/**&quot;)</span>
-<span class="fc" id="L80">                        .hasAnyRole(&quot;VIEWER&quot;, &quot;ADMIN&quot;)</span>
-<span class="fc" id="L81">                        .requestMatchers(&quot;/api/v1/admin/**&quot;)</span>
-<span class="fc" id="L82">                        .hasRole(&quot;ADMIN&quot;)</span>
-<span class="fc" id="L83">                        .requestMatchers(&quot;/actuator/prometheus&quot;)</span>
-<span class="fc" id="L84">                        .hasAnyRole(&quot;VIEWER&quot;, &quot;ADMIN&quot;)</span>
-<span class="fc" id="L85">                        .requestMatchers(</span>
+<span class="fc" id="L94">        String contentSecurityPolicy = contentSecurityPolicy(monitoring);</span>
+<span class="fc" id="L95">        http.authorizeHttpRequests(auth -&gt; auth.requestMatchers(HttpMethod.GET, &quot;/api/v1/admin/**&quot;)</span>
+<span class="fc" id="L96">                        .hasAnyRole(&quot;VIEWER&quot;, &quot;ADMIN&quot;)</span>
+<span class="fc" id="L97">                        .requestMatchers(&quot;/api/v1/admin/**&quot;)</span>
+<span class="fc" id="L98">                        .hasRole(&quot;ADMIN&quot;)</span>
+<span class="fc" id="L99">                        .requestMatchers(&quot;/actuator/prometheus&quot;)</span>
+<span class="fc" id="L100">                        .hasAnyRole(&quot;VIEWER&quot;, &quot;ADMIN&quot;)</span>
+<span class="fc" id="L101">                        .requestMatchers(</span>
                                 &quot;/api/v1/**&quot;,
                                 &quot;/webhooks/mockpay&quot;,
                                 &quot;/demo/merchant-sink&quot;,
@@ -100,117 +116,117 @@ import org.springframework.web.filter.CorsFilter;
                                 &quot;/outbox&quot;,
                                 &quot;/assets/**&quot;,
                                 &quot;/favicon.svg&quot;)
-<span class="fc" id="L103">                        .permitAll()</span>
-<span class="fc" id="L104">                        .anyRequest()</span>
-<span class="fc" id="L105">                        .denyAll())</span>
-<span class="fc" id="L106">                .sessionManagement(session -&gt; session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))</span>
-<span class="fc" id="L107">                .csrf(csrf -&gt; csrf.ignoringRequestMatchers(&quot;/api/**&quot;, &quot;/webhooks/**&quot;, &quot;/demo/merchant-sink&quot;))</span>
-<span class="fc" id="L108">                .cors(cors -&gt; {})</span>
-<span class="fc" id="L109">                .httpBasic(basic -&gt; basic.realmName(REALM)</span>
-<span class="fc" id="L110">                        .authenticationEntryPoint((request, response, e) -&gt; denied(problems, request, response)))</span>
-<span class="fc" id="L111">                .formLogin(form -&gt; form.disable())</span>
-<span class="fc" id="L112">                .headers(headers -&gt; headers</span>
+<span class="fc" id="L119">                        .permitAll()</span>
+<span class="fc" id="L120">                        .anyRequest()</span>
+<span class="fc" id="L121">                        .denyAll())</span>
+<span class="fc" id="L122">                .sessionManagement(session -&gt; session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))</span>
+<span class="fc" id="L123">                .csrf(csrf -&gt; csrf.ignoringRequestMatchers(&quot;/api/**&quot;, &quot;/webhooks/**&quot;, &quot;/demo/merchant-sink&quot;))</span>
+<span class="fc" id="L124">                .cors(cors -&gt; {})</span>
+<span class="fc" id="L125">                .httpBasic(basic -&gt; basic.realmName(REALM)</span>
+<span class="fc" id="L126">                        .authenticationEntryPoint((request, response, e) -&gt; denied(problems, request, response)))</span>
+<span class="fc" id="L127">                .formLogin(form -&gt; form.disable())</span>
+<span class="fc" id="L128">                .headers(headers -&gt; headers</span>
                         // Sent on every response, not only over HTTPS: TLS ends at the proxy in front of us.
-<span class="fc" id="L114">                        .httpStrictTransportSecurity(hsts -&gt; hsts.requestMatcher(AnyRequestMatcher.INSTANCE)</span>
-<span class="fc" id="L115">                                .includeSubDomains(true)</span>
-<span class="fc" id="L116">                                .maxAgeInSeconds(31_536_000))</span>
-<span class="fc" id="L117">                        .contentTypeOptions(options -&gt; {})</span>
-<span class="fc" id="L118">                        .frameOptions(frame -&gt; frame.deny())</span>
-<span class="fc" id="L119">                        .contentSecurityPolicy(csp -&gt; csp.policyDirectives(CONTENT_SECURITY_POLICY))</span>
-<span class="fc" id="L120">                        .crossOriginOpenerPolicy(coop -&gt;</span>
-<span class="fc" id="L121">                                coop.policy(CrossOriginOpenerPolicyHeaderWriter.CrossOriginOpenerPolicy.SAME_ORIGIN))</span>
-<span class="fc" id="L122">                        .addHeaderWriter(new StaticHeadersWriter(&quot;Permissions-Policy&quot;, PERMISSIONS_POLICY))</span>
-<span class="fc" id="L123">                        .referrerPolicy(referrer -&gt; referrer.policy(ReferrerPolicy.STRICT_ORIGIN_WHEN_CROSS_ORIGIN)))</span>
-<span class="fc" id="L124">                .exceptionHandling(</span>
-<span class="fc" id="L125">                        ex -&gt; ex.authenticationEntryPoint((request, response, e) -&gt; denied(problems, request, response))</span>
-<span class="fc" id="L126">                                .accessDeniedHandler((request, response, e) -&gt; forbidden(problems, request, response)));</span>
-<span class="fc bfc" id="L127" title="All 2 branches covered.">        if (rateLimits.enabled()) {</span>
-<span class="fc" id="L128">            http.addFilterAfter(</span>
-<span class="fc" id="L129">                    new RateLimitFilter(rateLimiter, new ClientIpResolver(rateLimits.trustedProxies()), problems),</span>
+<span class="fc" id="L130">                        .httpStrictTransportSecurity(hsts -&gt; hsts.requestMatcher(AnyRequestMatcher.INSTANCE)</span>
+<span class="fc" id="L131">                                .includeSubDomains(true)</span>
+<span class="fc" id="L132">                                .maxAgeInSeconds(31_536_000))</span>
+<span class="fc" id="L133">                        .contentTypeOptions(options -&gt; {})</span>
+<span class="fc" id="L134">                        .frameOptions(frame -&gt; frame.deny())</span>
+<span class="fc" id="L135">                        .contentSecurityPolicy(csp -&gt; csp.policyDirectives(contentSecurityPolicy))</span>
+<span class="fc" id="L136">                        .crossOriginOpenerPolicy(coop -&gt;</span>
+<span class="fc" id="L137">                                coop.policy(CrossOriginOpenerPolicyHeaderWriter.CrossOriginOpenerPolicy.SAME_ORIGIN))</span>
+<span class="fc" id="L138">                        .addHeaderWriter(new StaticHeadersWriter(&quot;Permissions-Policy&quot;, PERMISSIONS_POLICY))</span>
+<span class="fc" id="L139">                        .referrerPolicy(referrer -&gt; referrer.policy(ReferrerPolicy.STRICT_ORIGIN_WHEN_CROSS_ORIGIN)))</span>
+<span class="fc" id="L140">                .exceptionHandling(</span>
+<span class="fc" id="L141">                        ex -&gt; ex.authenticationEntryPoint((request, response, e) -&gt; denied(problems, request, response))</span>
+<span class="fc" id="L142">                                .accessDeniedHandler((request, response, e) -&gt; forbidden(problems, request, response)));</span>
+<span class="fc bfc" id="L143" title="All 2 branches covered.">        if (rateLimits.enabled()) {</span>
+<span class="fc" id="L144">            http.addFilterAfter(</span>
+<span class="fc" id="L145">                    new RateLimitFilter(rateLimiter, new ClientIpResolver(rateLimits.trustedProxies()), problems),</span>
                     CorsFilter.class);
-<span class="fc" id="L131">            http.addFilterAfter(new RequestLimitsFilter(problems), RateLimitFilter.class);</span>
+<span class="fc" id="L147">            http.addFilterAfter(new RequestLimitsFilter(problems), RateLimitFilter.class);</span>
         } else {
-<span class="fc" id="L133">            http.addFilterAfter(new RequestLimitsFilter(problems), CorsFilter.class);</span>
+<span class="fc" id="L149">            http.addFilterAfter(new RequestLimitsFilter(problems), CorsFilter.class);</span>
         }
-<span class="fc" id="L135">        return http.build();</span>
+<span class="fc" id="L151">        return http.build();</span>
     }
 
     @Bean
     RateLimiter rateLimiter(RateLimitProperties properties, Clock clock) {
-<span class="fc" id="L140">        return new RateLimiter(properties, clock);</span>
+<span class="fc" id="L156">        return new RateLimiter(properties, clock);</span>
     }
 
     /** Paths where credentials can help; anonymous requests there get 401 rather than 403. */
     static boolean authenticatable(HttpServletRequest request) {
-<span class="fc" id="L145">        String path = request.getRequestURI();</span>
-<span class="pc bpc" id="L146" title="1 of 6 branches missed.">        return path.startsWith(&quot;/api/v1/admin/&quot;) || path.equals(&quot;/api/v1/admin&quot;) || path.equals(&quot;/actuator/prometheus&quot;);</span>
+<span class="fc" id="L161">        String path = request.getRequestURI();</span>
+<span class="pc bpc" id="L162" title="1 of 6 branches missed.">        return path.startsWith(&quot;/api/v1/admin/&quot;) || path.equals(&quot;/api/v1/admin&quot;) || path.equals(&quot;/actuator/prometheus&quot;);</span>
     }
 
     private static void denied(ProblemResponses problems, HttpServletRequest request, HttpServletResponse response)
             throws IOException {
-<span class="fc bfc" id="L151" title="All 2 branches covered.">        if (!authenticatable(request)) {</span>
-<span class="fc" id="L152">            forbidden(problems, request, response);</span>
-<span class="fc" id="L153">            return;</span>
+<span class="fc bfc" id="L167" title="All 2 branches covered.">        if (!authenticatable(request)) {</span>
+<span class="fc" id="L168">            forbidden(problems, request, response);</span>
+<span class="fc" id="L169">            return;</span>
         }
         // A script (the console) marks its requests; a challenge would make the browser open its own login prompt.
-<span class="fc bfc" id="L156" title="All 2 branches covered.">        if (!&quot;XMLHttpRequest&quot;.equals(request.getHeader(&quot;X-Requested-With&quot;))) {</span>
-<span class="fc" id="L157">            response.setHeader(HttpHeaders.WWW_AUTHENTICATE, &quot;Basic realm=\&quot;&quot; + REALM + &quot;\&quot;, charset=\&quot;UTF-8\&quot;&quot;);</span>
+<span class="fc bfc" id="L172" title="All 2 branches covered.">        if (!&quot;XMLHttpRequest&quot;.equals(request.getHeader(&quot;X-Requested-With&quot;))) {</span>
+<span class="fc" id="L173">            response.setHeader(HttpHeaders.WWW_AUTHENTICATE, &quot;Basic realm=\&quot;&quot; + REALM + &quot;\&quot;, charset=\&quot;UTF-8\&quot;&quot;);</span>
         }
-<span class="fc" id="L159">        problems.write(</span>
+<span class="fc" id="L175">        problems.write(</span>
                 request,
                 response,
-<span class="fc" id="L162">                ProblemResponses.problem(</span>
+<span class="fc" id="L178">                ProblemResponses.problem(</span>
                         HttpStatus.UNAUTHORIZED,
                         ProblemTypes.UNAUTHORIZED,
                         &quot;Authentication required&quot;,
                         &quot;This resource needs HTTP Basic credentials with a suitable role.&quot;,
                         null));
-<span class="fc" id="L168">    }</span>
+<span class="fc" id="L184">    }</span>
 
     private static void forbidden(ProblemResponses problems, HttpServletRequest request, HttpServletResponse response)
             throws IOException {
-<span class="fc" id="L172">        problems.write(</span>
+<span class="fc" id="L188">        problems.write(</span>
                 request,
                 response,
-<span class="fc" id="L175">                ProblemResponses.problem(</span>
+<span class="fc" id="L191">                ProblemResponses.problem(</span>
                         HttpStatus.FORBIDDEN,
                         ProblemTypes.FORBIDDEN,
                         &quot;Forbidden&quot;,
                         &quot;This resource is not available.&quot;,
                         null));
-<span class="fc" id="L181">    }</span>
+<span class="fc" id="L197">    }</span>
 
     @Bean
     PasswordEncoder passwordEncoder() {
-<span class="fc" id="L185">        return new BCryptPasswordEncoder();</span>
+<span class="fc" id="L201">        return new BCryptPasswordEncoder();</span>
     }
 
     /** Users from configuration; with none configured no one can authenticate (and Boot logs no generated password). */
     @Bean
     UserDetailsService userDetailsService(SecurityProperties properties) {
-<span class="fc" id="L191">        List&lt;org.springframework.security.core.userdetails.UserDetails&gt; users = properties.users().stream()</span>
-<span class="fc" id="L192">                .filter(SecurityProperties.User::enabled)</span>
-<span class="fc" id="L193">                .map(u -&gt; User.withUsername(u.username())</span>
-<span class="fc" id="L194">                        .password(u.passwordHash())</span>
-<span class="fc" id="L195">                        .roles(u.role().name())</span>
-<span class="fc" id="L196">                        .build())</span>
-<span class="fc" id="L197">                .toList();</span>
-<span class="fc" id="L198">        return new InMemoryUserDetailsManager(users);</span>
+<span class="fc" id="L207">        List&lt;org.springframework.security.core.userdetails.UserDetails&gt; users = properties.users().stream()</span>
+<span class="fc" id="L208">                .filter(SecurityProperties.User::enabled)</span>
+<span class="fc" id="L209">                .map(u -&gt; User.withUsername(u.username())</span>
+<span class="fc" id="L210">                        .password(u.passwordHash())</span>
+<span class="fc" id="L211">                        .roles(u.role().name())</span>
+<span class="fc" id="L212">                        .build())</span>
+<span class="fc" id="L213">                .toList();</span>
+<span class="fc" id="L214">        return new InMemoryUserDetailsManager(users);</span>
     }
 
     @Bean
     CorsConfigurationSource corsConfigurationSource(SecurityProperties properties) {
-<span class="fc" id="L203">        CorsConfiguration api = new CorsConfiguration();</span>
-<span class="fc" id="L204">        api.setAllowedOrigins(properties.corsAllowedOrigins());</span>
-<span class="fc" id="L205">        api.setAllowedMethods(List.of(&quot;GET&quot;, &quot;POST&quot;));</span>
-<span class="fc" id="L206">        api.setAllowedHeaders(</span>
-<span class="fc" id="L207">                List.of(&quot;Content-Type&quot;, &quot;Idempotency-Key&quot;, &quot;X-Request-Id&quot;, &quot;Authorization&quot;, &quot;X-Requested-With&quot;));</span>
-<span class="fc" id="L208">        api.setExposedHeaders(List.of(&quot;X-Request-Id&quot;, &quot;Idempotent-Replayed&quot;, &quot;Retry-After&quot;, &quot;Location&quot;));</span>
-<span class="fc" id="L209">        api.setAllowCredentials(false);</span>
-<span class="fc" id="L210">        api.setMaxAge(3_600L);</span>
-<span class="fc" id="L211">        UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();</span>
-<span class="fc" id="L212">        source.registerCorsConfiguration(&quot;/api/**&quot;, api);</span>
-<span class="fc" id="L213">        return source;</span>
+<span class="fc" id="L219">        CorsConfiguration api = new CorsConfiguration();</span>
+<span class="fc" id="L220">        api.setAllowedOrigins(properties.corsAllowedOrigins());</span>
+<span class="fc" id="L221">        api.setAllowedMethods(List.of(&quot;GET&quot;, &quot;POST&quot;));</span>
+<span class="fc" id="L222">        api.setAllowedHeaders(</span>
+<span class="fc" id="L223">                List.of(&quot;Content-Type&quot;, &quot;Idempotency-Key&quot;, &quot;X-Request-Id&quot;, &quot;Authorization&quot;, &quot;X-Requested-With&quot;));</span>
+<span class="fc" id="L224">        api.setExposedHeaders(List.of(&quot;X-Request-Id&quot;, &quot;Idempotent-Replayed&quot;, &quot;Retry-After&quot;, &quot;Location&quot;));</span>
+<span class="fc" id="L225">        api.setAllowCredentials(false);</span>
+<span class="fc" id="L226">        api.setMaxAge(3_600L);</span>
+<span class="fc" id="L227">        UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();</span>
+<span class="fc" id="L228">        source.registerCorsConfiguration(&quot;/api/**&quot;, api);</span>
+<span class="fc" id="L229">        return source;</span>
     }
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>
