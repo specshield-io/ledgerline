@@ -31,3 +31,9 @@ variable "mcp_path" {
   type        = string
   default     = "/mcp"
 }
+
+variable "paid_plan" {
+  description = "True on a paid Better Stack plan: adds phone-app push alerts and certificate-expiry alerts, which the free plan rejects."
+  type        = bool
+  default     = false
+}

@@ -1,5 +1,6 @@
-# H3 monitoring: Better Stack checks each public endpoint from US and EU, alerts by e-mail and the Better Stack phone
-# app (push), and publishes status.<domain>. The free plan has 10 monitors, 1 status page and 3-minute checks.
+# H3 monitoring: Better Stack checks each public endpoint from US and EU, alerts by e-mail (plus the Better Stack phone
+# app on a paid plan), and publishes status.<domain>. The free plan has 10 monitors, 1 status page and 3-minute checks;
+# it rejects push alerts and certificate-expiry alerts (HTTP 422), so both follow var.paid_plan.
 # AgentGate's monitors exist from day one but stay paused until var.agentgate_live.
 
 locals {
@@ -49,13 +50,13 @@ resource "betteruptime_monitor" "this" {
   confirmation_period   = 60  # a second region must agree before an incident opens
   recovery_period       = 180 # up for 3 minutes before the incident resolves
   verify_ssl            = true
-  ssl_expiration        = 14 # alert 14 days before the certificate expires
+  ssl_expiration        = var.paid_plan ? 14 : null # alert 14 days before the certificate expires (paid)
   follow_redirects      = false
   paused                = !each.value.live
 
-  # Alerts: e-mail and the Better Stack phone app. No calls or SMS (paid).
+  # Alerts: e-mail, plus the Better Stack phone app on a paid plan. No calls or SMS.
   email = true
-  push  = true
+  push  = var.paid_plan
   call  = false
   sms   = false
 }
