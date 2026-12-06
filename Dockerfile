@@ -19,6 +19,12 @@ RUN apt-get update \
  && apt-get install -y --no-install-recommends unzip \
  && rm -rf /var/lib/apt/lists/*
 
+# Maven Central rate-limits busy CI runners (HTTP 429), so the build fetches Maven and dependencies through Google's
+# public mirror of Central (.mvn/central-mirror-settings.xml; the Maven download is still checked against
+# distributionSha256Sum). To use Central directly: --build-arg MVNW_REPOURL= --build-arg MAVEN_ARGS=
+ARG MVNW_REPOURL=https://maven-central.storage-download.googleapis.com/maven2
+ARG MAVEN_ARGS="-s .mvn/central-mirror-settings.xml"
+
 # Copy build descriptors first so dependency resolution is cached between source changes.
 COPY mvnw ./
 COPY .mvn/ .mvn/

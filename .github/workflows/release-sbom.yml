@@ -13,6 +13,12 @@ concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: false
 
+# Maven Central rate-limits GitHub's shared runners (HTTP 429): fetch Maven and dependencies through Google's mirror
+# of Central (.mvn/central-mirror-settings.xml). The Maven download is still checked against distributionSha256Sum.
+env:
+  MVNW_REPOURL: https://maven-central.storage-download.googleapis.com/maven2
+  MAVEN_ARGS: -s .mvn/central-mirror-settings.xml
+
 jobs:
   release:
     name: release
