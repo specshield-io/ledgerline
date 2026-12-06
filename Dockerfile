@@ -24,7 +24,14 @@ COPY mvnw ./
 COPY .mvn/ .mvn/
 COPY pom.xml ./
 COPY ledgerline-api/pom.xml ledgerline-api/
-RUN --mount=type=cache,target=/root/.m2 ./mvnw -B -q -pl ledgerline-api dependency:go-offline
+# Maven Central rate-limits busy CI runners (HTTP 429). Maven retries artifact downloads itself (.mvn/maven.config), but
+# the wrapper's download of Maven has no retry, so both Maven steps run up to 3 times.
+RUN --mount=type=cache,target=/root/.m2 \
+    for attempt in 1 2 3; do \
+      ./mvnw -B -q -pl ledgerline-api dependency:go-offline && break; \
+      [ "$attempt" -lt 3 ] || exit 1; \
+      echo "Maven attempt $attempt failed; retrying in $((attempt * 30)) s"; sleep $((attempt * 30)); \
+    done
 
 COPY ledgerline-api/src ledgerline-api/src
 # The operations console is built by the same Maven run (Node and npm are downloaded, pinned, into ops-console/node)
@@ -32,7 +39,11 @@ COPY ledgerline-api/src ledgerline-api/src
 COPY ops-console/ ops-console/
 # Tests run in CI (`./mvnw verify`), not inside the image build.
 RUN --mount=type=cache,target=/root/.m2 --mount=type=cache,target=/root/.npm \
-    ./mvnw -B -q -pl ledgerline-api package -DskipTests \
+    for attempt in 1 2 3; do \
+      ./mvnw -B -q -pl ledgerline-api package -DskipTests && break; \
+      [ "$attempt" -lt 3 ] || exit 1; \
+      echo "Maven attempt $attempt failed; retrying in $((attempt * 30)) s"; sleep $((attempt * 30)); \
+    done \
  && cp ledgerline-api/target/ledgerline-api-*.jar /workspace/app.jar \
  && java -Djarmode=tools -jar /workspace/app.jar extract --layers --destination /workspace/extracted
 # Extracted as app.jar + lib/*.jar (no launcher): the JVM AOT cache below only supports a classpath of jar files.
