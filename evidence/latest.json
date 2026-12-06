@@ -1,7 +1,7 @@
 {
   "repo": "specshield-io/ledgerline",
-  "gitSha": "d33b8892a65db3d91d298ccd555acd6a53c1dfdc",
-  "builtAt": "2026-12-06T18:10:39.749Z",
+  "gitSha": "066908e0cc90a86d0ffd6bf05c0c9da4b12c92e1",
+  "builtAt": "2026-12-06T19:55:15.708Z",
   "tests": {
     "unit": 229,
     "integration": 137,
