@@ -50,10 +50,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Deploy workflow: the image build is retried up to 3 times, because Maven Central can rate-limit shared runners (HTTP 429).
 - AWS deploy role: added `ecr:DescribeRepositories`, which the Deploy workflow uses to look up the repository URI.
 - Terraform no longer shows a change to the RDS parameter group on every plan (`rds.force_ssl` is applied on reboot).
-- Builds survive Maven Central rate limits (HTTP 429), which failed CI and deploy builds several times: Maven retries
-  downloads 6 times, 10 s apart and growing (`.mvn/maven.config`, was 3 times from 5 s), and both Maven steps in the
-  Dockerfile run up to 3 times, because the wrapper's download of Maven itself has no retry. The Deploy workflow's
-  own build retry is removed (now covered by the Dockerfile).
+- Builds no longer fail on Maven Central rate limits (HTTP 429), which failed CI and deploy builds several times on
+  GitHub's shared runners: CI workflows and the Docker build fetch Maven and dependencies through Google's public mirror
+  of Central (`.mvn/central-mirror-settings.xml`, `MVNW_REPOURL`; the Maven download is still checked against
+  `distributionSha256Sum`). `./mvnw` on a developer machine still uses Central. Maven also retries downloads 6 times, 10 s apart and
+  growing (`.mvn/maven.config`, was 3 times from 5 s). The Deploy workflow's own build retry is removed.
 
 ### Security
 

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Fetch Maven Central through a mirror. Used by CI and the Docker build; ./mvnw on a developer machine uses Central.
+  Maven Central rate-limits GitHub's shared runners (HTTP 429), so those builds use Google's public mirror of Central
+  (listed in Maven's mirror guide). MVNW_REPOURL points the wrapper's download of Maven itself at the same mirror; that
+  download is still checked against distributionSha256Sum. Both are needed:
+
+    MVNW_REPOURL=https://maven-central.storage-download.googleapis.com/maven2 \
+    MAVEN_ARGS="-s .mvn/central-mirror-settings.xml" ./mvnw verify
+-->
+<settings xmlns="http://maven.apache.org/SETTINGS/1.2.0"
+          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+          xsi:schemaLocation="http://maven.apache.org/SETTINGS/1.2.0 https://maven.apache.org/xsd/settings-1.2.0.xsd">
+  <mirrors>
+    <mirror>
+      <id>central-mirror</id>
+      <name>Google Cloud Storage mirror of Maven Central</name>
+      <url>https://maven-central.storage-download.googleapis.com/maven2</url>
+      <mirrorOf>central</mirrorOf>
+    </mirror>
+  </mirrors>
+</settings>
