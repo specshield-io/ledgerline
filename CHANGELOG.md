@@ -16,7 +16,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
     exists), CAA, SPF, DKIM and DMARC (`p=none` with reports; quarantine after 14 days). Existing records are adopted
     with import blocks.
   - `infra/monitoring`: Better Stack as Terraform. It covers monitors for the website, the Ledgerline and AgentGate
-    health and the MCP endpoint (expects 401), e-mail and phone alerts, and the status page.
+    health and the MCP endpoint (expects 401), e-mail alerts (phone-app push and certificate-expiry alerts with
+    `paid_plan`, which the free plan rejects), and the status page.
   - Sentry in the API and the console, off unless a DSN is set:
     - environment tag, and release = git SHA;
     - no personal data, checked by `SentryIT`;

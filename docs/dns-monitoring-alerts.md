@@ -103,20 +103,23 @@ receiving reports.
 | AgentGate demo | `https://agentgate.labs.<domain>/actuator/health` | 2xx (paused until `agentgate_live = true`) |
 | AgentGate MCP endpoint | `https://agentgate.labs.<domain>/mcp` | **401** without a token: anything else means down or open (paused until AgentGate is live) |
 
-The monitors check from the US and the EU, and an incident opens only when a second region confirms. You get an alert
-by e-mail and by push in the Better Stack phone app, plus a warning 14 days before a certificate expires. The public
+The monitors check from the US and the EU, and an incident opens only when a second region confirms. On the free plan
+you get alerts by e-mail. The free plan rejects push alerts in the Better Stack phone app and the 14-day certificate
+expiry warning (HTTP 422 "Please upgrade your account"). `paid_plan = true` turns both on after an upgrade. The public
 status page at `status.<domain>` shows the website and the demos, with 90 days of history.
 
 **Check interval: 3 minutes, not 1.** Better Stack's free plan checks at most every 3 minutes, and 1-minute checks
 need a paid plan (about $29/month). To switch later, set `check_frequency_seconds = 60` and apply.
 
 1. Sign up at betterstack.com (the free plan) with the alert e-mail address.
-2. Settings, API tokens: create an **Uptime** API token. In the Terraform terminal:
-   `read -rs "BETTERUPTIME_API_TOKEN?Better Stack token: " && export BETTERUPTIME_API_TOKEN`
+2. Settings, API tokens: copy the **Uptime** API token. If onboarding asks which integrations you want, tick
+   Cloudflare (it only tailors the tips) and skip any connection step. Save the token without echoing it (bash or zsh):
+   `printf 'Token: '; stty -echo; read t; stty echo; echo; printf 'export BETTERUPTIME_API_TOKEN=%s\n' "$t" >> ~/.config/specshield/tokens.env; unset t`
+   and load it with `set -a; . ~/.config/specshield/tokens.env; set +a` before running Terraform.
 3. `cd infra/monitoring`, copy `terraform.tfvars.example` to `terraform.tfvars`, then
    `terraform init -backend-config=../envs/prod/backend.hcl`, `terraform plan -out=mon.tfplan`, `terraform apply mon.tfplan`.
-4. Install the Better Stack app on your phone, sign in, and allow notifications. In Better Stack, open your profile
-   and confirm that push and e-mail are on. Use **Send test alert** to check that both arrive.
+4. In Better Stack, open your profile and use **Send test alert** to check that the e-mail arrives. On a paid plan,
+   also install the Better Stack phone app, allow notifications and set `paid_plan = true`.
 5. Set `status_page_ready = true` in `infra/dns/terraform.tfvars` and apply `infra/dns`; that creates the `status`
    CNAME. Better Stack issues the certificate for `status.<domain>` once the
    CNAME resolves, which can take up to an hour. Until then, the page is at `https://<subdomain>.betteruptime.com`.
