@@ -40,7 +40,7 @@
         <shedlock.version>7.11.0</shedlock.version>
         <!-- Error reporting (H3), off unless SENTRY_DSN is set. 8.65.0 was released on 2026-11-17, more than two weeks
              before it was added (2026-12-06). -->
-        <sentry.version>8.65.0</sentry.version>
+        <sentry.version>8.67.0</sentry.version>
 
         <!-- The operations console (ops-console/) is built by Maven and served from the jar's static/ folder.
              -Dskip.frontend skips it (backend-only builds). Node 22.23.4 (LTS security release, 2026-10-20) and
