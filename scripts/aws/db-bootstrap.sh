@@ -1,15 +1,16 @@
 #!/usr/bin/env bash
-# Runs the db-bootstrap ECS task: creates or updates Ledgerline's login role (ledgerline_app) and database in the shared
-# RDS instance, using the password in SSM. Idempotent. Run it once before the first deploy and again after rotating the
-# database password. The database has no public endpoint, so the task runs inside the VPC.
+# Runs a db-bootstrap ECS task: creates or updates an app's login role(s) and database in the shared RDS instance, using
+# the passwords in SSM. Idempotent. Run it once before the app's first deploy and again after rotating a database
+# password. The database has no public endpoint, so the task runs inside the VPC.
 #
-#   AWS_PROFILE=... scripts/aws/db-bootstrap.sh
+#   AWS_PROFILE=... scripts/aws/db-bootstrap.sh                          # Ledgerline (output db_bootstrap)
+#   AWS_PROFILE=... scripts/aws/db-bootstrap.sh agentgate_db_bootstrap   # AgentGate (owner + app roles)
 #
 # Needs aws (v2), terraform (initialised in infra/envs/prod) and jq.
 set -euo pipefail
 
 cd "$(dirname "$0")/../../infra/envs/prod"
-cfg=$(terraform output -json db_bootstrap)
+cfg=$(terraform output -json "${1:-db_bootstrap}")
 cluster=$(jq -r .cluster <<<"$cfg")
 task_definition=$(jq -r .task_definition <<<"$cfg")
 subnets=$(jq -r '.subnets | join(",")' <<<"$cfg")

@@ -24,8 +24,8 @@ output "log_group_name" {
 }
 
 output "db_bootstrap_task_family" {
-  description = "Task definition family of the db-bootstrap task."
-  value       = aws_ecs_task_definition.db_bootstrap.family
+  description = "Task definition family of the db-bootstrap task, or null for an app without a database."
+  value       = one(aws_ecs_task_definition.db_bootstrap[*].family)
 }
 
 output "deploy_role_arn" {
