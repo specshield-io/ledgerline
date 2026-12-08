@@ -1,6 +1,6 @@
 # Copy to terraform.tfvars (git-ignored) and fill in.
-domain      = "specshield.example"
-alert_email = "alerts@specshield.example"
+domain      = "specshieldlab.com"
+alert_email = "you@example.com" # budget and alarm emails go here; confirm the SNS subscription it receives
 
 # Defaults, change if needed:
 # region                      = "us-east-1"
