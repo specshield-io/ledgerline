@@ -30,7 +30,7 @@ services:
       app:
         condition: service_healthy
     environment:
-      LEDGERLINE_DOMAIN: ${LEDGERLINE_DOMAIN:-ledgerline.labs.specshield.example}
+      LEDGERLINE_DOMAIN: ${LEDGERLINE_DOMAIN:-ledgerline.labs.specshieldlab.com}
     ports:
       - "80:80"
       - "443:443"
