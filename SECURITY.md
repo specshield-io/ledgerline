@@ -5,7 +5,7 @@ a production payment system. We still treat security reports seriously.
 
 ## Reporting a vulnerability
 
-Please **do not open a public issue**. Email **security@specshield.example** with:
+Please **do not open a public issue**. Email **security@specshieldlab.com** with:
 
 - a description of the issue and its impact,
 - steps to reproduce (a minimal proof of concept is welcome),
