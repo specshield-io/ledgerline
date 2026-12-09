@@ -139,8 +139,9 @@ variable "images_to_keep" {
 # ---- Database ----
 
 variable "db_host" {
-  description = "Host name of the shared RDS instance."
+  description = "Host name of the shared RDS instance. Leave the db_* variables null for an app without a database."
   type        = string
+  default     = null
 }
 
 variable "db_port" {
@@ -150,23 +151,45 @@ variable "db_port" {
 }
 
 variable "db_name" {
-  description = "This app's database."
+  description = "This app's database, or null for an app without one (no db-bootstrap task is created)."
   type        = string
+  default     = null
 }
 
 variable "db_user" {
-  description = "This app's login role (owner of nothing but its tables; no CREATEDB, CREATEROLE or superuser)."
+  description = "This app's login role (owner of nothing but its tables; no CREATEDB, CREATEROLE or superuser). With db_owner_user set, the restricted role the app logs in as."
   type        = string
+  default     = null
 }
 
 variable "db_password_parameter" {
   description = "Name (in generated_secrets) of the parameter holding db_user's password."
   type        = string
+  default     = null
+}
+
+variable "db_owner_user" {
+  description = "Optional separate schema owner that runs the migrations (the app then logs in as db_user with only the grants its migrations give it). Null: db_user owns its tables."
+  type        = string
+  default     = null
+}
+
+variable "db_owner_password_parameter" {
+  description = "Name (in generated_secrets) of the parameter holding db_owner_user's password."
+  type        = string
+  default     = null
+}
+
+variable "db_app_group_role" {
+  description = "With db_owner_user: a NOLOGIN group role (for example agentgate_runtime) that db_user joins; the app's migrations grant to it. Null: none."
+  type        = string
+  default     = null
 }
 
 variable "db_master_secret_arn" {
   description = "Secrets Manager secret of the RDS master user (read only by the db-bootstrap task)."
   type        = string
+  default     = null
 }
 
 variable "db_bootstrap_image" {

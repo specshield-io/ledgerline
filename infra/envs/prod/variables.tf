@@ -82,3 +82,15 @@ variable "sentry_browser_dsn" {
   type        = string
   default     = ""
 }
+
+variable "agentgate_github_oidc_subject_prefix" {
+  description = "Start of the GitHub OIDC sub claim for specshield-io/agentgate, whose main branch deploys both AgentGate services (immutable subject form, like github_oidc_subject_prefix)."
+  type        = string
+  default     = "repo:specshield-io@317316025/agentgate@1484983517"
+}
+
+variable "agentgate_desired_count" {
+  description = "Running tasks of the AgentGate app (the authorization server always runs exactly one)."
+  type        = number
+  default     = 1
+}

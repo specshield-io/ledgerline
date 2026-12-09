@@ -15,6 +15,9 @@ locals {
   parameter_arns = { for n in concat(keys(var.generated_secrets), tolist(var.operator_secrets)) : n => "${local.ssm_arn_prefix}/${n}" }
 
   container_name = "app"
+
+  has_db    = var.db_name != null
+  has_owner = local.has_db && var.db_owner_user != null
 }
 
 # ---- Image repository --------------------------------------------------------------------------------------------
@@ -280,17 +283,52 @@ locals {
   EOT
 }
 
+locals {
+  # With a separate schema owner: two login roles, the database owned by the owner, the app role with CONNECT only.
+  # The app's migrations (run as the owner) grant what the app needs to the group role db_app_group_role, of which the
+  # app's login role is a member. RDS's master user is not a superuser: it may create a database owned by another role
+  # only if it can SET ROLE to it (PostgreSQL 16+), and database grants must then be made as the owner.
+  db_bootstrap_owner_script = <<-EOT
+    set -eu
+    export PGHOST="$DB_HOST" PGPORT="$DB_PORT" PGSSLMODE=require PGUSER="$MASTER_USER" PGPASSWORD="$MASTER_PASSWORD"
+    PGDATABASE=postgres psql -v ON_ERROR_STOP=1 -v app_user="$APP_USER" -v app_password="$APP_PASSWORD" \
+      -v owner_user="$OWNER_USER" -v owner_password="$OWNER_PASSWORD" -v app_db="$APP_DB" \
+      -v app_group="$APP_GROUP_ROLE" <<'SQL'
+    SELECT format('CREATE ROLE %I LOGIN', :'owner_user') WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = :'owner_user') \gexec
+    SELECT format('ALTER ROLE %I WITH LOGIN PASSWORD %L', :'owner_user', :'owner_password') \gexec
+    SELECT format('CREATE ROLE %I LOGIN', :'app_user') WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = :'app_user') \gexec
+    SELECT format('ALTER ROLE %I WITH LOGIN PASSWORD %L', :'app_user', :'app_password') \gexec
+    SELECT format('CREATE ROLE %I NOLOGIN', :'app_group') WHERE :'app_group' <> '' AND NOT EXISTS (SELECT FROM pg_roles WHERE rolname = :'app_group') \gexec
+    SELECT format('GRANT %I TO %I', :'app_group', :'app_user') WHERE :'app_group' <> '' \gexec
+    SELECT format('GRANT %I TO CURRENT_USER WITH INHERIT FALSE, SET TRUE', :'owner_user') \gexec
+    SELECT format('CREATE DATABASE %I OWNER %I', :'app_db', :'owner_user') WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = :'app_db') \gexec
+    SELECT format('ALTER DATABASE %I OWNER TO %I', :'app_db', :'owner_user') \gexec
+    SELECT format('SET ROLE %I', :'owner_user') \gexec
+    SELECT format('REVOKE ALL ON DATABASE %I FROM PUBLIC', :'app_db') \gexec
+    SELECT format('GRANT CONNECT, TEMPORARY ON DATABASE %I TO %I', :'app_db', :'app_user') \gexec
+    RESET ROLE;
+    SQL
+    echo "db-bootstrap: $OWNER_USER owns database $APP_DB; $APP_USER can connect"
+  EOT
+}
+
 resource "aws_iam_role" "db_bootstrap_execution" {
+  count = local.has_db ? 1 : 0
+
   name               = "${var.name}-db-bootstrap-execution"
   assume_role_policy = data.aws_iam_policy_document.ecs_tasks_assume.json
 }
 
 resource "aws_iam_role_policy_attachment" "db_bootstrap_execution" {
-  role       = aws_iam_role.db_bootstrap_execution.name
+  count = local.has_db ? 1 : 0
+
+  role       = aws_iam_role.db_bootstrap_execution[0].name
   policy_arn = "arn:${local.partition}:iam::aws:policy/service-role/AmazonECSTaskExecutionRolePolicy"
 }
 
 data "aws_iam_policy_document" "db_bootstrap_secrets" {
+  count = local.has_db ? 1 : 0
+
   statement {
     sid       = "ReadMasterSecret"
     actions   = ["secretsmanager:GetSecretValue"]
@@ -300,23 +338,27 @@ data "aws_iam_policy_document" "db_bootstrap_secrets" {
   statement {
     sid       = "ReadAppDatabasePassword"
     actions   = ["ssm:GetParameters"]
-    resources = [local.parameter_arns[var.db_password_parameter]]
+    resources = [for p in compact([var.db_password_parameter, var.db_owner_password_parameter]) : local.parameter_arns[p]]
   }
 }
 
 resource "aws_iam_role_policy" "db_bootstrap_secrets" {
+  count = local.has_db ? 1 : 0
+
   name   = "read-db-secrets"
-  role   = aws_iam_role.db_bootstrap_execution.id
-  policy = data.aws_iam_policy_document.db_bootstrap_secrets.json
+  role   = aws_iam_role.db_bootstrap_execution[0].id
+  policy = data.aws_iam_policy_document.db_bootstrap_secrets[0].json
 }
 
 resource "aws_ecs_task_definition" "db_bootstrap" {
+  count = local.has_db ? 1 : 0
+
   family                   = "${var.name}-db-bootstrap"
   requires_compatibilities = ["FARGATE"]
   network_mode             = "awsvpc"
   cpu                      = 256
   memory                   = 512
-  execution_role_arn       = aws_iam_role.db_bootstrap_execution.arn
+  execution_role_arn       = aws_iam_role.db_bootstrap_execution[0].arn
 
   runtime_platform {
     operating_system_family = "LINUX"
@@ -328,19 +370,24 @@ resource "aws_ecs_task_definition" "db_bootstrap" {
     image                  = var.db_bootstrap_image
     essential              = true
     readonlyRootFilesystem = true
-    command                = ["sh", "-c", local.db_bootstrap_script]
+    command                = ["sh", "-c", local.has_owner ? local.db_bootstrap_owner_script : local.db_bootstrap_script]
 
-    environment = [
+    environment = concat([
       { name = "DB_HOST", value = var.db_host },
       { name = "DB_PORT", value = tostring(var.db_port) },
       { name = "APP_DB", value = var.db_name },
       { name = "APP_USER", value = var.db_user },
-    ]
-    secrets = [
+      ], local.has_owner ? [
+      { name = "OWNER_USER", value = var.db_owner_user },
+      { name = "APP_GROUP_ROLE", value = coalesce(var.db_app_group_role, "") },
+    ] : [])
+    secrets = concat([
       { name = "MASTER_USER", valueFrom = "${var.db_master_secret_arn}:username::" },
       { name = "MASTER_PASSWORD", valueFrom = "${var.db_master_secret_arn}:password::" },
       { name = "APP_PASSWORD", valueFrom = local.parameter_arns[var.db_password_parameter] },
-    ]
+      ], local.has_owner ? [
+      { name = "OWNER_PASSWORD", valueFrom = local.parameter_arns[var.db_owner_password_parameter] },
+    ] : [])
 
     logConfiguration = {
       logDriver = "awslogs"
@@ -438,4 +485,25 @@ resource "aws_iam_role_policy" "deploy" {
   name   = "deploy"
   role   = aws_iam_role.deploy.id
   policy = data.aws_iam_policy_document.deploy.json
+}
+
+# The db-bootstrap resources became optional (count) for apps without a database; keep Ledgerline's existing ones.
+moved {
+  from = aws_iam_role.db_bootstrap_execution
+  to   = aws_iam_role.db_bootstrap_execution[0]
+}
+
+moved {
+  from = aws_iam_role_policy_attachment.db_bootstrap_execution
+  to   = aws_iam_role_policy_attachment.db_bootstrap_execution[0]
+}
+
+moved {
+  from = aws_iam_role_policy.db_bootstrap_secrets
+  to   = aws_iam_role_policy.db_bootstrap_secrets[0]
+}
+
+moved {
+  from = aws_ecs_task_definition.db_bootstrap
+  to   = aws_ecs_task_definition.db_bootstrap[0]
 }
