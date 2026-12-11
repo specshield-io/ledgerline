@@ -214,3 +214,9 @@ variable "github_oidc_provider_arn" {
   description = "IAM OIDC provider for token.actions.githubusercontent.com."
   type        = string
 }
+
+variable "health_check_grace_period_seconds" {
+  description = "Seconds ECS ignores load balancer health checks after a task starts. Must exceed the app's startup time."
+  type        = number
+  default     = 90
+}
