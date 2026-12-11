@@ -105,6 +105,8 @@ module "ledgerline" {
 module "agentgate_auth" {
   source = "../../modules/service"
 
+  health_check_grace_period_seconds = 240 # Spring Boot on 0.25 vCPU takes 100-125 s to start
+
   name                    = "agentgate-auth"
   cluster_arn             = module.cluster.cluster_arn
   vpc_id                  = module.network.vpc_id
@@ -145,6 +147,8 @@ module "agentgate_auth" {
 
 module "agentgate" {
   source = "../../modules/service"
+
+  health_check_grace_period_seconds = 240 # Spring Boot on 0.25 vCPU takes 100-125 s to start
 
   name                    = "agentgate"
   cluster_arn             = module.cluster.cluster_arn

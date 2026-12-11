@@ -228,7 +228,7 @@ resource "aws_ecs_service" "this" {
   # Rolling and zero-downtime: a new task must be healthy before an old one stops; a failing deployment rolls back.
   deployment_minimum_healthy_percent = 100
   deployment_maximum_percent         = 200
-  health_check_grace_period_seconds  = 90
+  health_check_grace_period_seconds  = var.health_check_grace_period_seconds
 
   deployment_circuit_breaker {
     enable   = true
