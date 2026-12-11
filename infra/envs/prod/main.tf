@@ -29,6 +29,8 @@ module "cluster" {
   public_subnet_ids   = module.network.public_subnet_ids
   certificate_domain  = local.certificate_domain
   deletion_protection = var.deletion_protection
+
+  extra_container_ports = [9000] # agentgate-auth
 }
 
 module "database" {

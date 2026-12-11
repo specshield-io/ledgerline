@@ -29,6 +29,12 @@ variable "container_port" {
   default     = 8080
 }
 
+variable "extra_container_ports" {
+  description = "Other ports some containers listen on (the AgentGate authorization server uses 9000)."
+  type        = set(number)
+  default     = []
+}
+
 variable "deletion_protection" {
   description = "Refuse to delete the load balancer."
   type        = bool
