@@ -60,6 +60,16 @@ resource "aws_vpc_security_group_egress_rule" "alb_to_tasks" {
   to_port                      = var.container_port
 }
 
+resource "aws_vpc_security_group_egress_rule" "alb_to_tasks_extra" {
+  for_each                     = { for p in var.extra_container_ports : tostring(p) => p }
+  security_group_id            = aws_security_group.alb.id
+  description                  = "To containers on port ${each.value}"
+  referenced_security_group_id = aws_security_group.tasks.id
+  ip_protocol                  = "tcp"
+  from_port                    = each.value
+  to_port                      = each.value
+}
+
 resource "aws_security_group" "tasks" {
   name        = "${var.name}-tasks"
   description = "ECS tasks: app port from the load balancer only; outbound to ECR, SSM, RDS and the internet"
@@ -75,6 +85,16 @@ resource "aws_vpc_security_group_ingress_rule" "tasks_from_alb" {
   ip_protocol                  = "tcp"
   from_port                    = var.container_port
   to_port                      = var.container_port
+}
+
+resource "aws_vpc_security_group_ingress_rule" "tasks_from_alb_extra" {
+  for_each                     = { for p in var.extra_container_ports : tostring(p) => p }
+  security_group_id            = aws_security_group.tasks.id
+  description                  = "Port ${each.value} from the load balancer"
+  referenced_security_group_id = aws_security_group.alb.id
+  ip_protocol                  = "tcp"
+  from_port                    = each.value
+  to_port                      = each.value
 }
 
 #trivy:ignore:AVD-AWS-0104 Without a NAT gateway, tasks reach ECR, SSM, CloudWatch Logs and merchant URLs directly over HTTPS.
