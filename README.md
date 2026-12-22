@@ -22,7 +22,7 @@ reordered or forged webhook can never corrupt an order and a committed change al
   <img src="docs/media/ledgerline.gif" alt="The operations console running two chaos scenarios: a duplicate storm ends Paid with four Deduplicated entries, and a tampered webhook is rejected while the order stays Payment pending" width="900">
 </p>
 
-**Live demo:** not published yet · **2-minute video:** not published yet ·
+**Live demo:** [ledgerline.labs.specshieldlab.com](https://ledgerline.labs.specshieldlab.com) (synthetic data) · **Video:** [2-minute walkthrough](https://www.youtube.com/watch?v=qSUlAAJV0TA) ·
 **[Evidence page](https://specshield-io.github.io/ledgerline/)** (test counts, coverage, mutation score and reports
 from the latest CI run on `main`)
 
