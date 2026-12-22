@@ -36,7 +36,7 @@
         <rest-assured.version>6.3.0</rest-assured.version>
         <!-- Rate limiting and the distributed lock for the nightly demo reset (A5). Released more than two weeks
              before they were added (2026-11-24): bucket4j 8.22.0 on 2026-11-03, ShedLock 7.11.0 on 2026-11-07. -->
-        <bucket4j.version>8.22.0</bucket4j.version>
+        <bucket4j.version>8.23.0</bucket4j.version>
         <shedlock.version>7.11.0</shedlock.version>
         <!-- Error reporting (H3), off unless SENTRY_DSN is set. 8.65.0 was released on 2026-11-17, more than two weeks
              before it was added (2026-12-06). -->
