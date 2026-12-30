@@ -27,13 +27,14 @@ Package root `com.specshield.ledgerline`:
 
 | Package       | Responsibility                                                        |
 |---------------|-----------------------------------------------------------------------|
-| `domain`      | Pure model: entities, value objects, domain events, invariants        |
+| `domain`      | Pure model: entities, value objects, domain events, invariants. Sub-packages `domain.ledger` (journal, posting rules, invariants) and `domain.recon` (matching, breaks, scenarios); see [ADR 0007](docs/adr/0007-three-way-reconciliation-and-double-entry-ledger.md) |
 | `application` | Use cases; orchestrates domain and ports; owns transactions           |
 | `web`         | Controllers, DTOs, problem+json mapping                               |
 | `persistence` | JPA entities, Spring Data repositories, mapping to and from domain    |
 | `webhook`     | Inbound/outbound webhooks, signatures, delivery                       |
 | `outbox`      | Transactional outbox and relay                                        |
 | `mockpay`     | Synthetic payment provider (never a real network)                     |
+| `bank`        | Synthetic bank statement generator (gated)                            |
 | `chaos`       | Public chaos scenarios on fresh synthetic orders (needs MockPay)      |
 | `demo`        | Demo data lifecycle: seeding and the nightly reset (ShedLock)         |
 | `config`      | Spring wiring: security, `Clock`, OpenAPI                             |
