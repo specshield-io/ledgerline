@@ -23,6 +23,9 @@
     "description" : "Inbound provider webhooks (called by MockPay, not by clients)",
     "name" : "Webhooks"
   }, {
+    "description" : "Read the double-entry journal: the invariants checklist, the trial balance and journal entries. Public and read-only. Amounts are cents (USD).",
+    "name" : "Ledger"
+  }, {
     "description" : "Reset the synthetic demo data",
     "name" : "Demo administration"
   }, {
@@ -471,6 +474,193 @@
         },
         "summary" : "Start a chaos scenario",
         "tags" : [ "Chaos" ]
+      }
+    },
+    "/api/v1/ledger/entries" : {
+      "get" : {
+        "description" : "Every filter is optional; without processorAccountId, entries of every account are listed.",
+        "operationId" : "entries",
+        "parameters" : [ {
+          "description" : "Only entries for this order",
+          "in" : "query",
+          "name" : "orderId",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "description" : "Only entries for this MockPay payment id",
+          "in" : "query",
+          "name" : "paymentId",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 64,
+            "minLength" : 0,
+            "pattern" : "[A-Za-z0-9_-]+"
+          }
+        }, {
+          "description" : "Synthetic processor account, for example mp_acct_live (the default for live webhook postings)",
+          "in" : "query",
+          "name" : "processorAccountId",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 32,
+            "minLength" : 0,
+            "pattern" : "mp_acct_[a-z0-9_]{1,24}"
+          }
+        }, {
+          "description" : "At most this many entries, 1 to 200",
+          "in" : "query",
+          "name" : "limit",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 50,
+            "maximum" : 200,
+            "minimum" : 1
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/JournalEntryList"
+                }
+              }
+            },
+            "description" : "Matching entries with their lines"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Invalid filter or limit"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Error"
+          }
+        },
+        "summary" : "Journal entries, newest first",
+        "tags" : [ "Ledger" ]
+      }
+    },
+    "/api/v1/ledger/invariants" : {
+      "get" : {
+        "description" : "I1 to I6 cover the whole journal; I7 to I9 tie one processor account to MockPay's settlement file and the bank statement and are NOT_APPLICABLE until those exist.",
+        "operationId" : "invariants",
+        "parameters" : [ {
+          "description" : "Synthetic processor account, for example mp_acct_live (the default for live webhook postings)",
+          "in" : "query",
+          "name" : "processorAccountId",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 32,
+            "minLength" : 0,
+            "pattern" : "mp_acct_[a-z0-9_]{1,24}"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/InvariantReport"
+                }
+              }
+            },
+            "description" : "The checklist"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Invalid processorAccountId"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Error"
+          }
+        },
+        "summary" : "Evaluate the ledger invariants I1 to I10",
+        "tags" : [ "Ledger" ]
+      }
+    },
+    "/api/v1/ledger/trial-balance" : {
+      "get" : {
+        "operationId" : "trialBalance",
+        "parameters" : [ {
+          "description" : "Synthetic processor account, for example mp_acct_live (the default for live webhook postings)",
+          "in" : "query",
+          "name" : "processorAccountId",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 32,
+            "minLength" : 0,
+            "pattern" : "mp_acct_[a-z0-9_]{1,24}"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TrialBalance"
+                }
+              }
+            },
+            "description" : "The trial balance"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Invalid processorAccountId"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Error"
+          }
+        },
+        "summary" : "The trial balance of one processor account: every account with its debits and credits",
+        "tags" : [ "Ledger" ]
       }
     },
     "/api/v1/meta" : {
@@ -1167,6 +1357,167 @@
           }
         }
       },
+      "InvariantReport" : {
+        "type" : "object",
+        "properties" : {
+          "evaluatedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "failed" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "notApplicable" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "passed" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "processorAccountId" : {
+            "type" : "string"
+          },
+          "results" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/InvariantResult"
+            }
+          }
+        }
+      },
+      "InvariantResult" : {
+        "type" : "object",
+        "properties" : {
+          "actualMinor" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64",
+            "description" : "What the ledger shows, in the same unit"
+          },
+          "code" : {
+            "type" : "string",
+            "example" : "I7"
+          },
+          "detail" : {
+            "type" : "string"
+          },
+          "expectedMinor" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64",
+            "description" : "What the check expects, in cents or as a count"
+          },
+          "howChecked" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string",
+            "example" : "PROCESSOR_RECEIVABLE_TIES"
+          },
+          "offendingRefs" : {
+            "type" : "array",
+            "description" : "Entry, order or break ids that break the rule, at most 20",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "PASS", "FAIL", "NOT_APPLICABLE" ]
+          },
+          "title" : {
+            "type" : "string"
+          }
+        }
+      },
+      "JournalEntry" : {
+        "type" : "object",
+        "properties" : {
+          "description" : {
+            "type" : "string"
+          },
+          "effectiveAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "entryType" : {
+            "type" : "string",
+            "enum" : [ "OPENING_BALANCE", "CAPTURE", "REFUND", "DISPUTE", "FEE_ADJUSTMENT", "PAYOUT", "PAYOUT_REVERSAL", "BANK_DEPOSIT", "BANK_FEE", "UNIDENTIFIED_RECEIPT", "WRITE_OFF", "REVERSAL" ]
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "lines" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/JournalLine"
+            }
+          },
+          "orderId" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid"
+          },
+          "paymentId" : {
+            "type" : [ "string", "null" ]
+          },
+          "payoutId" : {
+            "type" : [ "string", "null" ]
+          },
+          "processorAccountId" : {
+            "type" : "string"
+          },
+          "reversesEntryId" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid"
+          },
+          "sourceId" : {
+            "type" : "string"
+          },
+          "sourceType" : {
+            "type" : "string",
+            "example" : "PAYMENT_EVENT"
+          }
+        }
+      },
+      "JournalEntryList" : {
+        "type" : "object",
+        "properties" : {
+          "entries" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/JournalEntry"
+            }
+          }
+        }
+      },
+      "JournalLine" : {
+        "type" : "object",
+        "properties" : {
+          "accountCode" : {
+            "type" : "string",
+            "example" : "1100"
+          },
+          "amountMinor" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Always positive; the side gives the direction"
+          },
+          "currency" : {
+            "type" : "string",
+            "example" : "USD"
+          },
+          "lineNo" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "side" : {
+            "type" : "string",
+            "enum" : [ "D", "C" ],
+            "example" : "D"
+          }
+        }
+      },
       "Meta" : {
         "type" : "object",
         "description" : "Banner data for UIs",
@@ -1598,6 +1949,61 @@
             "type" : "string",
             "description" : "AUDIT (our own commands) or INBOX (provider events)",
             "enum" : [ "AUDIT", "INBOX" ]
+          }
+        }
+      },
+      "TrialBalance" : {
+        "type" : "object",
+        "properties" : {
+          "processorAccountId" : {
+            "type" : "string"
+          },
+          "rows" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/TrialBalanceRow"
+            }
+          },
+          "totalCreditsMinor" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "totalDebitsMinor" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "TrialBalanceRow" : {
+        "type" : "object",
+        "properties" : {
+          "accountCode" : {
+            "type" : "string",
+            "example" : "1100"
+          },
+          "accountType" : {
+            "type" : "string",
+            "example" : "ASSET"
+          },
+          "balanceMinor" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Debits minus credits (debit-positive)"
+          },
+          "creditsMinor" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "debitsMinor" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "normalSide" : {
+            "type" : "string",
+            "example" : "D"
           }
         }
       },

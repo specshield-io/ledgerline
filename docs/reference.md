@@ -358,6 +358,29 @@ Suspense, 3000 Opening Balance Equity, 4000 Sales Revenue, 4900 Refunds and Char
 Dispute Fees, 6020 Bank Fees and 6900 Reconciliation Write-offs. The other entry types (dispute, payout, bank
 deposit and fee, write-off, reversal and more) are defined for the reconciliation feature and not posted yet.
 
+### Ledger invariants
+
+`GET /api/v1/ledger/invariants` evaluates this checklist (`domain.ledger.LedgerInvariants`) for one processor account
+(default `mp_acct_live`); `GET /api/v1/ledger/trial-balance` and `GET /api/v1/ledger/entries` read the journal. All
+three are public and read-only. Each result has a status of `PASS`, `FAIL` or `NOT_APPLICABLE`, the expected and
+actual figures, and up to 20 offending entry or order ids.
+
+| Code | Name | How it is checked |
+|---|---|---|
+| I1 | `ENTRY_BALANCED` | Each journal entry has at least 2 lines and its debits equal its credits. |
+| I2 | `USD_POSITIVE_LINES` | Every journal line is in USD with an amount above zero. |
+| I3 | `APPEND_ONLY_ENFORCED` | The append-only triggers on both journal tables and the deferred balance trigger are installed and enabled (`pg_trigger`). |
+| I4 | `TRIAL_BALANCE_ZERO` | Total debits equal total credits across the whole journal. |
+| I5 | `ONE_CAPTURE_PER_PAID_ORDER` | Each `PAID`, `PARTIALLY_REFUNDED` or `REFUNDED` order has exactly one unreversed capture, and its 4000 credit equals the order amount. |
+| I6 | `REFUNDS_WITHIN_CAPTURE` | No order's unreversed refunds (4900 debits) exceed its captured revenue. |
+| I7 | `PROCESSOR_RECEIVABLE_TIES` | Balance of 1100 plus open-break effects on 1100 equals MockPay's ending balance. Not applicable without a settlement file. |
+| I8 | `IN_TRANSIT_TIES` | Balance of 1010 plus open-break effects on 1010 equals the PAID payouts without a bank deposit. Not applicable without a settlement file. |
+| I9 | `CASH_TIES_TO_BANK` | Balance of 1000 plus open-break effects on 1000 equals the bank statement's closing ledger balance. Not applicable without a bank statement. |
+| I10 | `SUSPENSE_NOT_AGED` | No item sits in 1900 Suspense beyond its SLA. |
+
+I1 to I6 cover the whole journal; I7 to I9 and the balances are scoped to the processor account. Settlement files,
+bank statements and breaks do not exist yet, so I7 to I9 are `NOT_APPLICABLE` and I10 passes trivially.
+
 ## Database schema
 
 Flyway `V1__init.sql` to `V7__double_entry_ledger.sql` (PostgreSQL 17): `orders`, `order_events_inbox` (unique on

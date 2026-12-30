@@ -43,7 +43,10 @@ class OpenApiDocIT extends ApiTestSupport {
                         "/api/v1/meta",
                         "/api/v1/stats",
                         "/api/v1/admin/me",
-                        "/api/v1/orders/{id}/deliveries");
+                        "/api/v1/orders/{id}/deliveries",
+                        "/api/v1/ledger/invariants",
+                        "/api/v1/ledger/trial-balance",
+                        "/api/v1/ledger/entries");
         List<Map<String, Object>> createParams =
                 given().get("/v3/api-docs").path("paths.'/api/v1/orders'.post.parameters");
         assertThat(createParams).anySatisfy(p -> {

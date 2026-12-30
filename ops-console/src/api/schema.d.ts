@@ -132,6 +132,63 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/ledger/entries": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Journal entries, newest first
+     * @description Every filter is optional; without processorAccountId, entries of every account are listed.
+     */
+    get: operations["entries"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/ledger/invariants": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Evaluate the ledger invariants I1 to I10
+     * @description I1 to I6 cover the whole journal; I7 to I9 tie one processor account to MockPay's settlement file and the bank statement and are NOT_APPLICABLE until those exist.
+     */
+    get: operations["invariants"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/ledger/trial-balance": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** The trial balance of one processor account: every account with its debits and credits */
+    get: operations["trialBalance"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/meta": {
     parameters: {
       query?: never;
@@ -346,6 +403,94 @@ export interface components {
       reset?: boolean;
       /** Format: int32 */
       seededOrders?: number;
+    };
+    InvariantReport: {
+      /** Format: date-time */
+      evaluatedAt?: string;
+      /** Format: int32 */
+      failed?: number;
+      /** Format: int32 */
+      notApplicable?: number;
+      /** Format: int32 */
+      passed?: number;
+      processorAccountId?: string;
+      results?: components["schemas"]["InvariantResult"][];
+    };
+    InvariantResult: {
+      /**
+       * Format: int64
+       * @description What the ledger shows, in the same unit
+       */
+      actualMinor?: number | null;
+      /** @example I7 */
+      code?: string;
+      detail?: string;
+      /**
+       * Format: int64
+       * @description What the check expects, in cents or as a count
+       */
+      expectedMinor?: number | null;
+      howChecked?: string;
+      /** @example PROCESSOR_RECEIVABLE_TIES */
+      name?: string;
+      /** @description Entry, order or break ids that break the rule, at most 20 */
+      offendingRefs?: string[];
+      /** @enum {string} */
+      status?: "PASS" | "FAIL" | "NOT_APPLICABLE";
+      title?: string;
+    };
+    JournalEntry: {
+      description?: string;
+      /** Format: date-time */
+      effectiveAt?: string;
+      /** @enum {string} */
+      entryType?:
+        | "OPENING_BALANCE"
+        | "CAPTURE"
+        | "REFUND"
+        | "DISPUTE"
+        | "FEE_ADJUSTMENT"
+        | "PAYOUT"
+        | "PAYOUT_REVERSAL"
+        | "BANK_DEPOSIT"
+        | "BANK_FEE"
+        | "UNIDENTIFIED_RECEIPT"
+        | "WRITE_OFF"
+        | "REVERSAL";
+      /** Format: uuid */
+      id?: string;
+      lines?: components["schemas"]["JournalLine"][];
+      /** Format: uuid */
+      orderId?: string | null;
+      paymentId?: string | null;
+      payoutId?: string | null;
+      processorAccountId?: string;
+      /** Format: uuid */
+      reversesEntryId?: string | null;
+      sourceId?: string;
+      /** @example PAYMENT_EVENT */
+      sourceType?: string;
+    };
+    JournalEntryList: {
+      entries?: components["schemas"]["JournalEntry"][];
+    };
+    JournalLine: {
+      /** @example 1100 */
+      accountCode?: string;
+      /**
+       * Format: int64
+       * @description Always positive; the side gives the direction
+       */
+      amountMinor?: number;
+      /** @example USD */
+      currency?: string;
+      /** Format: int32 */
+      lineNo?: number;
+      /**
+       * @example D
+       * @enum {string}
+       */
+      side?: "D" | "C";
     };
     /** @description Banner data for UIs */
     Meta: {
@@ -635,6 +780,32 @@ export interface components {
        * @enum {string}
        */
       source?: "AUDIT" | "INBOX";
+    };
+    TrialBalance: {
+      processorAccountId?: string;
+      rows?: components["schemas"]["TrialBalanceRow"][];
+      /** Format: int64 */
+      totalCreditsMinor?: number;
+      /** Format: int64 */
+      totalDebitsMinor?: number;
+    };
+    TrialBalanceRow: {
+      /** @example 1100 */
+      accountCode?: string;
+      /** @example ASSET */
+      accountType?: string;
+      /**
+       * Format: int64
+       * @description Debits minus credits (debit-positive)
+       */
+      balanceMinor?: number;
+      /** Format: int64 */
+      creditsMinor?: number;
+      /** Format: int64 */
+      debitsMinor?: number;
+      name?: string;
+      /** @example D */
+      normalSide?: string;
     };
     WebhookAck: {
       /** @description Present and true when the event was already stored */
@@ -968,6 +1139,135 @@ export interface operations {
       };
       /** @description The deployment lacks MockPay or the demo merchant this scenario needs */
       503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+    };
+  };
+  entries: {
+    parameters: {
+      query?: {
+        /** @description Only entries for this order */
+        orderId?: string;
+        /** @description Only entries for this MockPay payment id */
+        paymentId?: string;
+        /** @description Synthetic processor account, for example mp_acct_live (the default for live webhook postings) */
+        processorAccountId?: string;
+        /** @description At most this many entries, 1 to 200 */
+        limit?: number;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Matching entries with their lines */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["JournalEntryList"];
+        };
+      };
+      /** @description Invalid filter or limit */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+    };
+  };
+  invariants: {
+    parameters: {
+      query?: {
+        /** @description Synthetic processor account, for example mp_acct_live (the default for live webhook postings) */
+        processorAccountId?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The checklist */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["InvariantReport"];
+        };
+      };
+      /** @description Invalid processorAccountId */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+    };
+  };
+  trialBalance: {
+    parameters: {
+      query?: {
+        /** @description Synthetic processor account, for example mp_acct_live (the default for live webhook postings) */
+        processorAccountId?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The trial balance */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["TrialBalance"];
+        };
+      };
+      /** @description Invalid processorAccountId */
+      400: {
         headers: {
           [name: string]: unknown;
         };
