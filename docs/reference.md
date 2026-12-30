@@ -127,8 +127,11 @@ exponential backoff.
 
 ```json
 {"id":"evt_...","type":"PAYMENT_SUCCEEDED","created":1768471200,"sequence":2,
- "data":{"orderId":"...","amountMinor":2599,"currency":"USD"}}
+ "data":{"orderId":"...","amountMinor":2599,"currency":"USD","paymentId":"mp_..."}}
 ```
+
+`data.paymentId` is MockPay's synthetic payment id (`mp_` + 24 hex characters, the same id as in `mockpay_ledger`).
+The receiver books it on the journal entry; it is optional, so an event without it is still accepted.
 
 Each delivery is signed like Stripe's: `MockPay-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256 of "t.body">`,
 with one `v1` per configured secret during rotation.
@@ -348,7 +351,7 @@ a refund books a `REFUND` for the refunded difference (Dr 4900 Refunds and Charg
 transition books nothing. The fee comes from the synthetic MockPay schedule `ledgerline.ledger.fee-bps` (290) and
 `fee-fixed-minor` (30 cents), rounded half up and waived when it would not be smaller than the gross amount.
 Entries are idempotent on `(source_type, source_id)` (`PAYMENT_EVENT` and the provider event id), carry
-`data.paymentId` when the webhook has one, and belong to the processor account `ledgerline.ledger.processor-account-id`
+`data.paymentId` from the webhook (MockPay always sends it), and belong to the processor account `ledgerline.ledger.processor-account-id`
 (`mp_acct_live`). The demo seed posts `DEMO_SEED` entries for its paid and refunded orders. The chart of accounts
 has 11 synthetic accounts: 1000 Cash - Operating Bank, 1010 Cash in Transit, 1100 Processor Receivable, 1900
 Suspense, 3000 Opening Balance Equity, 4000 Sales Revenue, 4900 Refunds and Chargebacks, 6000 Processor Fees, 6010

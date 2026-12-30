@@ -67,6 +67,11 @@ class LedgerPostingIT extends ApiTestSupport {
         assertThat(entries(orderId, EntryType.CAPTURE)).singleElement().satisfies(capture -> {
             assertThat(capture.sourceType()).isEqualTo("PAYMENT_EVENT");
             assertThat(capture.processorAccountId()).isEqualTo("mp_acct_live");
+            // The pay endpoint's webhooks carry data.paymentId: the same id MockPay recorded in its own ledger.
+            assertThat(capture.paymentId())
+                    .matches("mp_[0-9a-f]{24}")
+                    .isEqualTo(jdbc.queryForObject(
+                            "select payment_id from mockpay_ledger where order_id = ?::uuid", String.class, orderId));
             // 2599 cents at 290 bps + 30 cents: fee 105, net 2494.
             assertThat(capture.lines())
                     .containsExactly(
