@@ -60,7 +60,7 @@ abstract class ApiTestSupport {
         rateLimiter.reset();
         // Not shedlock: ShedLock remembers which lock rows it has inserted and afterwards only updates them.
         jdbc.execute(
-                "TRUNCATE orders, order_events_inbox, audit_log, idempotency_keys, outbox, mockpay_ledger RESTART IDENTITY");
+                "TRUNCATE orders, order_events_inbox, audit_log, idempotency_keys, outbox, mockpay_ledger, journal_entries, journal_lines RESTART IDENTITY");
     }
 
     static Response postJson(String path, String key, String body) {

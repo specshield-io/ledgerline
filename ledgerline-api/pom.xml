@@ -418,6 +418,7 @@
                                     <element>PACKAGE</element>
                                     <includes>
                                         <include>com.specshield.ledgerline.domain</include>
+                                        <include>com.specshield.ledgerline.domain.*</include>
                                     </includes>
                                     <limits>
                                         <limit>

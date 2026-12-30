@@ -145,7 +145,7 @@ class DemoResetIT extends ApiTestSupport {
         assertThat(demoReset.seedIfEmpty()).isEqualTo(DemoReset.Outcome.DONE);
         assertThat(count("orders")).as("not seeded again").isEqualTo(25);
 
-        jdbc.execute("TRUNCATE orders, audit_log");
+        jdbc.execute("TRUNCATE orders, audit_log, journal_entries, journal_lines");
         createOrder("key-n07-existing");
         demoReset.seedIfEmpty();
         assertThat(count("orders")).as("a non-empty database is not seeded").isEqualTo(1);
