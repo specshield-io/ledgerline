@@ -22,7 +22,7 @@ accounts listed under [Security](#security)).
 
 | Area | Choice |
 |---|---|
-| Runtime | Java 25 (LTS), Spring Boot 4.0.10 |
+| Runtime | Java 25 (LTS), Spring Boot 4.0.11 |
 | Build | Maven 3.10.2 via `./mvnw` |
 | Database | PostgreSQL 17, Flyway migrations |
 | API docs | springdoc-openapi 3.0.3 (`/v3/api-docs`, `/swagger-ui.html` outside `prod`) |
@@ -339,11 +339,32 @@ waiting means a missing predecessor and must be surfaced, never applied out of o
 drives this sequencer through 1000 generated histories, each duplicated (0 to 4 extra copies per event) and
 shuffled, and checks it reaches the same final status and refunded amount as the canonical history.
 
+**Ledger.** A double-entry journal ([ADR 0007](adr/0007-three-way-reconciliation-and-double-entry-ledger.md))
+records what each payment is worth, in package `domain.ledger`. Posting is **synchronous**: when a provider event is
+applied, `LedgerService.postForTransition` books its entry in the same transaction as the order change, the audit
+row and the outbox row, so an order cannot become `PAID` without its capture. A move into `PAID` from a non-paid
+state books a `CAPTURE` (Dr 1100 Processor Receivable gross − fee, Dr 6000 Processor Fees, Cr 4000 Sales Revenue);
+a refund books a `REFUND` for the refunded difference (Dr 4900 Refunds and Chargebacks, Cr 1100). Every other
+transition books nothing. The fee comes from the synthetic MockPay schedule `ledgerline.ledger.fee-bps` (290) and
+`fee-fixed-minor` (30 cents), rounded half up and waived when it would not be smaller than the gross amount.
+Entries are idempotent on `(source_type, source_id)` (`PAYMENT_EVENT` and the provider event id), carry
+`data.paymentId` when the webhook has one, and belong to the processor account `ledgerline.ledger.processor-account-id`
+(`mp_acct_live`). The demo seed posts `DEMO_SEED` entries for its paid and refunded orders. The chart of accounts
+has 11 synthetic accounts: 1000 Cash - Operating Bank, 1010 Cash in Transit, 1100 Processor Receivable, 1900
+Suspense, 3000 Opening Balance Equity, 4000 Sales Revenue, 4900 Refunds and Chargebacks, 6000 Processor Fees, 6010
+Dispute Fees, 6020 Bank Fees and 6900 Reconciliation Write-offs. The other entry types (dispute, payout, bank
+deposit and fee, write-off, reversal and more) are defined for the reconciliation feature and not posted yet.
+
 ## Database schema
 
-Flyway `V1__init.sql` to `V6__outbox_by_order.sql` (PostgreSQL 17): `orders`, `order_events_inbox` (unique on
+Flyway `V1__init.sql` to `V7__double_entry_ledger.sql` (PostgreSQL 17): `orders`, `order_events_inbox` (unique on
 `provider, provider_event_id`; `order_id` for the timeline), `audit_log`, `idempotency_keys` (raw response bytes
 for exact replay), `mockpay_ledger` (the simulator's own record), `outbox` (partial index on `next_attempt_at` where `status = 'PENDING'`; `claimed_at` set only while
 `IN_FLIGHT`), `shedlock` (the lock that keeps the demo reset from running twice at once).
+`V7__double_entry_ledger.sql` adds `ledger_accounts` (the seeded chart of accounts), `journal_entries` (unique on
+`source_type, source_id`) and `journal_lines` (positive `amount_minor` with a side `D` or `C`). A deferred constraint
+trigger rejects at commit any entry with fewer than 2 lines or unequal debits and credits, and triggers make both
+journal tables append-only (`UPDATE` and `DELETE` raise; corrections are new `REVERSAL` entries). The demo reset
+empties them with `TRUNCATE`, which fires no row triggers.
 Check constraints mirror the domain invariants (amount range, `USD`, status list, refunded amount consistent
 with status). Hibernate only validates the schema.

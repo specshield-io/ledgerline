@@ -12,7 +12,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.specshield.ledgerline.domain.Money;
 import java.util.UUID;
 import java.util.function.LongFunction;
-import net.jqwik.api.Assume;
 import net.jqwik.api.ForAll;
 import net.jqwik.api.Label;
 import net.jqwik.api.Property;
@@ -51,10 +50,6 @@ class PostingRulesPropertyTest {
     @Property(tries = 2000)
     @Label("every posting rule produces a balanced entry with positive USD lines")
     void everyPostingBalances(@ForAll @LongRange(min = 1, max = 100_000_000) long gross, @ForAll Factory factory) {
-        // A capture needs a fee smaller than the gross amount (ADR 0007, D3); below that it is rejected by design.
-        Assume.that(factory != Factory.CAPTURE
-                || FeeSchedule.DEFAULT.feeFor(Money.usd(gross)).amountMinor() < gross);
-
         JournalEntry entry = factory.post.apply(gross);
 
         assertThat(entry.lines()).hasSizeGreaterThanOrEqualTo(2);

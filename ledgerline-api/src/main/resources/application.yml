@@ -93,6 +93,12 @@ logging:
     correlation: "[%X{correlationId:-}] [%X{traceId:-}] "
 
 ledgerline:
+  ledger:
+    # Double-entry ledger (ADR 0007). Live webhook postings belong to this synthetic processor account; captures are
+    # booked with the synthetic MockPay fee schedule (bps rounded half up plus a fixed fee, waived on micro-payments).
+    processor-account-id: mp_acct_live
+    fee-bps: 290
+    fee-fixed-minor: 30
   idempotency:
     # Hourly purge of expired idempotency keys (UTC). "-" disables it.
     cleanup-cron: "0 0 * * * *"

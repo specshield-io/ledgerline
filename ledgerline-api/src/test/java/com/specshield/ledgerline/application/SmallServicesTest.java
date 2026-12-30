@@ -10,6 +10,9 @@ import static org.mockito.Mockito.when;
 import com.specshield.ledgerline.domain.Order;
 import com.specshield.ledgerline.domain.OrderIds;
 import com.specshield.ledgerline.domain.OrderStatus;
+import com.specshield.ledgerline.domain.ledger.EntryType;
+import com.specshield.ledgerline.domain.ledger.FeeSchedule;
+import com.specshield.ledgerline.domain.ledger.JournalEntry;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -109,8 +112,11 @@ class SmallServicesTest {
     @DisplayName("demo data: 25 orders across every status with consistent sequences and refunds")
     void demoData() {
         DemoDataStore store = mock(DemoDataStore.class);
-        DemoDataService service =
-                new DemoDataService(store, orders, audit, new OrderIds(clock, new SplittableRandom(3)), clock, json);
+        InMemory.Journal journal = new InMemory.Journal();
+        OrderIds ids = new OrderIds(clock, new SplittableRandom(3));
+        LedgerService ledger = new LedgerService(
+                journal, new LedgerProperties("mp_acct_live", 290, 30), FeeSchedule.DEFAULT, ids, clock);
+        DemoDataService service = new DemoDataService(store, orders, audit, ids, ledger, clock, json);
         when(store.countOrders()).thenReturn(0L, 25L);
 
         assertThat(service.seedIfEmpty()).isEqualTo(25);
@@ -125,6 +131,27 @@ class SmallServicesTest {
             assertThat(o.updatedAt()).isAfterOrEqualTo(o.createdAt());
         });
         assertThat(audit.kinds()).hasSize(25).containsOnly("DEMO_SEEDED");
+        // One capture per paid order (12 of the 25 seeds), plus a refund for each of the 5 with refunds.
+        List<JournalEntry> entries = journal.entries();
+        assertThat(entries).filteredOn(e -> e.type() == EntryType.CAPTURE).hasSize(12);
+        assertThat(entries).filteredOn(e -> e.type() == EntryType.REFUND).hasSize(5);
+        assertThat(entries).allSatisfy(e -> {
+            assertThat(e.sourceType()).isEqualTo("DEMO_SEED");
+            assertThat(e.processorAccountId()).isEqualTo("mp_acct_live");
+            Order seeded = orders.rows.get(e.orderId());
+            assertThat(e.effectiveAt()).isEqualTo(seeded.updatedAt());
+            if (e.type() == EntryType.CAPTURE) {
+                assertThat(e.sourceId()).isEqualTo(seeded.id().toString());
+                assertThat(e.total()).isEqualTo(seeded.amount());
+            } else {
+                assertThat(e.sourceId()).isEqualTo(seeded.id() + ":refund");
+                assertThat(e.total()).isEqualTo(seeded.refunded());
+            }
+        });
+        assertThat(journal.rows).allSatisfy(r -> assertThat(r.createdBy()).isEqualTo("system:demo-seeder"));
+        assertThat(entries.stream().map(JournalEntry::orderId).distinct())
+                .allSatisfy(id -> assertThat(orders.rows.get(id).status())
+                        .isIn(OrderStatus.PAID, OrderStatus.PARTIALLY_REFUNDED, OrderStatus.REFUNDED));
 
         assertThat(service.reset("admin:test")).isEqualTo(25);
         verify(store).truncateDemoTables();

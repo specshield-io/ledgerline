@@ -4,7 +4,8 @@ import com.specshield.ledgerline.domain.Money;
 
 /**
  * The synthetic MockPay fee schedule (ADR 0007, D3): a rate in basis points plus a fixed fee per capture, in integer
- * cents rounded half up. A SpecShield demo rule, not any processor's pricing.
+ * cents rounded half up. MockPay waives the fee on a micro-payment whose scheduled fee would be at least the gross
+ * amount, so every capture keeps a positive receivable. A SpecShield demo rule, not any processor's pricing.
  */
 public record FeeSchedule(int feeBps, long feeFixedMinor) {
 
@@ -24,12 +25,14 @@ public record FeeSchedule(int feeBps, long feeFixedMinor) {
     }
 
     /**
-     * {@code (gross * feeBps + 5000) / 10000 + feeFixedMinor}.
+     * {@code (gross * feeBps + 5000) / 10000 + feeFixedMinor}, or zero (waived) when that is not smaller than the gross
+     * amount.
      *
      * @throws ArithmeticException if an intermediate value overflows {@code long}
      */
     public Money feeFor(Money gross) {
         long scaled = Math.addExact(Math.multiplyExact(gross.amountMinor(), (long) feeBps), HALF_UP);
-        return new Money(Math.addExact(scaled / BPS_PER_UNIT, feeFixedMinor), gross.currency());
+        long fee = Math.addExact(scaled / BPS_PER_UNIT, feeFixedMinor);
+        return new Money(fee < gross.amountMinor() ? fee : 0, gross.currency());
     }
 }

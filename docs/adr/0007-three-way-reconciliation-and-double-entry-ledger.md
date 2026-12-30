@@ -124,8 +124,10 @@ The **expected fee** comes from a synthetic MockPay fee schedule, in integer cen
 fee = (gross * fee_bps + 5000) / 10000 + fee_fixed_minor      defaults: fee_bps = 290, fee_fixed_minor = 30
 ```
 
-For example, gross 2599 gives (2599 × 290 + 5000) / 10000 = 75, plus 30 = **105** cents. MockPay does not return
-fees on refunds. The dispute fee is **1500** cents. These are SpecShield demo rules, not any processor's pricing.
+For example, gross 2599 gives (2599 × 290 + 5000) / 10000 = 75, plus 30 = **105** cents. When the result is not
+smaller than the gross amount (with the defaults, any capture of 31 cents or less), MockPay **waives the fee**: the
+capture books Dr 1100 gross / Cr 4000 gross, so the receivable line is never zero or negative and a micro-payment
+webhook never fails. MockPay does not return fees on refunds. The dispute fee is **1500** cents. These are SpecShield demo rules, not any processor's pricing.
 
 ### D4 Journal schema
 

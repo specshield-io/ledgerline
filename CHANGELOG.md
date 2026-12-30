@@ -12,6 +12,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - ADR 0007: three-way reconciliation and double-entry ledger design.
 - Double-entry journal schema (V7) with balance and append-only triggers, and pure posting rules.
+- Journal entries are posted for captures and refunds in the same transaction as the order change.
 - H3, DNS, monitoring, alerts and cost caps (`docs/dns-monitoring-alerts.md`):
   - `infra/dns`: the Cloudflare zone as Terraform. It covers `www` on Pages, the proxied apex record (the redirect rule
     stays in the dashboard), the `*.labs` hosts (DNS only), the ACM validation record, `status` (once the status page

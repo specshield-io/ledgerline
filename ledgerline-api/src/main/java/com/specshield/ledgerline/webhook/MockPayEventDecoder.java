@@ -25,6 +25,8 @@ public class MockPayEventDecoder implements ProviderEventDecoder {
 
     public static final String PROVIDER = "mockpay";
     private static final Pattern EVENT_ID = Pattern.compile("[A-Za-z0-9_-]{1,255}");
+    /** journal_entries.payment_id is varchar(64). */
+    private static final Pattern PAYMENT_ID = Pattern.compile("[A-Za-z0-9_-]{1,64}");
 
     private final JsonMapper json;
 
@@ -76,10 +78,16 @@ public class MockPayEventDecoder implements ProviderEventDecoder {
         try {
             PaymentEvent event = new PaymentEvent(
                     id, PaymentEventType.valueOf(type), orderId, amount, Instant.ofEpochSecond(created), sequence);
-            return new DecodedEvent(id, type, orderId, event);
+            return new DecodedEvent(id, type, orderId, event, paymentId(data));
         } catch (IllegalArgumentException | DateTimeException e) {
             throw new MalformedEventException("event fields are out of range");
         }
+    }
+
+    /** Optional {@code data.paymentId}; anything that is not a short provider id is treated as absent. */
+    private static String paymentId(JsonNode data) {
+        String value = text(data, "paymentId");
+        return value != null && PAYMENT_ID.matcher(value).matches() ? value : null;
     }
 
     private static String text(JsonNode node, String field) {

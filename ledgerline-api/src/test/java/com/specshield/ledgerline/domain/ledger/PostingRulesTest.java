@@ -97,8 +97,12 @@ class PostingRulesTest {
         assertThatThrownBy(() -> PostingRules.capture(source(), ORDER_ID, PAYMENT_ID, usd(30), usd(30)))
                 .isInstanceOf(UnbalancedEntryException.class)
                 .hasMessageContaining("fee 30 must be smaller than gross 30");
-        assertThatThrownBy(() -> PostingRules.capture(source(), ORDER_ID, PAYMENT_ID, usd(31), FeeSchedule.DEFAULT))
+        assertThatThrownBy(() -> PostingRules.capture(source(), ORDER_ID, PAYMENT_ID, usd(30), usd(31)))
                 .isInstanceOf(UnbalancedEntryException.class);
+        assertThat(PostingRules.capture(source(), ORDER_ID, PAYMENT_ID, usd(31), FeeSchedule.DEFAULT)
+                        .lines())
+                .as("the scheduled fee is waived on a micro-payment")
+                .containsExactly(debit(PROCESSOR_RECEIVABLE, usd(31)), credit(SALES_REVENUE, usd(31)));
         assertThat(PostingRules.capture(source(), ORDER_ID, PAYMENT_ID, usd(32), FeeSchedule.DEFAULT)
                         .lines()
                         .getFirst())
