@@ -273,10 +273,12 @@ severity, owner team and SLA in business days:
 * Aging buckets, in business days: 0-1, 2-3, 4-7, 8-30 and >30.
 * Breaks resolved as `PSP_ERROR_CLAIMED` or `BANK_ERROR_CLAIMED` still count as **reconciling items** (claims
   outstanding) until the money is recovered.
-* `recon_breaks.ledger_effects` is a `jsonb` map from account code to the signed, **debit-positive** cents by which
-  booking the correction would move that account. It is what makes "unexplained difference" computable. Example:
-  a missed $25.00 refund is `REFUND_NOT_BOOKED` with `{"4900": 2500, "1100": -2500}`; account 1100 is 2500 too high
-  against MockPay, and the open break explains exactly that amount.
+* `recon_breaks.ledger_effects` is a `jsonb` map from a **clearing account** code (1000, 1010 or 1100) to the
+  signed, **debit-positive** cents by which booking the correction would move that account. It is what makes
+  "unexplained difference" computable: invariants I7 to I9 add these effects to the clearing balances. The P&L side
+  of a correction (4900, 6000 and so on) is not recorded, because no invariant compares it. Example: a missed
+  $25.00 refund is `REFUND_NOT_BOOKED` with `{"1100": -2500}`; account 1100 is 2500 too high against MockPay, and
+  the open break explains exactly that amount.
 
 ### D10 Break lifecycle
 

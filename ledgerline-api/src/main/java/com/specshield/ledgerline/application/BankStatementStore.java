@@ -11,6 +11,18 @@ import java.util.UUID;
 /** Port: bank statements as received (ADR 0007, D7). Writes join the caller's transaction. */
 public interface BankStatementStore {
 
+    /** A stored statement's header. */
+    record StoredBankStatement(
+            UUID id,
+            String processorAccountId,
+            String accountRef,
+            LocalDate asOfDate,
+            Instant receivedAt,
+            long closingLedgerMinor,
+            UUID supersededBy) {}
+
+    Optional<StoredBankStatement> findStatement(UUID statementId);
+
     Optional<UUID> findBySha(String sha256);
 
     /** The statement for this account and day that nothing has superseded, if any. */

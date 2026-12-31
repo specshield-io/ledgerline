@@ -24,6 +24,7 @@ public class LedgerInvariantService {
     private final BankStatementStore statements;
     private final BusinessCalendar calendar;
     private final ReconProperties properties;
+    private final BreakStore breaks;
 
     public LedgerInvariantService(
             LedgerQueries queries,
@@ -31,7 +32,9 @@ public class LedgerInvariantService {
             SettlementStore settlements,
             BankStatementStore statements,
             BusinessCalendar calendar,
-            ReconProperties properties) {
+            ReconProperties properties,
+            BreakStore breaks) {
+        this.breaks = breaks;
         this.queries = queries;
         this.journal = journal;
         this.settlements = settlements;
@@ -67,9 +70,9 @@ public class LedgerInvariantService {
         return LedgerInvariants.evaluate(figures);
     }
 
-    // TODO(step 7 of the recon build): sum ledger_effects of the open recon_breaks for this account.
+    /** The ledger effects of the account's open breaks and outstanding claims (ADR 0007, D9). */
     private Map<String, Long> openBreakEffects(String processorAccountId) {
-        return Map.of();
+        return breaks.openEffectsByAccount(processorAccountId);
     }
 
     /**

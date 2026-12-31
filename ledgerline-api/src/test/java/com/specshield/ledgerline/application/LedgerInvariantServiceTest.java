@@ -31,8 +31,9 @@ class LedgerInvariantServiceTest {
     final InMemory.Journal journal = new InMemory.Journal();
     final SettlementStore settlements = mock(SettlementStore.class);
     final BankStatementStore statements = mock(BankStatementStore.class);
+    final BreakStore breaks = mock(BreakStore.class);
     final LedgerInvariantService service = new LedgerInvariantService(
-            queries, journal, settlements, statements, ReconSamples.calendar(), ReconSamples.properties());
+            queries, journal, settlements, statements, ReconSamples.calendar(), ReconSamples.properties(), breaks);
 
     private void cleanLedger(Map<String, Long> balances) {
         when(queries.unbalancedEntryIds()).thenReturn(List.of());
@@ -119,6 +120,19 @@ class LedgerInvariantServiceTest {
         assertThat(i9.status()).isEqualTo(InvariantStatus.FAIL);
         assertThat(i9.expectedMinor()).isEqualTo(1_538_344);
         assertThat(i9.actualMinor()).isEqualTo(1_538_343);
+    }
+
+    @Test
+    @DisplayName("open-break effects explain a difference: 1100 off by 11 with a -11 effect ties to MockPay")
+    void openBreakEffects() {
+        cleanLedger(Map.of("1100", 11L));
+        when(settlements.latestEndingBalance(ACCT)).thenReturn(Optional.of(0L));
+        when(breaks.openEffectsByAccount(ACCT)).thenReturn(Map.of("1100", -11L));
+
+        InvariantResult i7 = result(service.evaluate(ACCT), InvariantCode.PROCESSOR_RECEIVABLE_TIES);
+
+        assertThat(i7.status()).isEqualTo(InvariantStatus.PASS);
+        assertThat(i7.actualMinor()).isZero();
     }
 
     @Test

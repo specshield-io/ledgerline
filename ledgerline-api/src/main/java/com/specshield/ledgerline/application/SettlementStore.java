@@ -4,12 +4,19 @@ import com.specshield.ledgerline.domain.recon.SettlementFile;
 import com.specshield.ledgerline.domain.recon.SettlementLine;
 import com.specshield.ledgerline.domain.recon.SettlementPayout;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
 /** Port: MockPay settlement files as received (ADR 0007, D7). Writes join the caller's transaction. */
 public interface SettlementStore {
+
+    /** A stored file's header: whose it is, for which day, when it arrived and MockPay's ending balance. */
+    record StoredSettlementFile(
+            UUID id, String processorAccountId, LocalDate businessDate, Instant receivedAt, long endingBalanceMinor) {}
+
+    Optional<StoredSettlementFile> findFile(UUID fileId);
 
     Optional<UUID> findFileIdBySha(String sha256);
 

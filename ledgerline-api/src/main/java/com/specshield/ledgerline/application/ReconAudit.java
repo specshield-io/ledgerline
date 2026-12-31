@@ -39,12 +39,16 @@ class ReconAudit {
     }
 
     void append(String kind, Map<String, Object> detail) {
+        append(kind, ACTOR, detail);
+    }
+
+    void append(String kind, String actor, Map<String, Object> detail) {
         audit.append(new AuditRecord(
                 null,
                 null,
                 kind,
                 json.writeValueAsString(detail),
-                ACTOR,
+                actor,
                 MDC.get(OrderService.CORRELATION_ID_MDC_KEY),
                 clock.instant()));
     }

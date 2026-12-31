@@ -48,7 +48,9 @@ class LedgerSchemaIT {
     @AfterEach
     void cleanUp() {
         // TRUNCATE fires no row triggers, which is how the demo reset empties an append-only journal.
-        jdbc().sql("TRUNCATE journal_entries, journal_lines RESTART IDENTITY").update();
+        jdbc().sql(
+                        "TRUNCATE journal_entries, journal_lines, recon_matches, recon_break_events, recon_breaks RESTART IDENTITY")
+                .update();
     }
 
     private record Line(String account, String side, long amountMinor) {}

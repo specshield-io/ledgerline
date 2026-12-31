@@ -36,6 +36,22 @@ public class JdbcSettlementStore implements SettlementStore {
     }
 
     @Override
+    public Optional<StoredSettlementFile> findFile(UUID fileId) {
+        return jdbc.sql("""
+                        SELECT id, processor_account_id, business_date, received_at, ending_balance_minor
+                        FROM settlement_files WHERE id = :id
+                        """)
+                .param("id", fileId)
+                .query((rs, n) -> new StoredSettlementFile(
+                        rs.getObject("id", UUID.class),
+                        rs.getString("processor_account_id"),
+                        rs.getObject("business_date", LocalDate.class),
+                        rs.getTimestamp("received_at").toInstant(),
+                        rs.getLong("ending_balance_minor")))
+                .optional();
+    }
+
+    @Override
     public Optional<UUID> findFileIdBySha(String sha256) {
         return jdbc.sql("SELECT id FROM settlement_files WHERE raw_sha256 = :sha")
                 .param("sha", sha256)

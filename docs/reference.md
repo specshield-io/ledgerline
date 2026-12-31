@@ -385,7 +385,8 @@ payouts that no `BANK_DEPOSIT` entry names; both are `NOT_APPLICABLE` until a se
 account. I9 compares 1000 with the closing ledger balance of the latest statement that no correction has superseded,
 and is `NOT_APPLICABLE` until one exists. I10 lists the account's `UNIDENTIFIED_RECEIPT` entries dated more than
 `ledgerline.recon.suspense-max-age-business-days` (2) business days before that statement's as-of date, but only
-while 1900 is not zero. Breaks do not exist yet, so open-break effects are always zero.
+while 1900 is not zero. Open-break effects are the summed `ledger_effects` of the account's open breaks and of
+breaks resolved as a PSP or bank claim ([Reconciliation runs](#reconciliation-runs)).
 
 ### Reconciliation sources
 
@@ -425,9 +426,54 @@ before the business date), `bank-cutoff-utc` (21:00), `arrival-window-business-d
 `suspense-max-age-business-days` (2), `dispute-fee-minor` (1500), `opening-balance-minor` (1500000) and
 `bank-account-ref` (000123456789). All are synthetic demo values. There is no API for reconciliation yet.
 
+### Reconciliation runs
+
+`application.ReconRunService` reconciles one processor account and business date. `createRun` records a `RUNNING`
+run (audit `RECON_RUN_STARTED`, actor `recon`, `recon:<slug>` or `operator:<username>`). `execute(run, settlementFile,
+bankStatement)` then works in one transaction, under the ShedLock lock `recon-run-<account>` (at most 2 minutes):
+
+1. It runs `domain.recon.ReconMatcher`, which is pure and deterministic, with zero amount tolerance, over the
+   account's CAPTURE, REFUND, DISPUTE and PAYOUT_REVERSAL entries, the file's lines and payouts and the
+   statement's lines. The passes run in this order:
+   * **Integrity:** duplicate balance transactions, and each payout against the net of its lines (R3).
+   * **L1 R1:** each line against the journal by payment id and entry type, then journal captures and refunds the
+     file does not have. One booked after the cutoff (22:00 UTC on the day before) is a reconciling item, not a break.
+   * **L2 R2:** each PAID payout against a credit of type 165 or 142 that carries its `PO-…` token or trace id.
+   * **L2 R4:** the payouts still unmatched against unreferenced `MOCKPAY` credits of the same amount, valued from
+     the expected arrival date to 2 business days later. Score = 100 − 10 per business day late − 20 without a
+     reference. More than one candidate is `AMBIGUOUS_MATCH`, and the matcher never picks one.
+   * **Leftover bank lines:** any credit or debit left unmatched.
+2. It stores the matches (`recon_matches`). It books each bank match as `BANK_DEPOSIT` (Dr 1000 / Cr 1010) and each
+   unexpected credit as `UNIDENTIFIED_RECEIPT` (Dr 1000 / Cr 1900). Both have source `BANK_LINE` with the bank line
+   id, so a repeat books nothing.
+3. It stores the breaks (`recon_breaks`), each with an `OPENED` event in `recon_break_events`. A break is due at
+   23:59:59 UTC, its SLA in business days after the day it opened; an in-transit payout is due by its expected-by date.
+4. **L3:** it evaluates I1 to I10. A failed I7 or I8 opens `CLEARING_NOT_EXPLAINED`, I9 `CASH_VARIANCE` and I10
+   `SUSPENSE_AGED`.
+5. It stores the run's figures in `recon_runs.stats` and completes the run (`RECON_RUN_COMPLETED`). The figures are:
+   eligible and auto-matched counts and cents, match rates in integer basis points, open breaks, in-transit cents,
+   the unexplained difference per invariant, and the invariant counts.
+
+A run that fails is rolled back and marked `FAILED` with the first 500 characters of the error
+(`RECON_RUN_FAILED`). A second run of the same account while the lock is held is rejected
+(`ReconRunInProgressException`) and marked `FAILED`; runs of different accounts can run in parallel.
+
+Each of the 18 break types has a layer, a default severity, an owner team and an SLA (ADR 0007, D9). A break becomes
+SEV1 when one of its effects, or its actual − expected difference, is at least `sev1-threshold-minor`.
+`ledger_effects` holds signed, debit-positive cents on the clearing accounts (1000, 1010, 1100), so an open break
+explains exactly the difference it causes in I7 to I9. Examples: `FEE_MISMATCH` lowers 1100 by the extra fee,
+`REFUND_NOT_BOOKED` lowers 1100 by the refund, `UNEXPECTED_BANK_DEBIT` lowers 1000, and `PAYOUT_IN_TRANSIT` has no
+effect.
+
+`rerunBankLayer(run, statement)` reruns the bank passes and L3 of a completed run against a later statement, under the
+same lock. Payouts and bank lines matched before stay matched. An in-transit payout that now matches is
+`AUTO_CLEARED` as `MATCHED_LATE` (`RECON_BREAK_AUTO_CLEARED`). One whose window ended before the statement's date
+becomes an `OPEN`, SEV2 `PAYOUT_OVERDUE` (`ESCALATED`). An L3 break whose invariant ties again is `AUTO_CLEARED`, and
+the stats are recomputed.
+
 ## Database schema
 
-Flyway `V1__init.sql` to `V8__recon_sources.sql` (PostgreSQL 17): `orders`, `order_events_inbox` (unique on
+Flyway `V1__init.sql` to `V9__recon_runs.sql` (PostgreSQL 17): `orders`, `order_events_inbox` (unique on
 `provider, provider_event_id`; `order_id` for the timeline), `audit_log`, `idempotency_keys` (raw response bytes
 for exact replay), `mockpay_ledger` (the simulator's own record), `outbox` (partial index on `next_attempt_at` where `status = 'PENDING'`; `claimed_at` set only while
 `IN_FLIGHT`), `shedlock` (the lock that keeps the demo reset from running twice at once).
@@ -441,5 +487,8 @@ itemized and balance CSVs, with the check starting + activity − payouts = endi
 `settlement_lines` (`balance_transaction_id` deliberately not unique, so duplicates can be detected),
 `bank_statements` (BAI2 or CSV) and `bank_statement_lines`. Their date columns are UTC calendar dates (ADR 0007, D5).
 The codecs that read and write these synthetic formats live in `domain.recon`; see [Reconciliation sources](#reconciliation-sources).
+`V9__recon_runs.sql` adds `recon_runs` (status, the files reconciled, `stats` as `jsonb`, and sign-off columns for
+a later step), `recon_matches` (layer, rule, score and explanation), `recon_breaks` (type, severity, status, owner,
+`ledger_effects`, SLA, candidates, rules tried, resolution and an optimistic `version`) and `recon_break_events`.
 Check constraints mirror the domain invariants (amount range, `USD`, status list, refunded amount consistent
 with status). Hibernate only validates the schema.

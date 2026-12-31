@@ -37,6 +37,25 @@ public class JdbcBankStatementStore implements BankStatementStore {
     }
 
     @Override
+    public Optional<StoredBankStatement> findStatement(UUID statementId) {
+        return jdbc.sql("""
+                        SELECT id, processor_account_id, account_ref, as_of_date, received_at, closing_ledger_minor,
+                            superseded_by
+                        FROM bank_statements WHERE id = :id
+                        """)
+                .param("id", statementId)
+                .query((rs, n) -> new StoredBankStatement(
+                        rs.getObject("id", UUID.class),
+                        rs.getString("processor_account_id"),
+                        rs.getString("account_ref"),
+                        rs.getObject("as_of_date", LocalDate.class),
+                        rs.getTimestamp("received_at").toInstant(),
+                        rs.getLong("closing_ledger_minor"),
+                        rs.getObject("superseded_by", UUID.class)))
+                .optional();
+    }
+
+    @Override
     public Optional<UUID> findBySha(String sha256) {
         return jdbc.sql("SELECT id FROM bank_statements WHERE raw_sha256 = :sha")
                 .param("sha", sha256)
