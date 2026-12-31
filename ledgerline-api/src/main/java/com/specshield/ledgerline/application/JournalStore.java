@@ -1,5 +1,6 @@
 package com.specshield.ledgerline.application;
 
+import com.specshield.ledgerline.domain.ledger.EntryType;
 import com.specshield.ledgerline.domain.ledger.JournalEntry;
 import java.time.Instant;
 import java.util.List;
@@ -23,4 +24,7 @@ public interface JournalStore {
     List<JournalEntry> findByPaymentId(String paymentId);
 
     List<JournalEntry> findByProcessorAccount(String processorAccountId);
+
+    /** Whether an entry of this type names the payout, whatever its source. */
+    boolean existsByPayout(String payoutId, EntryType type);
 }

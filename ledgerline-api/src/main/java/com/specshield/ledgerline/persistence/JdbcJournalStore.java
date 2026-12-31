@@ -126,6 +126,16 @@ public class JdbcJournalStore implements JournalStore, LedgerQueries {
     }
 
     @Override
+    public boolean existsByPayout(String payoutId, EntryType type) {
+        return jdbc.sql(
+                        "SELECT EXISTS (SELECT 1 FROM journal_entries WHERE payout_id = :payoutId AND entry_type = :type)")
+                .param("payoutId", payoutId)
+                .param("type", type.name())
+                .query(Boolean.class)
+                .single();
+    }
+
+    @Override
     public List<JournalEntry> findByProcessorAccount(String processorAccountId) {
         return find("e.processor_account_id = :a", Map.of("a", processorAccountId));
     }

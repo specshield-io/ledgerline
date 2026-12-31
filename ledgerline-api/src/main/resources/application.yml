@@ -99,6 +99,27 @@ ledgerline:
     processor-account-id: mp_acct_live
     fee-bps: 290
     fee-fixed-minor: 30
+  recon:
+    # Three-way reconciliation (ADR 0007). The synthetic MockPay settlement-file and bank-statement generators exist
+    # only when enabled (local and demo profiles). Dates are UTC calendar dates; amounts are cents.
+    enabled: false
+    demo-business-date: 2026-12-24
+    # Activity created at or after 22:00 UTC on the day before the business date stays unsettled.
+    processor-cutoff-utc: "22:00"
+    # A payout effective at or after this time is expected on the next business day.
+    bank-cutoff-utc: "21:00"
+    arrival-window-business-days: 2
+    holidays:
+      - 2026-12-25
+      - 2027-01-01
+    bank-format: BAI2
+    approval-threshold-minor: 100000
+    sev1-threshold-minor: 1000000
+    suspense-max-age-business-days: 2
+    dispute-fee-minor: 1500
+    opening-balance-minor: 1500000
+    # Synthetic account number of "SYNTHETIC BANK"; not a real account.
+    bank-account-ref: "000123456789"
   idempotency:
     # Hourly purge of expired idempotency keys (UTC). "-" disables it.
     cleanup-cron: "0 0 * * * *"
@@ -182,6 +203,8 @@ spring:
     username: ${LEDGERLINE_DB_USER:ledgerline}
     password: ${LEDGERLINE_DB_PASSWORD:ledgerline}
 ledgerline:
+  recon:
+    enabled: true
   mockpay:
     enabled: true
     # Local development only: synthetic secrets for a simulator talking to itself. Not secrets.
@@ -225,6 +248,9 @@ spring:
       on-profile: test
 # The datasource is provided by Testcontainers through @ServiceConnection. Never H2.
 ledgerline:
+  recon:
+    # The recon ITs turn the generators on per class.
+    enabled: false
   idempotency:
     # Tests run the cleanup job explicitly, with a controllable clock.
     cleanup-cron: "-"
@@ -336,6 +362,8 @@ spring:
     activate:
       on-profile: demo
 ledgerline:
+  recon:
+    enabled: true
   mockpay:
     enabled: true
     signing-secrets: ${LEDGERLINE_MOCKPAY_WEBHOOK_SECRETS}

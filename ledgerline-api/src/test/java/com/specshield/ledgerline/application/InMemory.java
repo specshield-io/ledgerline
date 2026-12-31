@@ -3,6 +3,7 @@ package com.specshield.ledgerline.application;
 import com.specshield.ledgerline.domain.Order;
 import com.specshield.ledgerline.domain.OrderStatus;
 import com.specshield.ledgerline.domain.OrderStore;
+import com.specshield.ledgerline.domain.ledger.EntryType;
 import com.specshield.ledgerline.domain.ledger.JournalEntry;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -206,6 +207,11 @@ final class InMemory {
             return entries().stream()
                     .filter(e -> e.processorAccountId().equals(processorAccountId))
                     .toList();
+        }
+
+        @Override
+        public boolean existsByPayout(String payoutId, EntryType type) {
+            return entries().stream().anyMatch(e -> e.type() == type && payoutId.equals(e.payoutId()));
         }
 
         List<JournalEntry> entries() {

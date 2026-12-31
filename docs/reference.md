@@ -355,8 +355,9 @@ Entries are idempotent on `(source_type, source_id)` (`PAYMENT_EVENT` and the pr
 (`mp_acct_live`). The demo seed posts `DEMO_SEED` entries for its paid and refunded orders. The chart of accounts
 has 11 synthetic accounts: 1000 Cash - Operating Bank, 1010 Cash in Transit, 1100 Processor Receivable, 1900
 Suspense, 3000 Opening Balance Equity, 4000 Sales Revenue, 4900 Refunds and Chargebacks, 6000 Processor Fees, 6010
-Dispute Fees, 6020 Bank Fees and 6900 Reconciliation Write-offs. The other entry types (dispute, payout, bank
-deposit and fee, write-off, reversal and more) are defined for the reconciliation feature and not posted yet.
+Dispute Fees, 6020 Bank Fees and 6900 Reconciliation Write-offs. Settlement ingestion books `PAYOUT` entries
+([Reconciliation sources](#reconciliation-sources)). The other entry types (dispute, bank deposit and fee, write-off,
+reversal and more) are defined for the reconciliation feature and not posted yet.
 
 ### Ledger invariants
 
@@ -378,8 +379,51 @@ actual figures, and up to 20 offending entry or order ids.
 | I9 | `CASH_TIES_TO_BANK` | Balance of 1000 plus open-break effects on 1000 equals the bank statement's closing ledger balance. Not applicable without a bank statement. |
 | I10 | `SUSPENSE_NOT_AGED` | No item sits in 1900 Suspense beyond its SLA. |
 
-I1 to I6 cover the whole journal; I7 to I9 and the balances are scoped to the processor account. Settlement files,
-bank statements and breaks do not exist yet, so I7 to I9 are `NOT_APPLICABLE` and I10 passes trivially.
+I1 to I6 cover the whole journal; I7 to I9 and the balances are scoped to the processor account. I7 compares 1100
+with the ending balance of the account's latest settlement file, and I8 compares 1010 with the sum of its `PAID`
+payouts that no `BANK_DEPOSIT` entry names; both are `NOT_APPLICABLE` until a settlement file exists for the
+account. I9 compares 1000 with the closing ledger balance of the latest statement that no correction has superseded,
+and is `NOT_APPLICABLE` until one exists. I10 lists the account's `UNIDENTIFIED_RECEIPT` entries dated more than
+`ledgerline.recon.suspense-max-age-business-days` (2) business days before that statement's as-of date, but only
+while 1900 is not zero. Breaks do not exist yet, so open-break effects are always zero.
+
+### Reconciliation sources
+
+The demo has no real processor or bank. Two generators write the synthetic files that reconciliation reads, and
+exist only when `ledgerline.recon.enabled` is `true`. The `local` and `demo` profiles set it; `test` and `prod` leave
+it `false`.
+
+* `mockpay.MockPaySettlementFileGenerator` writes MockPay's itemized settlement CSV
+  (`mockpay_settlement_<account>_<yyyyMMdd>.csv`) and balance summary (`mockpay_balance_<account>_<yyyyMMdd>.csv`)
+  from planned activity and payouts. Rows are grouped by payout and ordered by creation time. Each payout row's net is
+  minus the sum of its rows' net, unless the plan overrides it. Rows without a payout are unsettled and stay in the
+  ending balance. A balance transaction listed as a duplicate is written twice but counted once.
+* `bank.SyntheticBankStatementGenerator` writes a "SYNTHETIC BANK" statement for account `000123456789` in BAI2
+  (sender `SYNTHBK1`, receiver `LEDGERLN`, created at 06:15 on the next business day, as-of modifier 2) or CSV
+  (`synthetic_bank_<account>_<yyyyMMdd>.bai2` or `.csv`). A group-status-3 correction is named
+  `..._correction.bai2`. The type code gives each line's direction; closing = opening + credits − debits.
+
+`application.SettlementIngestService` and `application.BankStatementIngestService` store the files as received, in one
+transaction each:
+
+* **Duplicates.** A file whose SHA-256 (of the itemized CSV, or of the statement) was seen before is not stored
+  again. The ingest writes the audit row `RECON_FILE_DUPLICATE_IGNORED` and returns the stored file.
+* **Validation.** A file that does not parse, whose balance summary does not tie, or whose BAI2 control totals are
+  wrong is rejected (`ReconIngestException`) and nothing is stored.
+* **Ingest.** Each stored file writes `RECON_FILE_INGESTED` (actor `recon`, with the file name, digest and row
+  count).
+* **Settlement payouts.** Each `PAID` payout in a settlement file is booked as `PAYOUT` (Dr 1010 / Cr 1100, source
+  `SETTLEMENT_PAYOUT`), unless a `PAYOUT` entry for that payout already exists, for example from a payout
+  notification. A payout that a later file reports again keeps its first row.
+* **Bank statements.** A CSV statement takes its account and date from its file name. A BAI2 correction
+  supersedes the current statement for the same account and day (`superseded_by`, the only update made to these
+  tables). Nothing is matched or posted from bank lines yet.
+
+Settings, under `ledgerline.recon`: `demo-business-date` (2026-12-24), `processor-cutoff-utc` (22:00 on the day
+before the business date), `bank-cutoff-utc` (21:00), `arrival-window-business-days` (2), `holidays` (2026-12-25,
+2027-01-01), `bank-format` (BAI2), `approval-threshold-minor` (100000), `sev1-threshold-minor` (1000000),
+`suspense-max-age-business-days` (2), `dispute-fee-minor` (1500), `opening-balance-minor` (1500000) and
+`bank-account-ref` (000123456789). All are synthetic demo values. There is no API for reconciliation yet.
 
 ## Database schema
 
@@ -396,6 +440,6 @@ empties them with `TRUNCATE`, which fires no row triggers.
 itemized and balance CSVs, with the check starting + activity − payouts = ending), `settlement_payouts`,
 `settlement_lines` (`balance_transaction_id` deliberately not unique, so duplicates can be detected),
 `bank_statements` (BAI2 or CSV) and `bank_statement_lines`. Their date columns are UTC calendar dates (ADR 0007, D5).
-The codecs that read and write these synthetic formats live in `domain.recon`; nothing ingests files yet.
+The codecs that read and write these synthetic formats live in `domain.recon`; see [Reconciliation sources](#reconciliation-sources).
 Check constraints mirror the domain invariants (amount range, `USD`, status list, refunded amount consistent
 with status). Hibernate only validates the schema.
