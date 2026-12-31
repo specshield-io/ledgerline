@@ -102,10 +102,10 @@ class LedgerInvariantServiceTest {
     @Test
     @DisplayName("with a settlement file and a bank statement, I7 to I9 compare the ledger with them")
     void outsideFigures() {
-        cleanLedger(Map.of("1100", 0L, "1010", 16843L, "1000", 1_739_937L));
+        cleanLedger(Map.of("1100", 0L, "1010", 16843L, "1000", 1_538_343L));
         when(settlements.latestEndingBalance(ACCT)).thenReturn(Optional.of(0L));
         when(settlements.unmatchedPaidPayoutsMinor(ACCT)).thenReturn(16843L);
-        when(statements.latestClosingLedger(ACCT)).thenReturn(Optional.of(1_739_938L));
+        when(statements.latestClosingLedger(ACCT)).thenReturn(Optional.of(1_538_344L));
 
         List<InvariantResult> results = service.evaluate(ACCT);
 
@@ -117,8 +117,8 @@ class LedgerInvariantServiceTest {
         assertThat(i8.expectedMinor()).isEqualTo(16843);
         InvariantResult i9 = result(results, InvariantCode.CASH_TIES_TO_BANK);
         assertThat(i9.status()).isEqualTo(InvariantStatus.FAIL);
-        assertThat(i9.expectedMinor()).isEqualTo(1_739_938);
-        assertThat(i9.actualMinor()).isEqualTo(1_739_937);
+        assertThat(i9.expectedMinor()).isEqualTo(1_538_344);
+        assertThat(i9.actualMinor()).isEqualTo(1_538_343);
     }
 
     @Test

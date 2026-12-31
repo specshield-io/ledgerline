@@ -74,7 +74,7 @@ class BankStatementIngestServiceTest {
         assertThat(result).isEqualTo(new IngestResult(IngestResult.Outcome.INGESTED, NEW, 3, 0, null));
         BankStatement s = inserted(file);
         assertThat(s.format()).isEqualTo(BankFormat.BAI2);
-        assertThat(s.closingLedgerMinor()).isEqualTo(1_739_937);
+        assertThat(s.closingLedgerMinor()).isEqualTo(1_538_343);
         verify(store, never()).findCurrent(anyString(), anyString(), any());
         verify(store, never()).markSuperseded(any(), any());
         assertThat(auditRows.records).singleElement().satisfies(a -> {
@@ -135,7 +135,7 @@ class BankStatementIngestServiceTest {
     void tamperedBai2() {
         GeneratedBankStatement good = statement(BankFormat.BAI2, null);
         GeneratedBankStatement file = new GeneratedBankStatement(
-                good.fileName(), BankFormat.BAI2, good.content().replace("49,3733811,6/", "49,3733812,6/"));
+                good.fileName(), BankFormat.BAI2, good.content().replace("49,3129029,6/", "49,3129030,6/"));
 
         assertThatThrownBy(() -> service.ingest(ACCOUNT, file))
                 .isInstanceOf(ReconIngestException.class)
@@ -180,7 +180,7 @@ class BankStatementIngestServiceTest {
         assertThatThrownBy(() -> service.ingest(
                         ACCOUNT,
                         new GeneratedBankStatement(
-                                good.fileName(), BankFormat.CSV, good.content().replace("17184.37", "17184.38"))))
+                                good.fileName(), BankFormat.CSV, good.content().replace("15168.43", "15168.44"))))
                 .isInstanceOf(ReconIngestException.class)
                 .hasMessageContaining("running balance discontinuity");
         verify(store, never()).insert(any(), anyString(), anyString(), anyString(), anyString(), any());

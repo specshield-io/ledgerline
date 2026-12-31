@@ -88,18 +88,18 @@ class BankStatementIngestIT extends ApiTestSupport {
         assertThat(deposit.text()).isEqualTo("MOCKPAY TRANSFER PO-7F3A9C21 LEDGERLINE DEMO TRACE 000000010000001");
         assertThat(deposit.customerRef()).isEqualTo("PO-7F3A9C21");
         assertThat(deposit.direction()).isEqualTo(Direction.CREDIT);
-        assertThat(deposit.amountMinor()).isEqualTo(218_437);
+        assertThat(deposit.amountMinor()).isEqualTo(16_843);
         assertThat(deposit.valueDate()).isEqualTo(DAY);
         assertThat(lines.get(2).direction()).isEqualTo(Direction.DEBIT);
         assertThat(lines.get(2).customerRef()).isNull();
 
-        assertThat(statements.latestClosingLedger(ACCOUNT)).contains(1_739_937L);
+        assertThat(statements.latestClosingLedger(ACCOUNT)).contains(1_538_343L);
         assertThat(statements.latestAsOfDate(ACCOUNT)).contains(DAY);
         assertThat(statements.latestClosingLedger("mp_acct_0a1b2c3d")).isEmpty();
         assertThat(statements.findCurrent(ACCOUNT, BANK_ACCOUNT, DAY)).contains(result.id());
         InvariantResult i9 = result(invariants.evaluate(ACCOUNT), InvariantCode.CASH_TIES_TO_BANK);
         assertThat(i9.status()).isEqualTo(InvariantStatus.FAIL); // the ledger has no cash entries for this account
-        assertThat(i9.expectedMinor()).isEqualTo(1_739_937);
+        assertThat(i9.expectedMinor()).isEqualTo(1_538_343);
     }
 
     @Test
@@ -137,7 +137,7 @@ class BankStatementIngestIT extends ApiTestSupport {
                         "select file_name from bank_statements where id = ?", String.class, corrected.id()))
                 .isEqualTo("synthetic_bank_000123456789_20261224_correction.bai2");
         assertThat(statements.findCurrent(ACCOUNT, BANK_ACCOUNT, DAY)).contains(corrected.id());
-        assertThat(statements.latestClosingLedger(ACCOUNT)).contains(1_739_837L);
+        assertThat(statements.latestClosingLedger(ACCOUNT)).contains(1_538_243L);
         assertThat(jdbc.queryForObject(
                         "select detail ->> 'supersedes' from audit_log order by id desc limit 1", String.class))
                 .isEqualTo(original.id().toString());
@@ -150,7 +150,7 @@ class BankStatementIngestIT extends ApiTestSupport {
     void tamperedBai2() {
         GeneratedBankStatement good = statement(BankFormat.BAI2, null);
         GeneratedBankStatement tampered = new GeneratedBankStatement(
-                good.fileName(), BankFormat.BAI2, good.content().replace("49,3733811,6/", "49,3733812,6/"));
+                good.fileName(), BankFormat.BAI2, good.content().replace("49,3129029,6/", "49,3129030,6/"));
 
         assertThatThrownBy(() -> ingest.ingest(ACCOUNT, tampered)).isInstanceOf(ReconIngestException.class);
         assertThat(count("bank_statements")).isZero();
@@ -170,7 +170,7 @@ class BankStatementIngestIT extends ApiTestSupport {
         assertThat(row.get("account_ref")).isEqualTo(BANK_ACCOUNT);
         assertThat(row.get("as_of_date")).hasToString("2026-12-24");
         assertThat(row.get("group_status")).isNull();
-        assertThat(((Number) row.get("closing_ledger_minor")).longValue()).isEqualTo(1_739_937);
+        assertThat(((Number) row.get("closing_ledger_minor")).longValue()).isEqualTo(1_538_343);
         assertThat(statements.lines(result.id())).hasSize(3);
     }
 

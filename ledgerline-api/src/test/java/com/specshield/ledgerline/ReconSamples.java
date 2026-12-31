@@ -122,7 +122,7 @@ public final class ReconSamples {
                 List.of(
                         new BankActivity(
                                 "165",
-                                218437,
+                                16843,
                                 DAY,
                                 "P0000001",
                                 "PO-7F3A9C21",

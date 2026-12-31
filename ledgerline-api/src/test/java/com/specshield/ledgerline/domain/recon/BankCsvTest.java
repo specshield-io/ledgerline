@@ -26,7 +26,7 @@ class BankCsvTest {
         assertThat(s.accountRef()).isEqualTo(ACCOUNT);
         assertThat(s.asOfDate()).isEqualTo(DAY);
         assertThat(s.openingLedgerMinor()).isEqualTo(1_500_000);
-        assertThat(s.closingLedgerMinor()).isEqualTo(1_739_937);
+        assertThat(s.closingLedgerMinor()).isEqualTo(1_538_343);
         assertThat(s.senderId()).isNull();
         assertThat(s.groupStatus()).isNull();
         assertThat(s.lines()).hasSize(3);
@@ -34,7 +34,7 @@ class BankCsvTest {
         assertThat(first.lineNo()).isEqualTo(1);
         assertThat(first.typeCode()).isEqualTo("165");
         assertThat(first.direction()).isEqualTo(Direction.CREDIT);
-        assertThat(first.amountMinor()).isEqualTo(218_437);
+        assertThat(first.amountMinor()).isEqualTo(16_843);
         assertThat(first.bankRef()).isEqualTo("P0000001");
         assertThat(first.customerRef()).isEqualTo("PO-7F3A9C21");
         assertThat(first.text()).isEqualTo("MOCKPAY TRANSFER PO-7F3A9C21 LEDGERLINE DEMO");
@@ -58,17 +58,17 @@ class BankCsvTest {
         assertThat(csv.closingLedgerMinor()).isEqualTo(bai2.closingLedgerMinor());
         String written = BankCsvWriter.write(bai2);
         assertThat(written)
-                .contains(",MOCKPAY TRANSFER PO-7F3A9C21 LEDGERLINE DEMO TRACE 000000010000001,2184.37,USD,165,");
-        assertThat(parse(written).closingLedgerMinor()).isEqualTo(1_739_937);
+                .contains(",MOCKPAY TRANSFER PO-7F3A9C21 LEDGERLINE DEMO TRACE 000000010000001,168.43,USD,165,");
+        assertThat(parse(written).closingLedgerMinor()).isEqualTo(1_538_343);
     }
 
     @Test
     @DisplayName("a running balance that does not continue is rejected with its row number")
     void discontinuity() {
-        String broken = FIXTURE.replace(",S0000003,,17399.37", ",S0000003,,17399.38");
+        String broken = FIXTURE.replace(",S0000003,,15383.43", ",S0000003,,15383.44");
         assertThatThrownBy(() -> parse(broken))
                 .isInstanceOf(BankCsvFormatException.class)
-                .hasMessage("row 3: running balance discontinuity: 17434.37 + -35.00 is not 17399.38");
+                .hasMessage("row 3: running balance discontinuity: 15418.43 + -35.00 is not 15383.44");
     }
 
     @Test
@@ -86,7 +86,7 @@ class BankCsvTest {
         assertThatThrownBy(() -> parse(FIXTURE.replace(",-35.00,USD,698,", ",-35.00,USD,142,")))
                 .hasMessageContaining("row 3: type 142 is a CREDIT");
         assertThatThrownBy(() -> parse(
-                        FIXTURE.replace(",250.00,USD,142,A0000002,,17434.37", ",0.00,USD,142,A0000002,,17184.37")))
+                        FIXTURE.replace(",250.00,USD,142,A0000002,,15418.43", ",0.00,USD,142,A0000002,,15168.43")))
                 .hasMessage("row 2: type 142 is a CREDIT but the amount is 0.00");
         assertThatThrownBy(() -> parse(FIXTURE.replace("12/24/2026,12/24/2026,ACH", "2026-12-24,12/24/2026,ACH")))
                 .isInstanceOf(BankCsvFormatException.class)

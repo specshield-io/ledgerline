@@ -39,7 +39,7 @@ class SyntheticBankStatementGeneratorTest {
         assertThat(s.fileId()).isEqualTo("001");
         assertThat(s.groupStatus()).isEqualTo(1);
         assertThat(s.asOfModifier()).isEqualTo(2);
-        assertThat(s.closingLedgerMinor()).isEqualTo(1_500_000 + 218_437 + 25_000 - 3_500);
+        assertThat(s.closingLedgerMinor()).isEqualTo(1_500_000 + 16_843 + 25_000 - 3_500);
     }
 
     @Test

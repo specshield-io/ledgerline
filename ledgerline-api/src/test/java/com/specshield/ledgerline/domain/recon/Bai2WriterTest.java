@@ -24,7 +24,7 @@ class Bai2WriterTest {
         String withSlash = Bai2Writer.write(parsed, new Bai2Options(true, 80));
 
         assertThat(withSlash)
-                .contains("16,165,218437,0,P0000001,PO-7F3A9C21,MOCKPAY TRANSFER PO-7F3A9C21 LEDGERLINE DEMO/\n")
+                .contains("16,165,16843,0,P0000001,PO-7F3A9C21,MOCKPAY TRANSFER PO-7F3A9C21 LEDGERLINE DEMO/\n")
                 .contains("88,TRACE 000000010000001/\n")
                 .contains("16,698,3500,0,S0000003,,MONTHLY SERVICE FEE/\n");
         assertThat(Bai2Parser.parse(withSlash)).isEqualTo(parsed);
