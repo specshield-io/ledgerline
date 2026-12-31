@@ -15,6 +15,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Journal entries are posted for captures and refunds in the same transaction as the order change.
 - MockPay's payment webhooks (`POST /pay`) now include `data.paymentId`, the synthetic payment id booked on journal entries.
 - Ledger invariants checklist and ledger read endpoints.
+- Settlement and bank-statement source tables (V8) and synthetic MockPay CSV, BAI2 and bank CSV codecs with control-total validation.
 - H3, DNS, monitoring, alerts and cost caps (`docs/dns-monitoring-alerts.md`):
   - `infra/dns`: the Cloudflare zone as Terraform. It covers `www` on Pages, the proxied apex record (the redirect rule
     stays in the dashboard), the `*.labs` hosts (DNS only), the ACM validation record, `status` (once the status page

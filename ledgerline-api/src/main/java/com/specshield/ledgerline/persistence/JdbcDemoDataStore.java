@@ -18,7 +18,7 @@ public class JdbcDemoDataStore implements DemoDataStore {
         // One statement, so there is no window with some tables empty and others not. TRUNCATE is transactional in
         // PostgreSQL: readers see the old data until the reset commits.
         jdbc.sql(
-                        "TRUNCATE orders, order_events_inbox, audit_log, outbox, mockpay_ledger, journal_entries, journal_lines RESTART IDENTITY")
+                        "TRUNCATE orders, order_events_inbox, audit_log, outbox, mockpay_ledger, journal_entries, journal_lines, settlement_files, settlement_payouts, settlement_lines, bank_statements, bank_statement_lines RESTART IDENTITY")
                 .update();
     }
 

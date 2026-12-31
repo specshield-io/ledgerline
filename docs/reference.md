@@ -383,7 +383,7 @@ bank statements and breaks do not exist yet, so I7 to I9 are `NOT_APPLICABLE` an
 
 ## Database schema
 
-Flyway `V1__init.sql` to `V7__double_entry_ledger.sql` (PostgreSQL 17): `orders`, `order_events_inbox` (unique on
+Flyway `V1__init.sql` to `V8__recon_sources.sql` (PostgreSQL 17): `orders`, `order_events_inbox` (unique on
 `provider, provider_event_id`; `order_id` for the timeline), `audit_log`, `idempotency_keys` (raw response bytes
 for exact replay), `mockpay_ledger` (the simulator's own record), `outbox` (partial index on `next_attempt_at` where `status = 'PENDING'`; `claimed_at` set only while
 `IN_FLIGHT`), `shedlock` (the lock that keeps the demo reset from running twice at once).
@@ -392,5 +392,10 @@ for exact replay), `mockpay_ledger` (the simulator's own record), `outbox` (part
 trigger rejects at commit any entry with fewer than 2 lines or unequal debits and credits, and triggers make both
 journal tables append-only (`UPDATE` and `DELETE` raise; corrections are new `REVERSAL` entries). The demo reset
 empties them with `TRUNCATE`, which fires no row triggers.
+`V8__recon_sources.sql` adds the reconciliation source records, stored as received: `settlement_files` (MockPay's
+itemized and balance CSVs, with the check starting + activity − payouts = ending), `settlement_payouts`,
+`settlement_lines` (`balance_transaction_id` deliberately not unique, so duplicates can be detected),
+`bank_statements` (BAI2 or CSV) and `bank_statement_lines`. Their date columns are UTC calendar dates (ADR 0007, D5).
+The codecs that read and write these synthetic formats live in `domain.recon`; nothing ingests files yet.
 Check constraints mirror the domain invariants (amount range, `USD`, status list, refunded amount consistent
 with status). Hibernate only validates the schema.
