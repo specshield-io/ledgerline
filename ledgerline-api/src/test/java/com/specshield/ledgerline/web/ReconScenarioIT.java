@@ -182,7 +182,8 @@ class ReconScenarioIT extends ApiTestSupport {
         assertThat(detail.getString("bankSide")).isNull();
         assertThat(detail.getList("rulesTried.result")).containsExactly("FEE_DIFFERS");
         assertThat(detail.getList("events.event")).containsExactly("OPENED");
-        assertThat(detail.getList("allowedResolutionCodes")).isEmpty();
+        assertThat(detail.getList("allowedResolutionCodes")).containsExactly("BOOKED_ADJUSTMENT", "PSP_ERROR_CLAIMED");
+        assertThat(detail.getList("requiresApprovalFor")).containsExactly("BOOKED_ADJUSTMENT");
         assertThat(get("/api/v1/recon/runs/" + run.id() + "/breaks?type=FEE_MISMATCH&layer=L1&status=OPEN")
                         .getList("$"))
                 .hasSize(3);

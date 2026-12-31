@@ -12,6 +12,8 @@ import com.specshield.ledgerline.application.ReconRunNotFoundException;
 import com.specshield.ledgerline.application.ReconUnavailableException;
 import com.specshield.ledgerline.chaos.ChaosExceptions;
 import com.specshield.ledgerline.domain.IllegalTransitionException;
+import com.specshield.ledgerline.domain.recon.BreakTransitionException;
+import com.specshield.ledgerline.domain.recon.FourEyesViolationException;
 import com.specshield.ledgerline.domain.recon.UnknownReconScenarioException;
 import jakarta.servlet.http.HttpServletRequest;
 import java.net.URI;
@@ -150,6 +152,26 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
                 ProblemTypes.RECON_BANK_DAY_UNAVAILABLE,
                 "No further bank day",
                 e.getMessage(),
+                request);
+    }
+
+    @ExceptionHandler(BreakTransitionException.class)
+    ResponseEntity<ProblemDetail> breakTransitionInvalid(BreakTransitionException e, HttpServletRequest request) {
+        return respond(
+                HttpStatus.CONFLICT,
+                ProblemTypes.RECON_BREAK_TRANSITION_INVALID,
+                "Break transition not allowed",
+                e.getMessage(),
+                request);
+    }
+
+    @ExceptionHandler(FourEyesViolationException.class)
+    ResponseEntity<ProblemDetail> fourEyesViolation(FourEyesViolationException e, HttpServletRequest request) {
+        return respond(
+                HttpStatus.CONFLICT,
+                ProblemTypes.RECON_FOUR_EYES_VIOLATION,
+                "Four-eyes rule",
+                "approver must differ from proposer",
                 request);
     }
 

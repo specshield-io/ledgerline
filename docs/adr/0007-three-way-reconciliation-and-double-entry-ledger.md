@@ -215,7 +215,7 @@ Dates are `MM/dd/yyyy`. `Amount` is a signed decimal. `Type` holds the BAI2 type
 
 ### D7 Tables
 
-Three forward-only migrations: `V7__double_entry_ledger.sql`, `V8__recon_sources.sql` and `V9__recon_runs.sql`.
+Forward-only migrations: `V7__double_entry_ledger.sql`, `V8__recon_sources.sql`, `V9__recon_runs.sql`, and `V10__recon_break_proposal.sql` (one column for break proposals).
 Exact columns are in [Appendix B](#appendix-b-tables-and-columns). Every timestamp is `timestamptz`, and every
 `*_minor` column is `bigint` cents. Signed `*_minor` values appear only on settlement and bank source records
 (settlement amounts and balances, bank opening and closing balances). Journal lines and bank statement lines store a
@@ -756,6 +756,7 @@ Triggers: `journal_lines_balanced` (deferred constraint trigger), `journal_entri
 | resolved_at | timestamptz | NULL |
 | adjustment_entry_id | uuid | NULL, FK journal_entries |
 | version | bigint | NOT NULL DEFAULT 0 |
+| proposed_candidate_ref | varchar(32) | NULL; added by `V10__recon_break_proposal.sql`: the bank line a MATCHED_MANUALLY proposal picks, kept until it is approved |
 
 Indexes: `(run_id, status)` and `(status, opened_at)`.
 

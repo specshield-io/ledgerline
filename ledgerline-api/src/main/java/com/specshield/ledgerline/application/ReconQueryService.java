@@ -3,6 +3,7 @@ package com.specshield.ledgerline.application;
 import com.specshield.ledgerline.application.BankStatementStore.RawStatement;
 import com.specshield.ledgerline.application.BreakStore.BreakEvent;
 import com.specshield.ledgerline.application.BreakStore.BreakFilter;
+import com.specshield.ledgerline.application.BreakStore.Proposal;
 import com.specshield.ledgerline.application.BreakStore.StoredBreak;
 import com.specshield.ledgerline.application.ReconRunStore.ReconRun;
 import com.specshield.ledgerline.application.ReconRunStore.RunStatus;
@@ -20,6 +21,8 @@ import com.specshield.ledgerline.domain.recon.MatchCandidate;
 import com.specshield.ledgerline.domain.recon.MatchResult;
 import com.specshield.ledgerline.domain.recon.ReconScenario;
 import com.specshield.ledgerline.domain.recon.ReconcilingItem;
+import com.specshield.ledgerline.domain.recon.ResolutionCode;
+import com.specshield.ledgerline.domain.recon.ResolutionPolicy;
 import com.specshield.ledgerline.domain.recon.SettlementLine;
 import java.time.Clock;
 import java.time.Instant;
@@ -63,14 +66,20 @@ public class ReconQueryService {
             boolean slaBreached,
             Integer topCandidateScore) {}
 
-    /** A break with the three records it is about, where it has them, and its history. */
+    /**
+     * A break with the three records it is about, where it has them, its history, its proposal, and the resolution
+     * codes an operator may propose now (and which of them would need a second person's approval at its amount).
+     */
     public record BreakDetail(
             BreakView view,
             JournalEntry entry,
             LedgerItem ledgerItem,
             SettlementLine settlementLine,
             BankStatementLine bankLine,
-            List<BreakEvent> events) {}
+            List<BreakEvent> events,
+            Proposal proposal,
+            List<ResolutionCode> allowedResolutionCodes,
+            List<ResolutionCode> requiresApprovalFor) {}
 
     /** A file as received, with the media type it is served as. */
     public record FileContent(String fileName, String mediaType, String content) {}
@@ -161,6 +170,8 @@ public class ReconQueryService {
         LedgerItem item = entry == null
                 ? null
                 : LedgerItems.from(List.of(entry)).stream().findFirst().orElse(null);
+        boolean proposable = b.status() == BreakStatus.OPEN || b.status() == BreakStatus.INVESTIGATING;
+        List<ResolutionCode> allowed = proposable ? ResolutionPolicy.allowed(b.type()) : List.of();
         return new BreakDetail(
                 view(b, clock.instant()),
                 entry,
@@ -171,7 +182,13 @@ public class ReconQueryService {
                 b.bankLineId() == null
                         ? null
                         : statements.findLine(b.bankLineId()).orElse(null),
-                breaks.events(breakId));
+                breaks.events(breakId),
+                breaks.findProposal(breakId).orElse(null),
+                allowed,
+                allowed.stream()
+                        .filter(code -> ResolutionPolicy.requiresApproval(
+                                code, b.amountMinor(), properties.approvalThresholdMinor()))
+                        .toList());
     }
 
     public FileContent settlementFile(UUID runId) {

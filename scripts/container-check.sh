@@ -44,6 +44,7 @@ fail() { echo "::error::$1"; exit 1; }
 # Throwaway configuration for this run only.
 admin_password=$(openssl rand -hex 16)
 admin_hash=$(docker run --rm "$caddy_image" caddy hash-password --plaintext "$admin_password")
+checker_hash=$(docker run --rm "$caddy_image" caddy hash-password --plaintext "$(openssl rand -hex 16)")
 cat >"$env_file" <<EOF
 LEDGERLINE_DOMAIN=ledgerline.container-check.invalid
 LEDGERLINE_DB_USER=ledgerline
@@ -53,6 +54,8 @@ LEDGERLINE_MERCHANT_URL=http://localhost:8080/demo/merchant-sink
 LEDGERLINE_MERCHANT_SIGNING_SECRETS=$(openssl rand -hex 32)
 LEDGERLINE_ADMIN_USERNAME=check-admin
 LEDGERLINE_ADMIN_PASSWORD_HASH='$admin_hash'
+LEDGERLINE_CHECKER_USERNAME=check-checker
+LEDGERLINE_CHECKER_PASSWORD_HASH='$checker_hash'
 EOF
 
 echo "Caddyfile: validate"

@@ -49,6 +49,8 @@ public final class ProblemTypes {
     public static final URI RECON_RUN_IN_PROGRESS = of("recon-run-in-progress");
     public static final URI RECON_BREAK_NOT_FOUND = of("recon-break-not-found");
     public static final URI RECON_BANK_DAY_UNAVAILABLE = of("recon-bank-day-unavailable");
+    public static final URI RECON_BREAK_TRANSITION_INVALID = of("recon-break-transition-invalid");
+    public static final URI RECON_FOUR_EYES_VIOLATION = of("recon-four-eyes-violation");
     public static final URI INTERNAL_ERROR = of("internal-error");
 
     private ProblemTypes() {}

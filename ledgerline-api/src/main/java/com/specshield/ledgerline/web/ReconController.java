@@ -226,7 +226,10 @@ public class ReconController {
             @Schema(nullable = true) LocalDate expectedBy,
             @Schema(nullable = true) String suggestedAction,
             @Schema(nullable = true) Integer topCandidateScore,
-            @Schema(nullable = true) ResolutionCode resolutionCode) {
+            @Schema(nullable = true) ResolutionCode resolutionCode,
+
+            @Schema(description = "Optimistic version; send it with an admin action on the break")
+            long version) {
 
         static BreakRow from(BreakView v) {
             StoredBreak b = v.stored();
@@ -252,7 +255,8 @@ public class ReconController {
                     b.expectedBy(),
                     b.suggestedAction(),
                     v.topCandidateScore(),
-                    b.resolutionCode());
+                    b.resolutionCode(),
+                    b.version());
         }
     }
 
@@ -350,8 +354,27 @@ public class ReconController {
             List<RuleAttemptResponse> rulesTried,
             List<EventResponse> events,
 
-            @Schema(description = "Resolution codes an operator may propose for this break (empty for now)")
-            List<ResolutionCode> allowedResolutionCodes) {
+            @Schema(description = "Resolution codes an operator may propose now (empty once proposed or closed)")
+            List<ResolutionCode> allowedResolutionCodes,
+
+            @Schema(description = "Of those, the codes that would need a second person's approval at this amount")
+            List<ResolutionCode> requiresApprovalFor,
+
+            @Schema(description = "Optimistic version; send it with an admin action on the break")
+            long version,
+
+            @Schema(nullable = true) String resolutionNote,
+            @Schema(nullable = true) String proposedBy,
+            @Schema(nullable = true) Instant proposedAt,
+
+            @Schema(nullable = true, description = "The bank line a MATCHED_MANUALLY proposal picks")
+            String proposedCandidateRef,
+
+            @Schema(nullable = true) String approvedBy,
+            @Schema(nullable = true) Instant approvedAt,
+
+            @Schema(nullable = true, description = "The journal entry the resolution booked")
+            UUID adjustmentEntryId) {
 
         static BreakDetailResponse from(BreakDetail d) {
             BreakRow row = BreakRow.from(d.view());
@@ -423,7 +446,16 @@ public class ReconController {
                             .map(a -> new RuleAttemptResponse(a.rule(), a.result(), a.detail()))
                             .toList(),
                     d.events().stream().map(BreakDetailResponse::event).toList(),
-                    List.of());
+                    d.allowedResolutionCodes(),
+                    d.requiresApprovalFor(),
+                    b.version(),
+                    d.proposal() == null ? null : d.proposal().note(),
+                    d.proposal() == null ? null : d.proposal().proposedBy(),
+                    d.proposal() == null ? null : d.proposal().proposedAt(),
+                    d.proposal() == null ? null : d.proposal().candidateRef(),
+                    d.proposal() == null ? null : d.proposal().approvedBy(),
+                    d.proposal() == null ? null : d.proposal().approvedAt(),
+                    d.proposal() == null ? null : d.proposal().adjustmentEntryId());
         }
 
         private static LedgerLineResponse line(JournalLine l) {

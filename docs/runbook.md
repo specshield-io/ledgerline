@@ -57,6 +57,7 @@ default.
 | `LEDGERLINE_MERCHANT_URL` | Where merchant notifications are POSTed |
 | `LEDGERLINE_MERCHANT_SIGNING_SECRETS` | Secrets that sign merchant notifications, comma separated |
 | `LEDGERLINE_ADMIN_USERNAME`, `LEDGERLINE_ADMIN_PASSWORD_HASH` | ADMIN account; BCrypt hash, never a password |
+| `LEDGERLINE_CHECKER_USERNAME`, `LEDGERLINE_CHECKER_PASSWORD_HASH` | Second ADMIN account, the checker who approves another admin's break resolution (four eyes); BCrypt hash; required |
 | `LEDGERLINE_VIEWER_USERNAME`, `LEDGERLINE_VIEWER_PASSWORD_HASH` | Optional VIEWER account |
 | `LEDGERLINE_TRUSTED_PROXIES` | Optional CIDRs of the proxies in front of the app; unset, `X-Forwarded-For` is ignored |
 | `OTEL_EXPORTER_OTLP_ENDPOINT`, `OTEL_EXPORTER_OTLP_HEADERS` | Optional OTLP/HTTP export of traces and metrics |
@@ -130,7 +131,7 @@ docker compose --env-file .env.prod -f docker-compose.prod.yml logs -f app
 `*.labs.<domain>`) routes `ledgerline.labs.<domain>` to an ECS Fargate service (one task, 0.25 vCPU, 1 GB, x86_64, read-only
 root filesystem, public IP, reachable only from the load balancer). One RDS PostgreSQL 17 instance (`db.t4g.micro`, private
 subnets, TLS required, 7-day backups) holds one database per app. There is no NAT gateway. Configuration comes from SSM
-Parameter Store: Terraform generates the random secrets write-only (never in state), and you create the ADMIN password hash.
+Parameter Store: Terraform generates the random secrets write-only (never in state), and you create the ADMIN and checker password hashes.
 AgentGate (H4) reuses the network, cluster, load balancer and database with two more `module "service"` blocks.
 
 | Path | What |
@@ -163,10 +164,13 @@ Needs Terraform 1.11 or newer (CI uses 1.17.3), AWS CLI v2 and jq, and credentia
 4. **Everything else**: `terraform plan -out=prod.tfplan`, review, `terraform apply prod.tfplan`. Then create the
    `ledgerline.labs.<domain>` CNAME to the load balancer from `terraform output dns_records`, DNS only. Proxying through
    Cloudflare would make every client appear as a Cloudflare address to the rate limiter.
-5. **ADMIN password hash** (the only secret you set by hand; single quotes keep the `$` signs):
+5. **ADMIN and checker password hashes** (the only secrets you set by hand; single quotes keep the `$` signs). Use a
+   different password for each: the checker approves what the admin proposes.
    ```bash
    hash=$(docker run --rm caddy:2-alpine caddy hash-password --plaintext 'the-password')
    aws ssm put-parameter --name /ledgerline/prod/admin-password-hash --type SecureString --value "$hash"
+   hash=$(docker run --rm caddy:2-alpine caddy hash-password --plaintext 'another-password')
+   aws ssm put-parameter --name /ledgerline/prod/checker-password-hash --type SecureString --value "$hash"
    ```
 6. **Database role**: `scripts/aws/db-bootstrap.sh` (creates `ledgerline_app` and database `ledgerline`; idempotent).
 7. **Pipeline**: copy `terraform output github_actions_variables` into the repository's Actions variables (not

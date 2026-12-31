@@ -224,11 +224,15 @@ ledgerline:
       secrets:
         - "local-dev-only-merchant-signing-secret-0001"
   security:
-    # Local development only: synthetic accounts. Passwords: local-dev-only-admin-password and
-    # local-dev-only-viewer-password. Never use these hashes anywhere else.
+    # Local development only: synthetic accounts. Passwords: local-dev-only-admin-password,
+    # local-dev-only-checker-password and local-dev-only-viewer-password. Never use these hashes anywhere else.
+    # The checker is a second ADMIN, so a break proposed by one admin can be approved by another (four eyes).
     users:
       - username: local-admin
         password-hash: "$2a$10$KvYxBa2sOjaup3EsPUpm5OrLWPQ1f44bMJLb9w..OS3Ag82yDfpPW"
+        role: ADMIN
+      - username: local-checker
+        password-hash: "$2a$10$NR9AqyXqe6yJ7PLMz3N.4.POTytxHyxkrlOHjnVUqW40OfFAQD396"
         role: ADMIN
       - username: local-viewer
         password-hash: "$2a$10$pdKyhonCpn0d.qyIxsA81.Q9/tWl4gpuOFZ.mFrtuaKvJtVJ/Ewuu"
@@ -289,11 +293,14 @@ ledgerline:
     seed-on-startup: false
     reset-cron: "-"
   security:
-    # Synthetic test accounts (BCrypt cost 4 keeps tests fast). Passwords: test-only-admin-password-0001 and
-    # test-only-viewer-password-0001.
+    # Synthetic test accounts (BCrypt cost 4 keeps tests fast). Passwords: test-only-admin-password-0001,
+    # test-only-checker-password-0001 and test-only-viewer-password-0001.
     users:
       - username: test-admin
         password-hash: "$2a$04$XL2.pLb4cJjro19RvoWyBeuzUhvhccUemPA9DEm7C8Kd4lB7CYJ8G"
+        role: ADMIN
+      - username: test-checker
+        password-hash: "$2a$04$MrHGUwYabdmhuWuoTvSi9Op/iaC.7hju0Zx6bBhfnqraylROdc7TW"
         role: ADMIN
       - username: test-viewer
         password-hash: "$2a$04$.h08N2jWn3utEZVhuhaTf.PEHKzYJNkT9qgnNifLF3hH3oG0D5jq6"
@@ -339,11 +346,15 @@ ledgerline:
     url: ${LEDGERLINE_MERCHANT_URL}
     signing-secrets: ${LEDGERLINE_MERCHANT_SIGNING_SECRETS}
   security:
-    # BCrypt hashes only, never passwords. The ADMIN account is required (startup fails without it); the VIEWER
-    # account is optional (blank hash = no viewer).
+    # BCrypt hashes only, never passwords. Both ADMIN accounts (admin and checker) are required: startup fails
+    # without them. The VIEWER account is optional (blank hash = no viewer).
     users:
       - username: ${LEDGERLINE_ADMIN_USERNAME}
         password-hash: ${LEDGERLINE_ADMIN_PASSWORD_HASH}
+        role: ADMIN
+      # The second ADMIN (the checker who approves another admin's break resolution). Required, like the first.
+      - username: ${LEDGERLINE_CHECKER_USERNAME}
+        password-hash: ${LEDGERLINE_CHECKER_PASSWORD_HASH}
         role: ADMIN
       - username: ${LEDGERLINE_VIEWER_USERNAME:viewer}
         password-hash: ${LEDGERLINE_VIEWER_PASSWORD_HASH:}

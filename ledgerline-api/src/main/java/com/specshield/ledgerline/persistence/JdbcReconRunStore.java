@@ -265,6 +265,146 @@ public class JdbcReconRunStore implements ReconRunStore, BreakStore {
     }
 
     @Override
+    public Optional<Proposal> findProposal(long breakId) {
+        return jdbc.sql("""
+                        SELECT resolution_code, resolution_note, proposed_by, proposed_at, proposed_candidate_ref,
+                            approved_by, approved_at, adjustment_entry_id
+                        FROM recon_breaks WHERE id = :id
+                        """)
+                .param("id", breakId)
+                .query((rs, n) -> {
+                    String code = rs.getString("resolution_code");
+                    return new Proposal(
+                            code == null ? null : ResolutionCode.valueOf(code),
+                            rs.getString("resolution_note"),
+                            rs.getString("proposed_by"),
+                            instant(rs, "proposed_at"),
+                            rs.getString("proposed_candidate_ref"),
+                            rs.getString("approved_by"),
+                            instant(rs, "approved_at"),
+                            rs.getObject("adjustment_entry_id", UUID.class));
+                })
+                .optional();
+    }
+
+    @Override
+    public boolean assign(
+            long breakId,
+            long version,
+            BreakStatus from,
+            BreakStatus to,
+            OwnerTeam team,
+            String actor,
+            String note,
+            Instant at) {
+        int updated = jdbc.sql("""
+                        UPDATE recon_breaks SET owner_team = :team, status = :to, version = version + 1
+                        WHERE id = :id AND version = :version AND status = :from
+                        """)
+                .param("team", team.name())
+                .param("to", to.name())
+                .param("id", breakId)
+                .param("version", version)
+                .param("from", from.name())
+                .update();
+        return recorded(updated, breakId, "ASSIGNED", from, to, actor, note, at);
+    }
+
+    @Override
+    public boolean propose(
+            long breakId,
+            long version,
+            BreakStatus from,
+            BreakStatus to,
+            ResolutionCode code,
+            String note,
+            String candidateRef,
+            String actor,
+            Instant at,
+            UUID adjustmentEntryId) {
+        boolean resolved = !to.isOpen();
+        int updated = jdbc.sql("""
+                        UPDATE recon_breaks SET status = :to, resolution_code = :code, resolution_note = :note,
+                            proposed_candidate_ref = :candidate, proposed_by = :actor, proposed_at = :at,
+                            resolved_at = :resolvedAt, adjustment_entry_id = :entry, version = version + 1
+                        WHERE id = :id AND version = :version AND status = :from
+                        """)
+                .param("to", to.name())
+                .param("code", code.name())
+                .param("note", note)
+                .param("candidate", candidateRef)
+                .param("actor", actor)
+                .param("at", Timestamp.from(at))
+                .param("resolvedAt", resolved ? Timestamp.from(at) : null)
+                .param("entry", adjustmentEntryId)
+                .param("id", breakId)
+                .param("version", version)
+                .param("from", from.name())
+                .update();
+        return recorded(updated, breakId, "PROPOSED", from, to, actor, note, at);
+    }
+
+    @Override
+    public boolean approve(
+            long breakId, long version, BreakStatus to, String actor, String note, Instant at, UUID adjustmentEntryId) {
+        int updated = jdbc.sql("""
+                        UPDATE recon_breaks SET status = :to, approved_by = :actor, approved_at = :at,
+                            resolved_at = :at, adjustment_entry_id = :entry, version = version + 1
+                        WHERE id = :id AND version = :version AND status = 'PENDING_APPROVAL'
+                        """)
+                .param("to", to.name())
+                .param("actor", actor)
+                .param("at", Timestamp.from(at))
+                .param("entry", adjustmentEntryId)
+                .param("id", breakId)
+                .param("version", version)
+                .update();
+        return recorded(updated, breakId, "APPROVED", BreakStatus.PENDING_APPROVAL, to, actor, note, at);
+    }
+
+    @Override
+    public boolean reject(long breakId, long version, String actor, String note, Instant at) {
+        int updated =
+                jdbc.sql("""
+                        UPDATE recon_breaks SET status = 'INVESTIGATING', resolution_code = NULL, resolution_note = NULL,
+                            proposed_candidate_ref = NULL, proposed_by = NULL, proposed_at = NULL,
+                            version = version + 1
+                        WHERE id = :id AND version = :version AND status = 'PENDING_APPROVAL'
+                        """).param("id", breakId).param("version", version).update();
+        return recorded(
+                updated, breakId, "REJECTED", BreakStatus.PENDING_APPROVAL, BreakStatus.INVESTIGATING, actor, note, at);
+    }
+
+    @Override
+    public void replaceCandidates(long breakId, List<MatchCandidate> candidates, String suggestedAction) {
+        jdbc.sql("""
+                        UPDATE recon_breaks SET candidates = CAST(:candidates AS jsonb), suggested_action = :action,
+                            version = version + 1
+                        WHERE id = :id
+                        """)
+                .param("candidates", json.writeValueAsString(candidates))
+                .param("action", suggestedAction)
+                .param("id", breakId)
+                .update();
+    }
+
+    private boolean recorded(
+            int updated,
+            long breakId,
+            String event,
+            BreakStatus from,
+            BreakStatus to,
+            String actor,
+            String note,
+            Instant at) {
+        if (updated != 1) {
+            return false;
+        }
+        event(breakId, event, from, to, actor, note, at);
+        return true;
+    }
+
+    @Override
     public List<BreakEvent> events(long breakId) {
         return jdbc.sql("""
                         SELECT event, from_status, to_status, actor, note, created_at

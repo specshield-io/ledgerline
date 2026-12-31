@@ -217,14 +217,15 @@ outbox rather than dual-write, why no broker yet, and how to move to Kafka or SQ
 | Anyone (rate limited) | the console (`/`, `/outbox`, `/assets/**`), `GET/POST /api/v1/orders/**`, `/api/v1/chaos/**`, `/api/v1/meta`, `/api/v1/stats`, `/actuator/health`, `/actuator/info`, `/v3/api-docs`, Swagger UI |
 | Signed callers | `POST /webhooks/mockpay` (MockPay HMAC), `/demo/merchant-sink` (Ledgerline HMAC) |
 | `VIEWER` (HTTP Basic) | `GET /api/v1/admin/**`, `/actuator/prometheus` |
-| `ADMIN` (HTTP Basic) | everything above, plus `POST /api/v1/admin/outbox/{id}/replay` and `POST /api/v1/admin/reset` |
+| `ADMIN` (HTTP Basic) | everything above, plus `POST /api/v1/admin/outbox/{id}/replay`, `POST /api/v1/admin/reset` and the break actions under `POST /api/v1/admin/recon/breaks/{id}/…` |
 
 Everything else is `403`. An anonymous request to an admin path is `401` with `WWW-Authenticate: Basic`. Both are
 problem+json.
 
 - **Accounts** come from configuration as **BCrypt hashes**, never passwords. In `prod`:
-  `LEDGERLINE_ADMIN_USERNAME` and `LEDGERLINE_ADMIN_PASSWORD_HASH` (required; startup fails without them), and
-  optionally `LEDGERLINE_VIEWER_USERNAME` and `LEDGERLINE_VIEWER_PASSWORD_HASH`. Make a hash with, for example,
+  `LEDGERLINE_ADMIN_USERNAME` and `LEDGERLINE_ADMIN_PASSWORD_HASH`, and the second ADMIN (the checker, who approves
+  another admin's break resolution) `LEDGERLINE_CHECKER_USERNAME` and `LEDGERLINE_CHECKER_PASSWORD_HASH` (all
+  required; startup fails without them), and optionally `LEDGERLINE_VIEWER_USERNAME` and `LEDGERLINE_VIEWER_PASSWORD_HASH`. Make a hash with, for example,
   `htpasswd -nbBC 12 "" 'your-password' | cut -d: -f2`. The `local` and `test` profiles contain synthetic accounts
   whose passwords are written next to them in `application.yml`; they are not secrets.
 - **Rate limits** (Bucket4j, in memory, per instance, per client IP): 240 requests per minute to the API and its
@@ -526,6 +527,54 @@ Two behaviours are specific to bank re-runs:
 * **After-cutoff captures.** A capture after the cutoff that MockPay lists as unsettled is matched by R1 and is also
   a `CAPTURED_AFTER_CUTOFF` reconciling item.
 
+### Break lifecycle
+
+Operators work breaks through `POST /api/v1/admin/recon/breaks/{id}/assign`, `/propose`, `/approve` and `/reject`.
+These are ADMIN only, need an `Idempotency-Key`, and send the break's current `version`. The rules are pure, in
+`domain.recon.BreakLifecycle` and `ResolutionPolicy` (ADR 0007, D10).
+
+* **Assign:** `OPEN` → `INVESTIGATING`, with an owner team.
+* **Propose:** from `OPEN` or `INVESTIGATING`, a code the break type allows (the break detail lists them in
+  `allowedResolutionCodes`).
+  * A proposal resolves at once unless it needs approval. It needs approval when it is `BOOKED_ADJUSTMENT` or
+    `WRITE_OFF`, or when its amount is at least `ledgerline.recon.approval-threshold-minor`. The codes that would need
+    it are listed in `requiresApprovalFor`.
+  * A proposal that needs approval waits in `PENDING_APPROVAL`.
+* **Approve:** a different ADMIN only (four eyes, `recon-four-eyes-violation`). The break then resolves, or ends
+  `WRITTEN_OFF` for a write-off.
+* **Reject:** needs a note, clears the proposal, and returns the break to `INVESTIGATING`.
+* **Final statuses:** `RESOLVED`, `WRITTEN_OFF` and `AUTO_CLEARED` accept nothing. A stale `version` or a
+  transition that is not allowed is `409 recon-break-transition-invalid`.
+
+Every action writes one `recon_break_events` row and one `audit_log` row in the same transaction. The audit kinds
+are `RECON_BREAK_ASSIGNED`, `_PROPOSED`, `_APPROVED` and `_REJECTED`; the actor is `operator:<username>`.
+
+A resolution books its correction through `LedgerService`, with source `RECON_BREAK` and `<breakId>:<code>`, as the
+approver:
+
+| Break | Resolution | Journal entry |
+|---|---|---|
+| `MISSING_IN_LEDGER` | `BOOKED_ADJUSTMENT` | `CAPTURE` at the processor's gross and fee (the order only if Ledgerline has it) |
+| `FEE_MISMATCH` | `BOOKED_ADJUSTMENT` | `FEE_ADJUSTMENT` of actual − expected fee |
+| `REFUND_NOT_BOOKED` | `BOOKED_ADJUSTMENT` | `REFUND` |
+| `DISPUTE_NOT_BOOKED` | `BOOKED_ADJUSTMENT` | `DISPUTE` with the processor's dispute fee |
+| `PAYOUT_REVERSAL_NOT_BOOKED` | `BOOKED_ADJUSTMENT` | `PAYOUT_REVERSAL` for the failed payout |
+| `UNEXPECTED_BANK_DEBIT` | `BOOKED_ADJUSTMENT` | `BANK_FEE` |
+| any with one ledger effect | `WRITE_OFF` | `WRITE_OFF` of that effect against 6900 |
+| `AMBIGUOUS_MATCH` | `MATCHED_MANUALLY` (with `candidateRef`) | `BANK_DEPOSIT` from the picked bank line, and a `MANUAL` match |
+
+* **Claims and ignored duplicates.** `PSP_ERROR_CLAIMED`, `BANK_ERROR_CLAIMED` and `DUPLICATE_IGNORED` book
+  nothing. A claim keeps its ledger effect, as a reconciling item, until the money is recovered.
+* **Sibling breaks.** A manual match takes the picked line out of the run's other open `AMBIGUOUS_MATCH` breaks. A
+  sibling left with one candidate is told `MATCH_REMAINING_CANDIDATE`.
+* **After a resolution.** The run's L3 is re-proved and its stats are recomputed.
+
+**The second ADMIN.** Four eyes needs a second ADMIN account, the checker:
+
+* `local`: `local-checker`.
+* `test`: `test-checker`.
+* `prod`: `LEDGERLINE_CHECKER_USERNAME` and `LEDGERLINE_CHECKER_PASSWORD_HASH`, both required.
+
 ### Reconciliation API
 
 Public and rate limited. Starting a scenario and advancing a bank day share the 10 per minute scenario plan with the
@@ -559,7 +608,7 @@ empty until operator resolution is added.
 
 ## Database schema
 
-Flyway `V1__init.sql` to `V9__recon_runs.sql` (PostgreSQL 17): `orders`, `order_events_inbox` (unique on
+Flyway `V1__init.sql` to `V10__recon_break_proposal.sql` (PostgreSQL 17): `orders`, `order_events_inbox` (unique on
 `provider, provider_event_id`; `order_id` for the timeline), `audit_log`, `idempotency_keys` (raw response bytes
 for exact replay), `mockpay_ledger` (the simulator's own record), `outbox` (partial index on `next_attempt_at` where `status = 'PENDING'`; `claimed_at` set only while
 `IN_FLIGHT`), `shedlock` (the lock that keeps the demo reset from running twice at once).
@@ -575,6 +624,7 @@ itemized and balance CSVs, with the check starting + activity − payouts = endi
 The codecs that read and write these synthetic formats live in `domain.recon`; see [Reconciliation sources](#reconciliation-sources).
 `V9__recon_runs.sql` adds `recon_runs` (status, the files reconciled, `stats` as `jsonb`, and sign-off columns for
 a later step), `recon_matches` (layer, rule, score and explanation), `recon_breaks` (type, severity, status, owner,
-`ledger_effects`, SLA, candidates, rules tried, resolution and an optimistic `version`) and `recon_break_events`.
+`ledger_effects`, SLA, candidates, rules tried, resolution and an optimistic `version`) and `recon_break_events`. `V10__recon_break_proposal.sql` adds
+`recon_breaks.proposed_candidate_ref`, the bank line a `MATCHED_MANUALLY` proposal picks.
 Check constraints mirror the domain invariants (amount range, `USD`, status list, refunded amount consistent
 with status). Hibernate only validates the schema.

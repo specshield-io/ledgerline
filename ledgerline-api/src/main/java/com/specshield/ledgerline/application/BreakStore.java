@@ -74,6 +74,61 @@ public interface BreakStore {
 
     Optional<StoredBreak> findById(long id);
 
+    /** An operator's proposal and its approval, as stored on the break. Null fields: not yet. */
+    record Proposal(
+            ResolutionCode code,
+            String note,
+            String proposedBy,
+            Instant proposedAt,
+            String candidateRef,
+            String approvedBy,
+            Instant approvedAt,
+            UUID adjustmentEntryId) {}
+
+    Optional<Proposal> findProposal(long breakId);
+
+    /*
+     * Operator transitions. Each updates the break only if it still has {@code version} and status {@code from},
+     * increments the version, writes one event, and returns false when nothing matched (a stale version).
+     */
+
+    /** Routes the break to a team; event ASSIGNED. */
+    boolean assign(
+            long breakId,
+            long version,
+            BreakStatus from,
+            BreakStatus to,
+            OwnerTeam team,
+            String actor,
+            String note,
+            Instant at);
+
+    /**
+     * Records the proposal; event PROPOSED. When {@code to} is final the break is resolved at once ({@code resolved_at}
+     * and the adjustment entry, if any, are set).
+     */
+    boolean propose(
+            long breakId,
+            long version,
+            BreakStatus from,
+            BreakStatus to,
+            ResolutionCode code,
+            String note,
+            String candidateRef,
+            String actor,
+            Instant at,
+            UUID adjustmentEntryId);
+
+    /** Records the approval and resolves the break; event APPROVED. */
+    boolean approve(
+            long breakId, long version, BreakStatus to, String actor, String note, Instant at, UUID adjustmentEntryId);
+
+    /** Clears the proposal and returns the break to INVESTIGATING; event REJECTED. The history stays in the events. */
+    boolean reject(long breakId, long version, String actor, String note, Instant at);
+
+    /** Replaces an open break's candidates (one was matched elsewhere) and its suggested action. */
+    void replaceCandidates(long breakId, List<MatchCandidate> candidates, String suggestedAction);
+
     /** One entry of a break's history. */
     record BreakEvent(String event, String fromStatus, String toStatus, String actor, String note, Instant createdAt) {}
 

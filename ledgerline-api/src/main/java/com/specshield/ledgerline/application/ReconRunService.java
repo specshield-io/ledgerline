@@ -313,6 +313,45 @@ public class ReconRunService {
         breaks.insertBreaks(run.id(), toNew(fresh, now), ACTOR, now);
 
         List<InvariantResult> results = invariants.evaluate(account);
+        settleL3(run, results, "on the statement of " + statement.asOfDate(), now);
+
+        Map<String, Long> stats =
+                stats(run.id(), items, lines, payouts, bankLines, results, file, Optional.of(statement));
+        runs.complete(run.id(), stats, run.settlementFileId(), newStatementId, now);
+        completed(run, stats, true);
+    }
+
+    /**
+     * Re-proves a completed run's L3 after its breaks changed (an operator resolution and its posting), in the
+     * caller's transaction: L3 breaks whose invariant ties again are AUTO_CLEARED, new failures open a break, and the
+     * stats are recomputed. The run's status and files are unchanged.
+     */
+    @Transactional
+    public void refreshL3(UUID runId) {
+        ReconRun run = runs.findRun(runId).orElseThrow(() -> new ReconRunNotFoundException(runId));
+        String account = run.processorAccountId();
+        Instant now = clock.instant();
+        List<InvariantResult> results = invariants.evaluate(account);
+        settleL3(run, results, "after a break resolution", now);
+        List<SettlementLine> lines =
+                run.settlementFileId() == null ? List.of() : settlements.linesForFile(run.settlementFileId());
+        List<BankStatementLine> bankLines =
+                run.bankStatementId() == null ? List.of() : statements.lines(run.bankStatementId());
+        runs.mergeStats(
+                runId,
+                stats(
+                        runId,
+                        LedgerItems.from(journal.findByProcessorAccount(account)),
+                        lines,
+                        payoutsIn(account, lines),
+                        bankLines,
+                        results,
+                        settlementFile(account, run.settlementFileId()),
+                        statement(account, run.bankStatementId())));
+    }
+
+    /** L3 breaks whose invariant passes now are AUTO_CLEARED; a failure without an open L3 break opens one. */
+    private void settleL3(ReconRun run, List<InvariantResult> results, String context, Instant now) {
         Map<InvariantCode, InvariantStatus> statusByCode =
                 results.stream().collect(Collectors.toMap(InvariantResult::code, InvariantResult::status));
         Set<String> stillOpen = new HashSet<>();
@@ -322,7 +361,7 @@ public class ReconRunService {
             }
             Optional<InvariantCode> code = ReconL3.invariantOf(b.suggestedAction());
             if (code.isPresent() && statusByCode.get(code.get()) == InvariantStatus.PASS) {
-                autoClear(run, b, null, code.get().id() + " ties on the statement of " + statement.asOfDate(), now);
+                autoClear(run, b, null, code.get().id() + " ties " + context, now);
             } else {
                 stillOpen.add(b.suggestedAction());
             }
@@ -331,11 +370,6 @@ public class ReconRunService {
                 .filter(d -> !stillOpen.contains(d.suggestedAction()))
                 .toList();
         breaks.insertBreaks(run.id(), toNew(l3, now), ACTOR, now);
-
-        Map<String, Long> stats =
-                stats(run.id(), items, lines, payouts, bankLines, results, file, Optional.of(statement));
-        runs.complete(run.id(), stats, run.settlementFileId(), newStatementId, now);
-        completed(run, stats, true);
     }
 
     /** How many of a scenario's bank days the run has received, kept in its stats. */

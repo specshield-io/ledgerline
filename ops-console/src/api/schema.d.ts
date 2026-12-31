@@ -58,6 +58,80 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/admin/recon/breaks/{id}/approve": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Approve a pending resolution (a different ADMIN than the proposer)
+     * @description Books the resolution's journal entry, if any, and closes the break.
+     */
+    post: operations["approve"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/admin/recon/breaks/{id}/assign": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Assign an OPEN break to a team and start investigating it */
+    post: operations["assign"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/admin/recon/breaks/{id}/propose": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Propose a resolution
+     * @description Resolved at once when it needs no approval; otherwise PENDING_APPROVAL until another ADMIN approves it.
+     */
+    post: operations["propose"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/admin/recon/breaks/{id}/reject": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Reject a pending resolution and send the break back to INVESTIGATING */
+    post: operations["reject"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/admin/reset": {
     parameters: {
       query?: never;
@@ -837,6 +911,21 @@ export interface components {
     } & {
       [key: string]: unknown;
     };
+    ReconApproveRequest: {
+      note?: string | null;
+      /** Format: int64 */
+      version: number;
+    };
+    ReconAssignRequest: {
+      note?: string | null;
+      /** @enum {string} */
+      ownerTeam: "PAYMENTS_OPS" | "ENGINEERING" | "ACCOUNTING" | "RISK";
+      /**
+       * Format: int64
+       * @description The break's current version
+       */
+      version: number;
+    };
     ReconBankDayAdvanced: {
       /** Format: int32 */
       bankDaysDelivered?: number;
@@ -871,11 +960,16 @@ export interface components {
     ReconBreakDetail: {
       /** Format: int64 */
       actualMinor?: number | null;
+      /**
+       * Format: uuid
+       * @description The journal entry the resolution booked
+       */
+      adjustmentEntryId?: string | null;
       /** Format: int32 */
       ageBusinessDays?: number;
       /** @enum {string} */
       agingBucket?: "0-1" | "2-3" | "4-7" | "8-30" | ">30";
-      /** @description Resolution codes an operator may propose for this break (empty for now) */
+      /** @description Resolution codes an operator may propose now (empty once proposed or closed) */
       allowedResolutionCodes?: (
         | "MATCHED_MANUALLY"
         | "MATCHED_LATE"
@@ -887,6 +981,9 @@ export interface components {
       )[];
       /** Format: int64 */
       amountMinor?: number;
+      /** Format: date-time */
+      approvedAt?: string | null;
+      approvedBy?: string | null;
       bankSide?: components["schemas"]["ReconBankSide"];
       /** @enum {string} */
       breakType?:
@@ -931,6 +1028,21 @@ export interface components {
       paymentId?: string | null;
       payoutId?: string | null;
       processorSide?: components["schemas"]["ReconProcessorSide"];
+      /** Format: date-time */
+      proposedAt?: string | null;
+      proposedBy?: string | null;
+      /** @description The bank line a MATCHED_MANUALLY proposal picks */
+      proposedCandidateRef?: string | null;
+      /** @description Of those, the codes that would need a second person's approval at this amount */
+      requiresApprovalFor?: (
+        | "MATCHED_MANUALLY"
+        | "MATCHED_LATE"
+        | "BOOKED_ADJUSTMENT"
+        | "WRITE_OFF"
+        | "PSP_ERROR_CLAIMED"
+        | "BANK_ERROR_CLAIMED"
+        | "DUPLICATE_IGNORED"
+      )[];
       /** @enum {string|null} */
       resolutionCode?:
         | "MATCHED_MANUALLY"
@@ -941,6 +1053,7 @@ export interface components {
         | "BANK_ERROR_CLAIMED"
         | "DUPLICATE_IGNORED"
         | null;
+      resolutionNote?: string | null;
       rulesTried?: components["schemas"]["ReconRuleAttempt"][];
       /** @enum {string} */
       severity?: "SEV1" | "SEV2" | "SEV3" | "SEV4";
@@ -959,6 +1072,11 @@ export interface components {
       suggestedAction?: string | null;
       /** Format: int32 */
       topCandidateScore?: number | null;
+      /**
+       * Format: int64
+       * @description Optimistic version; send it with an admin action on the break
+       */
+      version?: number;
     };
     ReconBreakEvent: {
       actor?: string;
@@ -1049,6 +1167,11 @@ export interface components {
       suggestedAction?: string | null;
       /** Format: int32 */
       topCandidateScore?: number | null;
+      /**
+       * Format: int64
+       * @description Optimistic version; send it with an admin action on the break
+       */
+      version?: number;
     };
     ReconLedgerLine: {
       /** @example 1100 */
@@ -1113,6 +1236,27 @@ export interface components {
       /** Format: int64 */
       net?: number;
       payoutId?: string | null;
+    };
+    ReconProposeRequest: {
+      /** @description For MATCHED_MANUALLY: the ref of the picked candidate */
+      candidateRef?: string | null;
+      note: string;
+      /** @enum {string} */
+      resolutionCode:
+        | "MATCHED_MANUALLY"
+        | "MATCHED_LATE"
+        | "BOOKED_ADJUSTMENT"
+        | "WRITE_OFF"
+        | "PSP_ERROR_CLAIMED"
+        | "BANK_ERROR_CLAIMED"
+        | "DUPLICATE_IGNORED";
+      /** Format: int64 */
+      version: number;
+    };
+    ReconRejectRequest: {
+      note: string;
+      /** Format: int64 */
+      version: number;
     };
     ReconRuleAttempt: {
       detail?: string;
@@ -1473,6 +1617,338 @@ export interface operations {
       };
       /** @description Idempotency-Key reused with a different request */
       422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+    };
+  };
+  approve: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Unique key for this request (8-128 characters, [A-Za-z0-9_-]); repeating it returns the same answer */
+        "Idempotency-Key": string;
+      };
+      path: {
+        id: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ReconApproveRequest"];
+      };
+    };
+    responses: {
+      /** @description The break after the change (or the replayed response) */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ReconBreakDetail"];
+        };
+      };
+      /** @description Invalid body or missing Idempotency-Key */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Not signed in */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Not an ADMIN */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Unknown break */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Transition not allowed, stale version, or the approver proposed it (four eyes) */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+    };
+  };
+  assign: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Unique key for this request (8-128 characters, [A-Za-z0-9_-]); repeating it returns the same answer */
+        "Idempotency-Key": string;
+      };
+      path: {
+        id: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ReconAssignRequest"];
+      };
+    };
+    responses: {
+      /** @description The break after the change (or the replayed response) */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ReconBreakDetail"];
+        };
+      };
+      /** @description Invalid body or missing Idempotency-Key */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Not signed in */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Not an ADMIN */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Unknown break */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Transition not allowed, stale version, or the approver proposed it (four eyes) */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+    };
+  };
+  propose: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Unique key for this request (8-128 characters, [A-Za-z0-9_-]); repeating it returns the same answer */
+        "Idempotency-Key": string;
+      };
+      path: {
+        id: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ReconProposeRequest"];
+      };
+    };
+    responses: {
+      /** @description The break after the change (or the replayed response) */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ReconBreakDetail"];
+        };
+      };
+      /** @description Invalid body or missing Idempotency-Key */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Not signed in */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Not an ADMIN */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Unknown break */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Transition not allowed, stale version, or the approver proposed it (four eyes) */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+    };
+  };
+  reject: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Unique key for this request (8-128 characters, [A-Za-z0-9_-]); repeating it returns the same answer */
+        "Idempotency-Key": string;
+      };
+      path: {
+        id: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ReconRejectRequest"];
+      };
+    };
+    responses: {
+      /** @description The break after the change (or the replayed response) */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ReconBreakDetail"];
+        };
+      };
+      /** @description Invalid body or missing Idempotency-Key */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Not signed in */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Not an ADMIN */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Unknown break */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Transition not allowed, stale version, or the approver proposed it (four eyes) */
+      409: {
         headers: {
           [name: string]: unknown;
         };

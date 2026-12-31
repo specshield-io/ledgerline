@@ -634,6 +634,47 @@ class ReconRunServiceTest {
     }
 
     @Test
+    @DisplayName("refreshL3 clears L3 breaks that tie again, opens new ones, and merges fresh stats without completing")
+    void refreshL3() {
+        ReconRun completed = new ReconRun(
+                RUN, null, ACCT, DAY, RunStatus.COMPLETED, NOW, NOW, "recon", FILE, STATEMENT, Map.of(), null);
+        when(runs.findRun(RUN)).thenReturn(Optional.of(completed));
+        when(settlements.findFile(FILE)).thenReturn(Optional.of(new StoredSettlementFile(FILE, ACCT, DAY, NOW, 0)));
+        when(settlements.linesForFile(FILE))
+                .thenReturn(List.of(line(1, "txn_1", ReportingCategory.CHARGE, "mp_1", 4999, 175)));
+        when(statements.findStatement(STATEMENT))
+                .thenReturn(Optional.of(new StoredBankStatement(STATEMENT, ACCT, "000123456789", DAY, NOW, 0, null)));
+        when(statements.lines(STATEMENT))
+                .thenReturn(List.of(bankLine(101, "165", Direction.CREDIT, 4824, DAY, TOKEN, "MOCKPAY " + TOKEN)));
+        when(breaks.findByRun(RUN, new BreakFilter(null, null, BreakLayer.L3)))
+                .thenReturn(List.of(
+                        stored(9, BreakType.CASH_VARIANCE, BreakStatus.OPEN, null, null, "EXPLAIN_CASH_VARIANCE")));
+        when(invariants.evaluate(ACCT))
+                .thenReturn(List.of(
+                        result(InvariantCode.PROCESSOR_RECEIVABLE_TIES, InvariantStatus.FAIL, 0L, 5L),
+                        result(InvariantCode.CASH_TIES_TO_BANK, InvariantStatus.PASS, 1L, 1L)));
+
+        service.refreshL3(RUN);
+
+        verify(breaks).autoClear(eq(9L), eq(null), eq("recon"), anyString(), eq(NOW));
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<List<NewBreak>> opened = ArgumentCaptor.forClass(List.class);
+        verify(breaks).insertBreaks(eq(RUN), opened.capture(), eq("recon"), eq(NOW));
+        assertThat(opened.getValue())
+                .extracting(nb -> nb.draft().type())
+                .containsExactly(BreakType.CLEARING_NOT_EXPLAINED);
+        ArgumentCaptor<Map<String, Long>> stats = ArgumentCaptor.captor();
+        verify(runs).mergeStats(eq(RUN), stats.capture());
+        assertThat(stats.getValue())
+                .containsEntry("settlementLines", 1L)
+                .containsEntry("bankLines", 1L)
+                .containsEntry("unexplainedProcessorMinor", 5L)
+                .containsEntry("bankReceivedAtEpochMs", NOW.toEpochMilli());
+        verify(runs, never()).complete(any(), any(), any(), any(), any());
+        assertThatThrownBy(() -> service.refreshL3(UUID.randomUUID())).isInstanceOf(ReconRunNotFoundException.class);
+    }
+
+    @Test
     @DisplayName("a bank re-run that finds the lock taken is rejected and leaves the run alone")
     void rerunLockTaken() {
         when(runs.findRun(RUN)).thenReturn(Optional.of(run(RunStatus.COMPLETED, null)));

@@ -26,6 +26,8 @@ abstract class ApiTestSupport {
 
     static final String ADMIN_USER = "test-admin";
     static final String ADMIN_PASSWORD = "test-only-admin-password-0001";
+    static final String CHECKER_USER = "test-checker";
+    static final String CHECKER_PASSWORD = "test-only-checker-password-0001";
     static final String VIEWER_USER = "test-viewer";
     static final String VIEWER_PASSWORD = "test-only-viewer-password-0001";
 
@@ -89,6 +91,11 @@ abstract class ApiTestSupport {
 
     static RequestSpecification asAdmin() {
         return given().auth().preemptive().basic(ADMIN_USER, ADMIN_PASSWORD);
+    }
+
+    /** The second ADMIN, who approves what the first proposes. */
+    static RequestSpecification asChecker() {
+        return given().auth().preemptive().basic(CHECKER_USER, CHECKER_PASSWORD);
     }
 
     static RequestSpecification asViewer() {
