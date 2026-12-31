@@ -18,6 +18,15 @@ public interface SettlementStore {
 
     Optional<StoredSettlementFile> findFile(UUID fileId);
 
+    /** A stored file as received. */
+    record RawFile(String fileName, String content) {}
+
+    /** The itemized CSV of the file, as received. */
+    Optional<RawFile> rawFile(UUID fileId);
+
+    /** One stored settlement line, with its payout's effective time. */
+    Optional<SettlementLine> findLine(long lineId);
+
     Optional<UUID> findFileIdBySha(String sha256);
 
     /**

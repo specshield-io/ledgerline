@@ -116,6 +116,11 @@ public class JdbcJournalStore implements JournalStore, LedgerQueries {
     }
 
     @Override
+    public Optional<JournalEntry> findById(UUID entryId) {
+        return find("e.id = :a", Map.of("a", entryId)).stream().findFirst();
+    }
+
+    @Override
     public List<JournalEntry> findByOrderId(UUID orderId) {
         return find("e.order_id = :a", Map.of("a", orderId));
     }

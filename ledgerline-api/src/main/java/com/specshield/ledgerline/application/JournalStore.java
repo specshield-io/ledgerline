@@ -19,6 +19,8 @@ public interface JournalStore {
 
     Optional<JournalEntry> findBySource(String sourceType, String sourceId);
 
+    Optional<JournalEntry> findById(UUID entryId);
+
     List<JournalEntry> findByOrderId(UUID orderId);
 
     List<JournalEntry> findByPaymentId(String paymentId);

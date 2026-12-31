@@ -89,7 +89,7 @@ public class JdbcReconRunStore implements ReconRunStore, BreakStore {
     public void complete(
             UUID runId, Map<String, Long> stats, UUID settlementFileId, UUID bankStatementId, Instant finishedAt) {
         jdbc.sql("""
-                        UPDATE recon_runs SET status = 'COMPLETED', stats = CAST(:stats AS jsonb),
+                        UPDATE recon_runs SET status = 'COMPLETED', stats = stats || CAST(:stats AS jsonb),
                             settlement_file_id = :fileId, bank_statement_id = :statementId, finished_at = :at,
                             failure_detail = NULL
                         WHERE id = :id
@@ -98,6 +98,30 @@ public class JdbcReconRunStore implements ReconRunStore, BreakStore {
                 .param("fileId", settlementFileId)
                 .param("statementId", bankStatementId)
                 .param("at", Timestamp.from(finishedAt))
+                .param("id", runId)
+                .update();
+    }
+
+    @Override
+    public Optional<Signoff> findSignoff(UUID runId) {
+        return jdbc.sql("""
+                        SELECT prepared_by, prepared_at, reviewed_by, reviewed_at, report_sha256
+                        FROM recon_runs WHERE id = :id
+                        """)
+                .param("id", runId)
+                .query((rs, n) -> new Signoff(
+                        rs.getString("prepared_by"),
+                        instant(rs, "prepared_at"),
+                        rs.getString("reviewed_by"),
+                        instant(rs, "reviewed_at"),
+                        rs.getString("report_sha256")))
+                .optional();
+    }
+
+    @Override
+    public void mergeStats(UUID runId, Map<String, Long> stats) {
+        jdbc.sql("UPDATE recon_runs SET stats = stats || CAST(:stats AS jsonb) WHERE id = :id")
+                .param("stats", json.writeValueAsString(stats))
                 .param("id", runId)
                 .update();
     }
@@ -237,6 +261,23 @@ public class JdbcReconRunStore implements ReconRunStore, BreakStore {
                 .param("type", filter.type() == null ? null : filter.type().name())
                 .param("layer", filter.layer() == null ? null : filter.layer().name())
                 .query(this::mapBreak)
+                .list();
+    }
+
+    @Override
+    public List<BreakEvent> events(long breakId) {
+        return jdbc.sql("""
+                        SELECT event, from_status, to_status, actor, note, created_at
+                        FROM recon_break_events WHERE break_id = :id ORDER BY created_at, id
+                        """)
+                .param("id", breakId)
+                .query((rs, n) -> new BreakEvent(
+                        rs.getString("event"),
+                        rs.getString("from_status"),
+                        rs.getString("to_status"),
+                        rs.getString("actor"),
+                        rs.getString("note"),
+                        rs.getTimestamp("created_at").toInstant()))
                 .list();
     }
 
@@ -382,6 +423,11 @@ public class JdbcReconRunStore implements ReconRunStore, BreakStore {
                 resolution == null ? null : ResolutionCode.valueOf(resolution),
                 resolved == null ? null : resolved.toInstant(),
                 rs.getLong("version"));
+    }
+
+    private static Instant instant(ResultSet rs, String column) throws SQLException {
+        Timestamp at = rs.getTimestamp(column);
+        return at == null ? null : at.toInstant();
     }
 
     private static Long nullableLong(ResultSet rs, String column) throws SQLException {

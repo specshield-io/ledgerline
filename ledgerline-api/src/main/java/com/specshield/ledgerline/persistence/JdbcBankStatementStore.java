@@ -2,6 +2,7 @@ package com.specshield.ledgerline.persistence;
 
 import com.specshield.ledgerline.application.BankStatementStore;
 import com.specshield.ledgerline.domain.OrderIds;
+import com.specshield.ledgerline.domain.recon.BankFormat;
 import com.specshield.ledgerline.domain.recon.BankStatement;
 import com.specshield.ledgerline.domain.recon.BankStatementLine;
 import com.specshield.ledgerline.domain.recon.Direction;
@@ -140,6 +141,29 @@ public class JdbcBankStatementStore implements BankStatementStore {
         if (updated != 1) {
             throw new IllegalStateException("bank statement " + oldId + " is missing or already superseded");
         }
+    }
+
+    @Override
+    public Optional<RawStatement> rawStatement(UUID statementId) {
+        return jdbc.sql("SELECT file_name, format, raw_content FROM bank_statements WHERE id = :id")
+                .param("id", statementId)
+                .query((rs, n) -> new RawStatement(
+                        rs.getString("file_name"),
+                        BankFormat.valueOf(rs.getString("format")),
+                        rs.getString("raw_content")))
+                .optional();
+    }
+
+    @Override
+    public Optional<BankStatementLine> findLine(long lineId) {
+        return jdbc.sql("""
+                        SELECT id, line_no, type_code, direction, amount_minor, value_date, bank_ref, customer_ref,
+                            text
+                        FROM bank_statement_lines WHERE id = :id
+                        """)
+                .param("id", lineId)
+                .query(JdbcBankStatementStore::mapLine)
+                .optional();
     }
 
     @Override

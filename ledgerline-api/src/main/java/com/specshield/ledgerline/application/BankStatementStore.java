@@ -1,5 +1,6 @@
 package com.specshield.ledgerline.application;
 
+import com.specshield.ledgerline.domain.recon.BankFormat;
 import com.specshield.ledgerline.domain.recon.BankStatement;
 import com.specshield.ledgerline.domain.recon.BankStatementLine;
 import java.time.Instant;
@@ -22,6 +23,13 @@ public interface BankStatementStore {
             UUID supersededBy) {}
 
     Optional<StoredBankStatement> findStatement(UUID statementId);
+
+    /** A stored statement as received. */
+    record RawStatement(String fileName, BankFormat format, String content) {}
+
+    Optional<RawStatement> rawStatement(UUID statementId);
+
+    Optional<BankStatementLine> findLine(long lineId);
 
     Optional<UUID> findBySha(String sha256);
 

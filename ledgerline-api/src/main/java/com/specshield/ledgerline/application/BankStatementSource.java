@@ -1,5 +1,6 @@
 package com.specshield.ledgerline.application;
 
+import com.specshield.ledgerline.domain.recon.BankActivity;
 import com.specshield.ledgerline.domain.recon.BankFormat;
 import java.time.LocalDate;
 import java.util.List;
@@ -33,20 +34,6 @@ public interface BankStatementSource {
             lines = List.copyOf(lines);
         }
     }
-
-    /**
-     * One statement line. The BAI2 type code gives the direction.
-     *
-     * @param amountMinor positive cents
-     */
-    record BankActivity(
-            String typeCode,
-            long amountMinor,
-            LocalDate valueDate,
-            String bankRef,
-            String customerRef,
-            String text,
-            List<String> continuations) {}
 
     record GeneratedBankStatement(String fileName, BankFormat format, String content) {}
 }

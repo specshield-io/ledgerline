@@ -424,7 +424,8 @@ Settings, under `ledgerline.recon`: `demo-business-date` (2026-12-24), `processo
 before the business date), `bank-cutoff-utc` (21:00), `arrival-window-business-days` (2), `holidays` (2026-12-25,
 2027-01-01), `bank-format` (BAI2), `approval-threshold-minor` (100000), `sev1-threshold-minor` (1000000),
 `suspense-max-age-business-days` (2), `dispute-fee-minor` (1500), `opening-balance-minor` (1500000) and
-`bank-account-ref` (000123456789). All are synthetic demo values. There is no API for reconciliation yet.
+`bank-account-ref` (000123456789). All are synthetic demo values. The public API is described in
+[Reconciliation API](#reconciliation-api).
 
 ### Reconciliation runs
 
@@ -470,6 +471,91 @@ same lock. Payouts and bank lines matched before stay matched. An in-transit pay
 `AUTO_CLEARED` as `MATCHED_LATE` (`RECON_BREAK_AUTO_CLEARED`). One whose window ended before the statement's date
 becomes an `OPEN`, SEV2 `PAYOUT_OVERDUE` (`ESCALATED`). An L3 break whose invariant ties again is `AUTO_CLEARED`, and
 the stats are recomputed.
+
+### Reconciliation scenarios
+
+`domain.recon.ReconScenario` lists 13 deterministic scenarios (ADR 0007, D12). `ScenarioDatasets` builds each one
+from the same synthetic business day, and `application.ReconDatasetSeeder` seeds it directly rather than through
+webhooks.
+
+**The base day** has these parts:
+
+* **Orders:** 40 orders, captured on D-1. Orders 39 and 40 are captured after MockPay's cutoff, so they are
+  unsettled reconciling items.
+* **Refund:** a 20.00 partial refund of order 1.
+* **Payout:** one payout of everything else, effective at 00:00 UTC on D.
+* **Bank:** one statement for D that credits that payout with its `PO-…` token and trace id.
+
+**Seeding:**
+
+* Orders are written through `OrderStore`.
+* MockPay's record of each payment is written through `ProviderLedger` (recorded, then `SUCCEEDED`). The 5-minute
+  status reconciliation therefore sees agreeing data.
+* Journal entries are posted through `LedgerService` with `created_by` `recon:<slug>`, and these source types:
+  * `RECON_SEED` for captures and refunds;
+  * `OPENING_BALANCE` for the opening balance;
+  * `PAYOUT_NOTIFICATION` for a payout booked from its notification.
+* Ids come from SHA-256 of the account, a kind and a number (`DeterministicIds`), so a scenario gives the same
+  dataset every time.
+
+Each scenario changes its own order numbers. `bad-day` combines every change except `clean-day` and
+`bank-file-resend`. The breaks below are the ones `ReconScenarioIT` asserts. Every scenario also ends with nothing
+unexplained in I7 to I9 and no L3 break.
+
+| Slug | What changes | Breaks after the first run |
+|---|---|---|
+| `clean-day` | Nothing. | None; 2 `CAPTURED_AFTER_CUTOFF` reconciling items. |
+| `missed-refund` | MockPay refunds 20.00 on order 2; the ledger does not. | `REFUND_NOT_BOOKED` |
+| `fee-drift` | MockPay charges 310 bps + 30 on orders 3 to 5; the ledger books 290. | 3 × `FEE_MISMATCH` |
+| `unbooked-dispute` | MockPay settles a dispute (amount plus the 15.00 fee) on order 6. | `DISPUTE_NOT_BOOKED` |
+| `amount-mismatch` | MockPay settles order 7 for 4.99 less. | `AMOUNT_MISMATCH` |
+| `missing-items` | MockPay settles a charge the ledger never saw, and omits order 8. | `MISSING_IN_LEDGER`, `MISSING_AT_PROCESSOR` |
+| `duplicate-settlement-line` | The file repeats order 9's balance transaction. | `DUPLICATE_SETTLEMENT_LINE`, `PAYOUT_NETTING_DIFFERENCE` |
+| `holiday-in-transit` | Orders 10 to 14 are paid out at 23:30 UTC on D and arrive on bank day 2 (2026-12-28). | `PAYOUT_IN_TRANSIT`; `AUTO_CLEARED` after advancing a bank day. |
+| `payout-failed` | Orders 15 to 17 are paid out, booked from the notification, then reversed by MockPay. | `PAYOUT_REVERSAL_NOT_BOOKED` |
+| `unexpected-bank-items` | The bank adds a 250.00 ACH credit and a 35.00 service fee. | `UNEXPECTED_BANK_CREDIT`, `UNEXPECTED_BANK_DEBIT` |
+| `ambiguous-payout` | Two payouts of the same amount arrive as two unreferenced MOCKPAY credits. | 2 × `AMBIGUOUS_MATCH`, 2 candidates each |
+| `bank-file-resend` | Bank day 2 resends day 1 byte for byte; day 3 corrects it (group status 3). | None; day 2 is `RECON_FILE_DUPLICATE_IGNORED`, and day 3 supersedes the statement. |
+| `bad-day` | Every change above except `clean-day` and `bank-file-resend`. | 16 breaks, one `IN_TRANSIT` |
+
+Two behaviours are specific to bank re-runs:
+
+* **Repeated lines.** A bank re-run treats a line that repeats one of the previous statement (same bank reference,
+  type code, amount and value date) as already reconciled. A correction therefore re-reports the deposit without
+  opening a new break.
+* **After-cutoff captures.** A capture after the cutoff that MockPay lists as unsettled is matched by R1 and is also
+  a `CAPTURED_AFTER_CUTOFF` reconciling item.
+
+### Reconciliation API
+
+Public and rate limited. Starting a scenario and advancing a bank day share the 10 per minute scenario plan with the
+chaos starts; everything else uses the public plan. Both `POST`s need `Idempotency-Key`. Amounts are cents.
+
+| Method | Path | Purpose | Success |
+|---|---|---|---|
+| `GET` | `/api/v1/recon/scenarios` | The 13 scenarios: slug, title, description, what to watch for | `200` |
+| `POST` | `/api/v1/recon/scenarios/{slug}?bankFormat=BAI2\|CSV` | Start a scenario on a fresh account `mp_acct_<8 hex>`; it runs in the background | `202` + `Location` |
+| `GET` | `/api/v1/recon/runs` | The latest 20 runs with their stats | `200` |
+| `GET` | `/api/v1/recon/runs/{id}` | One run: files, bank format and as-of date, bank days delivered and total, reconciling items, sign-off | `200` |
+| `POST` | `/api/v1/recon/runs/{id}/advance-bank-day` | Deliver and reconcile the scenario's next bank statement (synchronous) | `202` + `Location` |
+| `GET` | `/api/v1/recon/runs/{id}/breaks?status=&type=&layer=` | The run's breaks with business-day age, aging bucket (`0-1`, `2-3`, `4-7`, `8-30`, `>30`), SLA and best candidate score | `200` |
+| `GET` | `/api/v1/recon/breaks/{id}` | One break with its ledger, processor and bank records, candidates, rules tried and events | `200` |
+| `GET` | `/api/v1/recon/runs/{id}/files/settlement` | The itemized MockPay CSV as received (`text/csv`, `inline`) | `200` |
+| `GET` | `/api/v1/recon/runs/{id}/files/bank` | The current statement as received (BAI2 `text/plain`, CSV `text/csv`, `inline`) | `200` |
+
+Problems:
+
+| Problem | Status | When |
+|---|---|---|
+| `recon-unavailable` | `503` | The generators are off (`ledgerline.recon.enabled` is `false`, as in `prod` without `demo`). |
+| `recon-scenario-not-found` | `404` | The slug is not a scenario. |
+| `recon-run-not-found` | `404` | The run does not exist. |
+| `recon-run-in-progress` | `409` | The run is still `RUNNING`, or another run of the account holds its lock. |
+| `recon-break-not-found` | `404` | The break does not exist. |
+| `recon-bank-day-unavailable` | `409` | The run has no further bank day, or it failed. |
+
+A run that has no file yet answers `404` `not-found` on the file endpoints. `allowedResolutionCodes` on a break is
+empty until operator resolution is added.
 
 ## Database schema
 

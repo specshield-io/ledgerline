@@ -1,13 +1,13 @@
 package com.specshield.ledgerline;
 
-import com.specshield.ledgerline.application.BankStatementSource.BankActivity;
 import com.specshield.ledgerline.application.BankStatementSource.BankStatementRequest;
-import com.specshield.ledgerline.application.ProcessorSettlementSource.PayoutPlan;
-import com.specshield.ledgerline.application.ProcessorSettlementSource.ProcessorActivity;
 import com.specshield.ledgerline.application.ProcessorSettlementSource.SettlementRequest;
 import com.specshield.ledgerline.application.ReconProperties;
+import com.specshield.ledgerline.domain.recon.BankActivity;
 import com.specshield.ledgerline.domain.recon.BankFormat;
 import com.specshield.ledgerline.domain.recon.BusinessCalendar;
+import com.specshield.ledgerline.domain.recon.PayoutPlan;
+import com.specshield.ledgerline.domain.recon.ProcessorActivity;
 import com.specshield.ledgerline.domain.recon.ReportingCategory;
 import java.io.IOException;
 import java.io.InputStream;

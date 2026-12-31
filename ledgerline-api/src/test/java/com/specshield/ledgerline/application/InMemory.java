@@ -191,6 +191,11 @@ final class InMemory {
         }
 
         @Override
+        public Optional<JournalEntry> findById(UUID entryId) {
+            return entries().stream().filter(e -> e.id().equals(entryId)).findFirst();
+        }
+
+        @Override
         public List<JournalEntry> findByOrderId(UUID orderId) {
             return entries().stream().filter(e -> orderId.equals(e.orderId())).toList();
         }

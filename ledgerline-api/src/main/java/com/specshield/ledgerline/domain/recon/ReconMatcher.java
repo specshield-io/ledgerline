@@ -25,7 +25,10 @@ import java.util.UUID;
  *   <li>leftover bank lines.
  * </ol>
  *
- * The L3 balance proof (invariants I7 to I10) needs the ledger after the run's postings and lives in the application.
+ * A capture or refund booked at or after the cutoff (D-1 at the processor cutoff) is a CAPTURED_AFTER_CUTOFF
+ * reconciling item, whether MockPay lists it as unsettled or not at all.
+ *
+ * <p>The L3 balance proof (invariants I7 to I10) needs the ledger after the run's postings and lives in the application.
  * Ledger effects are on the clearing accounts only (1000, 1010 and 1100), signed and debit-positive.
  *
  * <p>When several unused journal items fit one settlement line, the earliest is taken; the others stay unmatched.
@@ -174,7 +177,24 @@ public final class ReconMatcher {
 
         // ---- L1 R1 -------------------------------------------------------------------------------------------
 
+        /** D-1 at the processor cutoff: activity from then on is not yet settled by MockPay (ADR 0007, D5). */
+        private Instant cutoff() {
+            return in.businessDate()
+                    .minusDays(1)
+                    .atTime(in.policy().processorCutoffUtc())
+                    .toInstant(ZoneOffset.UTC);
+        }
+
+        private void afterCutoff(LedgerItem item) {
+            items.add(new ReconcilingItem(
+                    ReconcilingItem.CAPTURED_AFTER_CUTOFF,
+                    item.paymentId() != null ? item.paymentId() : item.entryId().toString(),
+                    item.netMinor(),
+                    in.calendar().nextBusinessDay(in.businessDate())));
+        }
+
         void ledgerLayer() {
+            Instant cutoff = cutoff();
             List<LedgerItem> ledger = in.ledgerItems().stream()
                     .sorted(Comparator.comparing(LedgerItem::effectiveAt).thenComparing(LedgerItem::entryId))
                     .toList();
@@ -198,10 +218,6 @@ public final class ReconMatcher {
                     compare(line, ledger.get(found));
                 }
             }
-            Instant cutoff = in.businessDate()
-                    .minusDays(1)
-                    .atTime(in.policy().processorCutoffUtc())
-                    .toInstant(ZoneOffset.UTC);
             for (int i = 0; i < ledger.size(); i++) {
                 LedgerItem item = ledger.get(i);
                 boolean capturesOrRefunds = item.type() == EntryType.CAPTURE || item.type() == EntryType.REFUND;
@@ -230,13 +246,7 @@ public final class ReconMatcher {
                                     "no " + lineCategoryFor(item.type()) + " line for payment_id " + item.paymentId()
                                             + " booked before the " + cutoff + " cutoff"))));
                 } else {
-                    items.add(new ReconcilingItem(
-                            ReconcilingItem.CAPTURED_AFTER_CUTOFF,
-                            item.paymentId() != null
-                                    ? item.paymentId()
-                                    : item.entryId().toString(),
-                            item.netMinor(),
-                            in.calendar().nextBusinessDay(in.businessDate())));
+                    afterCutoff(item);
                 }
             }
         }
@@ -302,6 +312,10 @@ public final class ReconMatcher {
                 explanation.put("gross", line.grossMinor());
                 explanation.put("fee", line.feeMinor());
                 explanation.put("net", line.netMinor());
+                if (line.payoutId() == null && !item.effectiveAt().isBefore(cutoff())) {
+                    // Matched, but unsettled: it sits in MockPay's ending balance until the next file.
+                    afterCutoff(item);
+                }
                 matches.add(new MatchResult(
                         BreakLayer.L1,
                         MatchRule.R1,

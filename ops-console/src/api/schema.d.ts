@@ -315,6 +315,165 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/recon/breaks/{id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** One break with its ledger, processor and bank records, candidates, rules tried and history */
+    get: operations["reconBreak"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/recon/runs": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** The latest 20 reconciliation runs, newest first */
+    get: operations["reconRuns"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/recon/runs/{id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** One reconciliation run with its files, bank days and reconciling items */
+    get: operations["reconRun"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/recon/runs/{id}/advance-bank-day": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Deliver the scenario's next bank statement and reconcile the bank layer again
+     * @description A resent file is ignored as a duplicate; a correction supersedes the statement it corrects.
+     */
+    post: operations["advanceBankDay"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/recon/runs/{id}/breaks": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** The run's breaks, with age, aging bucket and SLA */
+    get: operations["reconRunBreaks"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/recon/runs/{id}/files/bank": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** The run's current bank statement (BAI2 as text/plain, or CSV), as received */
+    get: operations["reconBankFile"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/recon/runs/{id}/files/settlement": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** The run's MockPay itemized settlement CSV, as received */
+    get: operations["reconSettlementFile"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/recon/scenarios": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List the reconciliation scenarios */
+    get: operations["reconScenarios"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/recon/scenarios/{slug}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Start a reconciliation scenario
+     * @description Seeds the scenario's synthetic day on a fresh processor account, generates and ingests its MockPay settlement file and first bank statement, and reconciles them. Returns at once; the run continues in the background.
+     */
+    post: operations["startReconScenario"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/stats": {
     parameters: {
       query?: never;
@@ -677,6 +836,373 @@ export interface components {
       type: string;
     } & {
       [key: string]: unknown;
+    };
+    ReconBankDayAdvanced: {
+      /** Format: int32 */
+      bankDaysDelivered?: number;
+      /**
+       * @description DUPLICATE when the bank resent a file already received
+       * @enum {string}
+       */
+      outcome?: "INGESTED" | "DUPLICATE";
+      /** Format: uuid */
+      runId?: string;
+      /** Format: uuid */
+      statementId?: string;
+    };
+    ReconBankSide: {
+      /**
+       * Format: int64
+       * @description Positive cents; the direction gives the sign
+       */
+      amount?: number;
+      bankRef?: string;
+      customerRef?: string | null;
+      /** @enum {string} */
+      direction?: "CREDIT" | "DEBIT";
+      /** Format: int64 */
+      lineId?: number;
+      text?: string;
+      /** @example 165 */
+      typeCode?: string;
+      /** Format: date */
+      valueDate?: string;
+    };
+    ReconBreakDetail: {
+      /** Format: int64 */
+      actualMinor?: number | null;
+      /** Format: int32 */
+      ageBusinessDays?: number;
+      /** @enum {string} */
+      agingBucket?: "0-1" | "2-3" | "4-7" | "8-30" | ">30";
+      /** @description Resolution codes an operator may propose for this break (empty for now) */
+      allowedResolutionCodes?: (
+        | "MATCHED_MANUALLY"
+        | "MATCHED_LATE"
+        | "BOOKED_ADJUSTMENT"
+        | "WRITE_OFF"
+        | "PSP_ERROR_CLAIMED"
+        | "BANK_ERROR_CLAIMED"
+        | "DUPLICATE_IGNORED"
+      )[];
+      /** Format: int64 */
+      amountMinor?: number;
+      bankSide?: components["schemas"]["ReconBankSide"];
+      /** @enum {string} */
+      breakType?:
+        | "MISSING_IN_LEDGER"
+        | "MISSING_AT_PROCESSOR"
+        | "AMOUNT_MISMATCH"
+        | "FEE_MISMATCH"
+        | "REFUND_NOT_BOOKED"
+        | "DISPUTE_NOT_BOOKED"
+        | "PAYOUT_REVERSAL_NOT_BOOKED"
+        | "DUPLICATE_SETTLEMENT_LINE"
+        | "PAYOUT_NETTING_DIFFERENCE"
+        | "PAYOUT_IN_TRANSIT"
+        | "PAYOUT_OVERDUE"
+        | "PAYOUT_AMOUNT_MISMATCH"
+        | "AMBIGUOUS_MATCH"
+        | "UNEXPECTED_BANK_CREDIT"
+        | "UNEXPECTED_BANK_DEBIT"
+        | "CLEARING_NOT_EXPLAINED"
+        | "CASH_VARIANCE"
+        | "SUSPENSE_AGED";
+      candidates?: components["schemas"]["ReconMatchCandidate"][];
+      events?: components["schemas"]["ReconBreakEvent"][];
+      /** Format: date */
+      expectedBy?: string | null;
+      /** Format: int64 */
+      expectedMinor?: number | null;
+      /** Format: int64 */
+      id?: number;
+      /** @enum {string} */
+      layer?: "L1" | "L2" | "L3";
+      ledgerEffects?: {
+        [key: string]: number;
+      };
+      ledgerSide?: components["schemas"]["ReconLedgerSide"];
+      /** Format: date-time */
+      openedAt?: string;
+      /** Format: uuid */
+      orderId?: string | null;
+      /** @enum {string} */
+      ownerTeam?: "PAYMENTS_OPS" | "ENGINEERING" | "ACCOUNTING" | "RISK";
+      paymentId?: string | null;
+      payoutId?: string | null;
+      processorSide?: components["schemas"]["ReconProcessorSide"];
+      /** @enum {string|null} */
+      resolutionCode?:
+        | "MATCHED_MANUALLY"
+        | "MATCHED_LATE"
+        | "BOOKED_ADJUSTMENT"
+        | "WRITE_OFF"
+        | "PSP_ERROR_CLAIMED"
+        | "BANK_ERROR_CLAIMED"
+        | "DUPLICATE_IGNORED"
+        | null;
+      rulesTried?: components["schemas"]["ReconRuleAttempt"][];
+      /** @enum {string} */
+      severity?: "SEV1" | "SEV2" | "SEV3" | "SEV4";
+      slaBreached?: boolean;
+      /** Format: date-time */
+      slaDueAt?: string;
+      /** @enum {string} */
+      status?:
+        | "OPEN"
+        | "IN_TRANSIT"
+        | "INVESTIGATING"
+        | "PENDING_APPROVAL"
+        | "RESOLVED"
+        | "AUTO_CLEARED"
+        | "WRITTEN_OFF";
+      suggestedAction?: string | null;
+      /** Format: int32 */
+      topCandidateScore?: number | null;
+    };
+    ReconBreakEvent: {
+      actor?: string;
+      /** Format: date-time */
+      createdAt?: string;
+      /** @example OPENED */
+      event?: string;
+      fromStatus?: string | null;
+      note?: string | null;
+      toStatus?: string;
+    };
+    ReconBreakRow: {
+      /** Format: int64 */
+      actualMinor?: number | null;
+      /** Format: int32 */
+      ageBusinessDays?: number;
+      /** @enum {string} */
+      agingBucket?: "0-1" | "2-3" | "4-7" | "8-30" | ">30";
+      /**
+       * Format: int64
+       * @description abs(actual - expected), or abs of the side that is known
+       */
+      amountMinor?: number;
+      /** @enum {string} */
+      breakType?:
+        | "MISSING_IN_LEDGER"
+        | "MISSING_AT_PROCESSOR"
+        | "AMOUNT_MISMATCH"
+        | "FEE_MISMATCH"
+        | "REFUND_NOT_BOOKED"
+        | "DISPUTE_NOT_BOOKED"
+        | "PAYOUT_REVERSAL_NOT_BOOKED"
+        | "DUPLICATE_SETTLEMENT_LINE"
+        | "PAYOUT_NETTING_DIFFERENCE"
+        | "PAYOUT_IN_TRANSIT"
+        | "PAYOUT_OVERDUE"
+        | "PAYOUT_AMOUNT_MISMATCH"
+        | "AMBIGUOUS_MATCH"
+        | "UNEXPECTED_BANK_CREDIT"
+        | "UNEXPECTED_BANK_DEBIT"
+        | "CLEARING_NOT_EXPLAINED"
+        | "CASH_VARIANCE"
+        | "SUSPENSE_AGED";
+      /** Format: date */
+      expectedBy?: string | null;
+      /** Format: int64 */
+      expectedMinor?: number | null;
+      /** Format: int64 */
+      id?: number;
+      /** @enum {string} */
+      layer?: "L1" | "L2" | "L3";
+      /** @description Signed, debit-positive cents by clearing account code that booking the fix moves */
+      ledgerEffects?: {
+        [key: string]: number;
+      };
+      /** Format: date-time */
+      openedAt?: string;
+      /** Format: uuid */
+      orderId?: string | null;
+      /** @enum {string} */
+      ownerTeam?: "PAYMENTS_OPS" | "ENGINEERING" | "ACCOUNTING" | "RISK";
+      paymentId?: string | null;
+      payoutId?: string | null;
+      /** @enum {string|null} */
+      resolutionCode?:
+        | "MATCHED_MANUALLY"
+        | "MATCHED_LATE"
+        | "BOOKED_ADJUSTMENT"
+        | "WRITE_OFF"
+        | "PSP_ERROR_CLAIMED"
+        | "BANK_ERROR_CLAIMED"
+        | "DUPLICATE_IGNORED"
+        | null;
+      /** @enum {string} */
+      severity?: "SEV1" | "SEV2" | "SEV3" | "SEV4";
+      slaBreached?: boolean;
+      /** Format: date-time */
+      slaDueAt?: string;
+      /** @enum {string} */
+      status?:
+        | "OPEN"
+        | "IN_TRANSIT"
+        | "INVESTIGATING"
+        | "PENDING_APPROVAL"
+        | "RESOLVED"
+        | "AUTO_CLEARED"
+        | "WRITTEN_OFF";
+      suggestedAction?: string | null;
+      /** Format: int32 */
+      topCandidateScore?: number | null;
+    };
+    ReconLedgerLine: {
+      /** @example 1100 */
+      accountCode?: string;
+      /** Format: int64 */
+      amountMinor?: number;
+      /** @enum {string} */
+      side?: "D" | "C";
+    };
+    ReconLedgerSide: {
+      /** Format: date-time */
+      effectiveAt?: string;
+      /** Format: uuid */
+      entryId?: string;
+      /** @enum {string} */
+      entryType?:
+        | "OPENING_BALANCE"
+        | "CAPTURE"
+        | "REFUND"
+        | "DISPUTE"
+        | "FEE_ADJUSTMENT"
+        | "PAYOUT"
+        | "PAYOUT_REVERSAL"
+        | "BANK_DEPOSIT"
+        | "BANK_FEE"
+        | "UNIDENTIFIED_RECEIPT"
+        | "WRITE_OFF"
+        | "REVERSAL";
+      /** Format: int64 */
+      fee?: number | null;
+      /**
+       * Format: int64
+       * @description Signed, as MockPay would show it; null for entry types L1 skips
+       */
+      gross?: number | null;
+      lines?: components["schemas"]["ReconLedgerLine"][];
+      /** Format: int64 */
+      net?: number | null;
+    };
+    ReconMatchCandidate: {
+      /** Format: int64 */
+      amountMinor?: number;
+      /** Format: date */
+      date?: string;
+      reasons?: string[];
+      ref?: string;
+      /** Format: int32 */
+      score?: number;
+    };
+    ReconProcessorSide: {
+      balanceTransactionId?: string;
+      /** @example charge */
+      category?: string;
+      /** Format: date-time */
+      createdAt?: string;
+      /** Format: int64 */
+      fee?: number;
+      /** Format: int64 */
+      gross?: number;
+      /** Format: int64 */
+      lineId?: number;
+      /** Format: int64 */
+      net?: number;
+      payoutId?: string | null;
+    };
+    ReconRuleAttempt: {
+      detail?: string;
+      /** @example FEE_DIFFERS */
+      result?: string;
+      /** @enum {string} */
+      rule?: "R1" | "R2" | "R3" | "R4" | "MANUAL";
+    };
+    ReconRunAccepted: {
+      /** @example mp_acct_7f3a9c21 */
+      processorAccountId?: string;
+      /**
+       * Format: uuid
+       * @description Poll GET /api/v1/recon/runs/{runId} until COMPLETED or FAILED
+       */
+      runId?: string;
+      /** @example fee-drift */
+      scenario?: string;
+      /** @enum {string} */
+      status?: "RUNNING" | "COMPLETED" | "FAILED";
+    };
+    ReconRunDetail: {
+      /** Format: int32 */
+      bankDaysDelivered?: number;
+      /** Format: int32 */
+      bankDaysTotal?: number | null;
+      bankFileName?: string | null;
+      /** @enum {string|null} */
+      bankFormat?: "BAI2" | "CSV" | null;
+      /** Format: date */
+      bankStatementAsOf?: string | null;
+      /** Format: date */
+      businessDate?: string;
+      failureDetail?: string | null;
+      /** Format: date-time */
+      finishedAt?: string | null;
+      /** Format: uuid */
+      id?: string;
+      /** Format: date-time */
+      preparedAt?: string | null;
+      preparedBy?: string | null;
+      processorAccountId?: string;
+      reconcilingItems?: components["schemas"]["ReconcilingItem"][];
+      reportSha256?: string | null;
+      /** Format: date-time */
+      reviewedAt?: string | null;
+      reviewedBy?: string | null;
+      scenario?: string | null;
+      settlementFileName?: string | null;
+      /** Format: date-time */
+      startedAt?: string;
+      stats?: {
+        [key: string]: number;
+      };
+      /** @enum {string} */
+      status?: "RUNNING" | "COMPLETED" | "FAILED";
+    };
+    ReconRunSummary: {
+      /** Format: date */
+      businessDate?: string;
+      /** Format: date-time */
+      finishedAt?: string | null;
+      /** Format: uuid */
+      id?: string;
+      processorAccountId?: string;
+      scenario?: string | null;
+      /** Format: date-time */
+      startedAt?: string;
+      /** @description Run figures, all integers (cents, counts or basis points) */
+      stats?: {
+        [key: string]: number;
+      };
+      /** @enum {string} */
+      status?: "RUNNING" | "COMPLETED" | "FAILED";
+    };
+    ReconScenario: {
+      description?: string;
+      /** @example fee-drift */
+      slug?: string;
+      title?: string;
+      watchFor?: string;
+    };
+    ReconcilingItem: {
+      /** Format: int64 */
+      amountMinor?: number;
+      /** Format: date */
+      expectedBy?: string | null;
+      /** @enum {string} */
+      kind?: "CAPTURED_AFTER_CUTOFF" | "IN_TRANSIT";
+      ref?: string;
     };
     ScenarioRun: {
       error?: string | null;
@@ -1658,6 +2184,433 @@ export interface operations {
       };
       /** @description Order not found */
       404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+    };
+  };
+  reconBreak: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The break */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ReconBreakDetail"];
+        };
+      };
+      /** @description Unknown break */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+    };
+  };
+  reconRuns: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Runs */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ReconRunSummary"][];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+    };
+  };
+  reconRun: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The run */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ReconRunDetail"];
+        };
+      };
+      /** @description Unknown run */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+    };
+  };
+  advanceBankDay: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Unique key for this request (8-128 characters, [A-Za-z0-9_-]); repeating it returns the same answer */
+        "Idempotency-Key": string;
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Delivered (or the replayed response) */
+      202: {
+        headers: {
+          /** @description The run */
+          Location?: unknown;
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ReconBankDayAdvanced"];
+        };
+      };
+      /** @description Unknown run */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description The run is still running, or has no further bank day */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Too many requests from this client (Retry-After) */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description The synthetic bank generator is off in this deployment */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+    };
+  };
+  reconRunBreaks: {
+    parameters: {
+      query?: {
+        status?:
+          | "OPEN"
+          | "IN_TRANSIT"
+          | "INVESTIGATING"
+          | "PENDING_APPROVAL"
+          | "RESOLVED"
+          | "AUTO_CLEARED"
+          | "WRITTEN_OFF";
+        type?:
+          | "MISSING_IN_LEDGER"
+          | "MISSING_AT_PROCESSOR"
+          | "AMOUNT_MISMATCH"
+          | "FEE_MISMATCH"
+          | "REFUND_NOT_BOOKED"
+          | "DISPUTE_NOT_BOOKED"
+          | "PAYOUT_REVERSAL_NOT_BOOKED"
+          | "DUPLICATE_SETTLEMENT_LINE"
+          | "PAYOUT_NETTING_DIFFERENCE"
+          | "PAYOUT_IN_TRANSIT"
+          | "PAYOUT_OVERDUE"
+          | "PAYOUT_AMOUNT_MISMATCH"
+          | "AMBIGUOUS_MATCH"
+          | "UNEXPECTED_BANK_CREDIT"
+          | "UNEXPECTED_BANK_DEBIT"
+          | "CLEARING_NOT_EXPLAINED"
+          | "CASH_VARIANCE"
+          | "SUSPENSE_AGED";
+        layer?: "L1" | "L2" | "L3";
+      };
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Breaks by id */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ReconBreakRow"][];
+        };
+      };
+      /** @description Unknown run */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+    };
+  };
+  reconBankFile: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The file */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "text/csv": string;
+          "text/plain": string;
+        };
+      };
+      /** @description Unknown run, or no bank statement yet */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+    };
+  };
+  reconSettlementFile: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The file */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "text/csv": string;
+        };
+      };
+      /** @description Unknown run, or no settlement file yet */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+    };
+  };
+  reconScenarios: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Every scenario */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ReconScenario"][];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+    };
+  };
+  startReconScenario: {
+    parameters: {
+      query?: {
+        /** @description Bank statement format; the deployment's default when omitted */
+        bankFormat?: "BAI2" | "CSV";
+      };
+      header: {
+        /** @description Unique key for this request (8-128 characters, [A-Za-z0-9_-]); repeating it returns the same answer */
+        "Idempotency-Key": string;
+      };
+      path: {
+        /** @description A slug from GET /api/v1/recon/scenarios, for example fee-drift */
+        slug: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Started (or the replayed response) */
+      202: {
+        headers: {
+          /** @description The run */
+          Location?: unknown;
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ReconRunAccepted"];
+        };
+      };
+      /** @description Unknown scenario */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Too many starts from this client (Retry-After) */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description The synthetic file generators are off in this deployment */
+      503: {
         headers: {
           [name: string]: unknown;
         };

@@ -48,7 +48,18 @@ public interface ReconRunStore {
 
     void createRun(ReconRun run);
 
-    /** Marks the run COMPLETED with its stats and the files it reconciled. A bank re-run completes it again. */
+    /** Who prepared and reviewed the run's report (ADR 0007, D10); all null until then. */
+    record Signoff(String preparedBy, Instant preparedAt, String reviewedBy, Instant reviewedAt, String reportSha256) {}
+
+    Optional<Signoff> findSignoff(UUID runId);
+
+    /** Adds or replaces these keys of the run's stats and keeps the others. */
+    void mergeStats(UUID runId, Map<String, Long> stats);
+
+    /**
+     * Marks the run COMPLETED with the files it reconciled, merging {@code stats} into its stats (keys not given are
+     * kept). A bank re-run completes it again.
+     */
     void complete(UUID runId, Map<String, Long> stats, UUID settlementFileId, UUID bankStatementId, Instant finishedAt);
 
     void fail(UUID runId, String detail, Instant finishedAt);

@@ -608,6 +608,32 @@ class ReconRunServiceTest {
     }
 
     @Test
+    @DisplayName("a re-run treats lines that repeat the previous statement (a correction or resend) as reconciled")
+    void rerunSkipsRepeatedLines() {
+        ReconRun completed = new ReconRun(
+                RUN, null, ACCT, DAY, RunStatus.COMPLETED, NOW, null, "recon", FILE, STATEMENT, Map.of(), null);
+        when(runs.findRun(RUN)).thenReturn(Optional.of(completed));
+        when(settlements.findFile(FILE)).thenReturn(Optional.of(new StoredSettlementFile(FILE, ACCT, DAY, NOW, 0)));
+        when(settlements.linesForFile(FILE)).thenReturn(List.of());
+        when(statements.findStatement(LATER))
+                .thenReturn(Optional.of(new StoredBankStatement(LATER, ACCT, "000123456789", DAY, NOW, 0, null)));
+        when(statements.lines(STATEMENT))
+                .thenReturn(List.of(bankLine(102, "142", Direction.CREDIT, 2500, DAY, null, "ACH CREDIT")));
+        BankStatementLine repeated = new BankStatementLine(
+                202L, 1, "142", Direction.CREDIT, 2500, DAY, "B102", null, "ACH CREDIT CORRECTED", List.of());
+        BankStatementLine changed = new BankStatementLine(
+                203L, 2, "142", Direction.CREDIT, 2600, DAY, "B102", null, "ACH CREDIT", List.of());
+        when(statements.lines(LATER)).thenReturn(List.of(repeated, changed));
+        when(invariants.evaluate(ACCT)).thenReturn(List.of());
+
+        service.rerunBankLayer(RUN, LATER);
+
+        assertThat(journal.findBySource("BANK_LINE", "202")).isEmpty();
+        assertThat(journal.findBySource("BANK_LINE", "203")).isPresent();
+        assertThat(ReconRunService.lineKey(repeated)).isEqualTo("B102|142|2500|2026-12-24");
+    }
+
+    @Test
     @DisplayName("a bank re-run that finds the lock taken is rejected and leaves the run alone")
     void rerunLockTaken() {
         when(runs.findRun(RUN)).thenReturn(Optional.of(run(RunStatus.COMPLETED, null)));

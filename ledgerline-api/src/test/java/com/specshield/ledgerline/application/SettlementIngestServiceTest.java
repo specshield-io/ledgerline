@@ -17,7 +17,6 @@ import static org.mockito.Mockito.when;
 
 import com.specshield.ledgerline.ReconSamples;
 import com.specshield.ledgerline.application.ProcessorSettlementSource.GeneratedSettlement;
-import com.specshield.ledgerline.application.ProcessorSettlementSource.ProcessorActivity;
 import com.specshield.ledgerline.application.ProcessorSettlementSource.SettlementRequest;
 import com.specshield.ledgerline.domain.Money;
 import com.specshield.ledgerline.domain.OrderIds;
@@ -29,6 +28,7 @@ import com.specshield.ledgerline.domain.ledger.JournalEntry;
 import com.specshield.ledgerline.domain.ledger.JournalLine;
 import com.specshield.ledgerline.domain.ledger.PostingRules;
 import com.specshield.ledgerline.domain.recon.PayoutStatus;
+import com.specshield.ledgerline.domain.recon.ProcessorActivity;
 import com.specshield.ledgerline.domain.recon.ReportingCategory;
 import com.specshield.ledgerline.domain.recon.SettlementFile;
 import com.specshield.ledgerline.domain.recon.SettlementPayout;

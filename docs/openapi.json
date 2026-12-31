@@ -32,6 +32,9 @@
     "description" : "About this deployment",
     "name" : "Meta"
   }, {
+    "description" : "Run a deterministic three-way reconciliation scenario (ledger, MockPay settlement file, bank statement) on a fresh synthetic processor account, then read its runs, breaks and files. Public; starts and bank-day advances are limited to 10 per minute per client. Amounts are cents (USD).",
+    "name" : "Reconciliation"
+  }, {
     "description" : "Create, read, pay and cancel orders",
     "name" : "Orders"
   } ],
@@ -1169,6 +1172,533 @@
         "tags" : [ "Orders" ]
       }
     },
+    "/api/v1/recon/breaks/{id}" : {
+      "get" : {
+        "operationId" : "reconBreak",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ReconBreakDetail"
+                }
+              }
+            },
+            "description" : "The break"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Unknown break"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Error"
+          }
+        },
+        "summary" : "One break with its ledger, processor and bank records, candidates, rules tried and history",
+        "tags" : [ "Reconciliation" ]
+      }
+    },
+    "/api/v1/recon/runs" : {
+      "get" : {
+        "operationId" : "reconRuns",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/ReconRunSummary"
+                  }
+                }
+              }
+            },
+            "description" : "Runs"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Error"
+          }
+        },
+        "summary" : "The latest 20 reconciliation runs, newest first",
+        "tags" : [ "Reconciliation" ]
+      }
+    },
+    "/api/v1/recon/runs/{id}" : {
+      "get" : {
+        "operationId" : "reconRun",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ReconRunDetail"
+                }
+              }
+            },
+            "description" : "The run"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Unknown run"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Error"
+          }
+        },
+        "summary" : "One reconciliation run with its files, bank days and reconciling items",
+        "tags" : [ "Reconciliation" ]
+      }
+    },
+    "/api/v1/recon/runs/{id}/advance-bank-day" : {
+      "post" : {
+        "description" : "A resent file is ignored as a duplicate; a correction supersedes the statement it corrects.",
+        "operationId" : "advanceBankDay",
+        "parameters" : [ {
+          "description" : "Unique key for this request (8-128 characters, [A-Za-z0-9_-]); repeating it returns the same answer",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 128,
+            "minLength" : 8,
+            "pattern" : "[A-Za-z0-9_-]+"
+          }
+        }, {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "202" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ReconBankDayAdvanced"
+                }
+              }
+            },
+            "description" : "Delivered (or the replayed response)",
+            "headers" : {
+              "Location" : {
+                "description" : "The run",
+                "style" : "simple"
+              }
+            }
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Unknown run"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "The run is still running, or has no further bank day"
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Too many requests from this client (Retry-After)"
+          },
+          "503" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "The synthetic bank generator is off in this deployment"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Error"
+          }
+        },
+        "summary" : "Deliver the scenario's next bank statement and reconcile the bank layer again",
+        "tags" : [ "Reconciliation" ]
+      }
+    },
+    "/api/v1/recon/runs/{id}/breaks" : {
+      "get" : {
+        "operationId" : "reconRunBreaks",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "query",
+          "name" : "status",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "OPEN", "IN_TRANSIT", "INVESTIGATING", "PENDING_APPROVAL", "RESOLVED", "AUTO_CLEARED", "WRITTEN_OFF" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "type",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "MISSING_IN_LEDGER", "MISSING_AT_PROCESSOR", "AMOUNT_MISMATCH", "FEE_MISMATCH", "REFUND_NOT_BOOKED", "DISPUTE_NOT_BOOKED", "PAYOUT_REVERSAL_NOT_BOOKED", "DUPLICATE_SETTLEMENT_LINE", "PAYOUT_NETTING_DIFFERENCE", "PAYOUT_IN_TRANSIT", "PAYOUT_OVERDUE", "PAYOUT_AMOUNT_MISMATCH", "AMBIGUOUS_MATCH", "UNEXPECTED_BANK_CREDIT", "UNEXPECTED_BANK_DEBIT", "CLEARING_NOT_EXPLAINED", "CASH_VARIANCE", "SUSPENSE_AGED" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "layer",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "L1", "L2", "L3" ]
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/ReconBreakRow"
+                  }
+                }
+              }
+            },
+            "description" : "Breaks by id"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Unknown run"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Error"
+          }
+        },
+        "summary" : "The run's breaks, with age, aging bucket and SLA",
+        "tags" : [ "Reconciliation" ]
+      }
+    },
+    "/api/v1/recon/runs/{id}/files/bank" : {
+      "get" : {
+        "operationId" : "reconBankFile",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "text/csv" : {
+                "schema" : {
+                  "type" : "string"
+                }
+              },
+              "text/plain" : {
+                "schema" : {
+                  "type" : "string"
+                }
+              }
+            },
+            "description" : "The file"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Unknown run, or no bank statement yet"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Error"
+          }
+        },
+        "summary" : "The run's current bank statement (BAI2 as text/plain, or CSV), as received",
+        "tags" : [ "Reconciliation" ]
+      }
+    },
+    "/api/v1/recon/runs/{id}/files/settlement" : {
+      "get" : {
+        "operationId" : "reconSettlementFile",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "text/csv" : {
+                "schema" : {
+                  "type" : "string"
+                }
+              }
+            },
+            "description" : "The file"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Unknown run, or no settlement file yet"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Error"
+          }
+        },
+        "summary" : "The run's MockPay itemized settlement CSV, as received",
+        "tags" : [ "Reconciliation" ]
+      }
+    },
+    "/api/v1/recon/scenarios" : {
+      "get" : {
+        "operationId" : "reconScenarios",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/ReconScenario"
+                  }
+                }
+              }
+            },
+            "description" : "Every scenario"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Error"
+          }
+        },
+        "summary" : "List the reconciliation scenarios",
+        "tags" : [ "Reconciliation" ]
+      }
+    },
+    "/api/v1/recon/scenarios/{slug}" : {
+      "post" : {
+        "description" : "Seeds the scenario's synthetic day on a fresh processor account, generates and ingests its MockPay settlement file and first bank statement, and reconciles them. Returns at once; the run continues in the background.",
+        "operationId" : "startReconScenario",
+        "parameters" : [ {
+          "description" : "Unique key for this request (8-128 characters, [A-Za-z0-9_-]); repeating it returns the same answer",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 128,
+            "minLength" : 8,
+            "pattern" : "[A-Za-z0-9_-]+"
+          }
+        }, {
+          "description" : "A slug from GET /api/v1/recon/scenarios, for example fee-drift",
+          "in" : "path",
+          "name" : "slug",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "description" : "Bank statement format; the deployment's default when omitted",
+          "in" : "query",
+          "name" : "bankFormat",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "BAI2", "CSV" ]
+          }
+        } ],
+        "responses" : {
+          "202" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ReconRunAccepted"
+                }
+              }
+            },
+            "description" : "Started (or the replayed response)",
+            "headers" : {
+              "Location" : {
+                "description" : "The run",
+                "style" : "simple"
+              }
+            }
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Unknown scenario"
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Too many starts from this client (Retry-After)"
+          },
+          "503" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "The synthetic file generators are off in this deployment"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Error"
+          }
+        },
+        "summary" : "Start a reconciliation scenario",
+        "tags" : [ "Reconciliation" ]
+      }
+    },
     "/api/v1/stats" : {
       "get" : {
         "operationId" : "stats",
@@ -1792,6 +2322,627 @@
           }
         },
         "required" : [ "type", "title", "status", "detail", "instance" ]
+      },
+      "ReconBankDayAdvanced" : {
+        "type" : "object",
+        "properties" : {
+          "bankDaysDelivered" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "outcome" : {
+            "type" : "string",
+            "description" : "DUPLICATE when the bank resent a file already received",
+            "enum" : [ "INGESTED", "DUPLICATE" ]
+          },
+          "runId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "statementId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }
+      },
+      "ReconBankSide" : {
+        "type" : "object",
+        "properties" : {
+          "amount" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Positive cents; the direction gives the sign"
+          },
+          "bankRef" : {
+            "type" : "string"
+          },
+          "customerRef" : {
+            "type" : [ "string", "null" ]
+          },
+          "direction" : {
+            "type" : "string",
+            "enum" : [ "CREDIT", "DEBIT" ]
+          },
+          "lineId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "text" : {
+            "type" : "string"
+          },
+          "typeCode" : {
+            "type" : "string",
+            "example" : "165"
+          },
+          "valueDate" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }
+      },
+      "ReconBreakDetail" : {
+        "type" : "object",
+        "properties" : {
+          "actualMinor" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64"
+          },
+          "ageBusinessDays" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "agingBucket" : {
+            "type" : "string",
+            "enum" : [ "0-1", "2-3", "4-7", "8-30", ">30" ]
+          },
+          "allowedResolutionCodes" : {
+            "type" : "array",
+            "description" : "Resolution codes an operator may propose for this break (empty for now)",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "MATCHED_MANUALLY", "MATCHED_LATE", "BOOKED_ADJUSTMENT", "WRITE_OFF", "PSP_ERROR_CLAIMED", "BANK_ERROR_CLAIMED", "DUPLICATE_IGNORED" ]
+            }
+          },
+          "amountMinor" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "bankSide" : {
+            "type" : "null",
+            "$ref" : "#/components/schemas/ReconBankSide"
+          },
+          "breakType" : {
+            "type" : "string",
+            "enum" : [ "MISSING_IN_LEDGER", "MISSING_AT_PROCESSOR", "AMOUNT_MISMATCH", "FEE_MISMATCH", "REFUND_NOT_BOOKED", "DISPUTE_NOT_BOOKED", "PAYOUT_REVERSAL_NOT_BOOKED", "DUPLICATE_SETTLEMENT_LINE", "PAYOUT_NETTING_DIFFERENCE", "PAYOUT_IN_TRANSIT", "PAYOUT_OVERDUE", "PAYOUT_AMOUNT_MISMATCH", "AMBIGUOUS_MATCH", "UNEXPECTED_BANK_CREDIT", "UNEXPECTED_BANK_DEBIT", "CLEARING_NOT_EXPLAINED", "CASH_VARIANCE", "SUSPENSE_AGED" ]
+          },
+          "candidates" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ReconMatchCandidate"
+            }
+          },
+          "events" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ReconBreakEvent"
+            }
+          },
+          "expectedBy" : {
+            "type" : [ "string", "null" ],
+            "format" : "date"
+          },
+          "expectedMinor" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64"
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "layer" : {
+            "type" : "string",
+            "enum" : [ "L1", "L2", "L3" ]
+          },
+          "ledgerEffects" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "integer",
+              "format" : "int64"
+            }
+          },
+          "ledgerSide" : {
+            "type" : "null",
+            "$ref" : "#/components/schemas/ReconLedgerSide"
+          },
+          "openedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "orderId" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid"
+          },
+          "ownerTeam" : {
+            "type" : "string",
+            "enum" : [ "PAYMENTS_OPS", "ENGINEERING", "ACCOUNTING", "RISK" ]
+          },
+          "paymentId" : {
+            "type" : [ "string", "null" ]
+          },
+          "payoutId" : {
+            "type" : [ "string", "null" ]
+          },
+          "processorSide" : {
+            "type" : "null",
+            "$ref" : "#/components/schemas/ReconProcessorSide"
+          },
+          "resolutionCode" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "MATCHED_MANUALLY", "MATCHED_LATE", "BOOKED_ADJUSTMENT", "WRITE_OFF", "PSP_ERROR_CLAIMED", "BANK_ERROR_CLAIMED", "DUPLICATE_IGNORED" ]
+          },
+          "rulesTried" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ReconRuleAttempt"
+            }
+          },
+          "severity" : {
+            "type" : "string",
+            "enum" : [ "SEV1", "SEV2", "SEV3", "SEV4" ]
+          },
+          "slaBreached" : {
+            "type" : "boolean"
+          },
+          "slaDueAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "OPEN", "IN_TRANSIT", "INVESTIGATING", "PENDING_APPROVAL", "RESOLVED", "AUTO_CLEARED", "WRITTEN_OFF" ]
+          },
+          "suggestedAction" : {
+            "type" : [ "string", "null" ]
+          },
+          "topCandidateScore" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          }
+        }
+      },
+      "ReconBreakEvent" : {
+        "type" : "object",
+        "properties" : {
+          "actor" : {
+            "type" : "string"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "event" : {
+            "type" : "string",
+            "example" : "OPENED"
+          },
+          "fromStatus" : {
+            "type" : [ "string", "null" ]
+          },
+          "note" : {
+            "type" : [ "string", "null" ]
+          },
+          "toStatus" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ReconBreakRow" : {
+        "type" : "object",
+        "properties" : {
+          "actualMinor" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64"
+          },
+          "ageBusinessDays" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "agingBucket" : {
+            "type" : "string",
+            "enum" : [ "0-1", "2-3", "4-7", "8-30", ">30" ]
+          },
+          "amountMinor" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "abs(actual - expected), or abs of the side that is known"
+          },
+          "breakType" : {
+            "type" : "string",
+            "enum" : [ "MISSING_IN_LEDGER", "MISSING_AT_PROCESSOR", "AMOUNT_MISMATCH", "FEE_MISMATCH", "REFUND_NOT_BOOKED", "DISPUTE_NOT_BOOKED", "PAYOUT_REVERSAL_NOT_BOOKED", "DUPLICATE_SETTLEMENT_LINE", "PAYOUT_NETTING_DIFFERENCE", "PAYOUT_IN_TRANSIT", "PAYOUT_OVERDUE", "PAYOUT_AMOUNT_MISMATCH", "AMBIGUOUS_MATCH", "UNEXPECTED_BANK_CREDIT", "UNEXPECTED_BANK_DEBIT", "CLEARING_NOT_EXPLAINED", "CASH_VARIANCE", "SUSPENSE_AGED" ]
+          },
+          "expectedBy" : {
+            "type" : [ "string", "null" ],
+            "format" : "date"
+          },
+          "expectedMinor" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64"
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "layer" : {
+            "type" : "string",
+            "enum" : [ "L1", "L2", "L3" ]
+          },
+          "ledgerEffects" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "integer",
+              "format" : "int64"
+            },
+            "description" : "Signed, debit-positive cents by clearing account code that booking the fix moves"
+          },
+          "openedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "orderId" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid"
+          },
+          "ownerTeam" : {
+            "type" : "string",
+            "enum" : [ "PAYMENTS_OPS", "ENGINEERING", "ACCOUNTING", "RISK" ]
+          },
+          "paymentId" : {
+            "type" : [ "string", "null" ]
+          },
+          "payoutId" : {
+            "type" : [ "string", "null" ]
+          },
+          "resolutionCode" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "MATCHED_MANUALLY", "MATCHED_LATE", "BOOKED_ADJUSTMENT", "WRITE_OFF", "PSP_ERROR_CLAIMED", "BANK_ERROR_CLAIMED", "DUPLICATE_IGNORED" ]
+          },
+          "severity" : {
+            "type" : "string",
+            "enum" : [ "SEV1", "SEV2", "SEV3", "SEV4" ]
+          },
+          "slaBreached" : {
+            "type" : "boolean"
+          },
+          "slaDueAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "OPEN", "IN_TRANSIT", "INVESTIGATING", "PENDING_APPROVAL", "RESOLVED", "AUTO_CLEARED", "WRITTEN_OFF" ]
+          },
+          "suggestedAction" : {
+            "type" : [ "string", "null" ]
+          },
+          "topCandidateScore" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          }
+        }
+      },
+      "ReconLedgerLine" : {
+        "type" : "object",
+        "properties" : {
+          "accountCode" : {
+            "type" : "string",
+            "example" : "1100"
+          },
+          "amountMinor" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "side" : {
+            "type" : "string",
+            "enum" : [ "D", "C" ]
+          }
+        }
+      },
+      "ReconLedgerSide" : {
+        "type" : "object",
+        "properties" : {
+          "effectiveAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "entryId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "entryType" : {
+            "type" : "string",
+            "enum" : [ "OPENING_BALANCE", "CAPTURE", "REFUND", "DISPUTE", "FEE_ADJUSTMENT", "PAYOUT", "PAYOUT_REVERSAL", "BANK_DEPOSIT", "BANK_FEE", "UNIDENTIFIED_RECEIPT", "WRITE_OFF", "REVERSAL" ]
+          },
+          "fee" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64"
+          },
+          "gross" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64",
+            "description" : "Signed, as MockPay would show it; null for entry types L1 skips"
+          },
+          "lines" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ReconLedgerLine"
+            }
+          },
+          "net" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64"
+          }
+        }
+      },
+      "ReconMatchCandidate" : {
+        "type" : "object",
+        "properties" : {
+          "amountMinor" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "date" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "reasons" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "ref" : {
+            "type" : "string"
+          },
+          "score" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "ReconProcessorSide" : {
+        "type" : "object",
+        "properties" : {
+          "balanceTransactionId" : {
+            "type" : "string"
+          },
+          "category" : {
+            "type" : "string",
+            "example" : "charge"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "fee" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "gross" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "lineId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "net" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "payoutId" : {
+            "type" : [ "string", "null" ]
+          }
+        }
+      },
+      "ReconRuleAttempt" : {
+        "type" : "object",
+        "properties" : {
+          "detail" : {
+            "type" : "string"
+          },
+          "result" : {
+            "type" : "string",
+            "example" : "FEE_DIFFERS"
+          },
+          "rule" : {
+            "type" : "string",
+            "enum" : [ "R1", "R2", "R3", "R4", "MANUAL" ]
+          }
+        }
+      },
+      "ReconRunAccepted" : {
+        "type" : "object",
+        "properties" : {
+          "processorAccountId" : {
+            "type" : "string",
+            "example" : "mp_acct_7f3a9c21"
+          },
+          "runId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "Poll GET /api/v1/recon/runs/{runId} until COMPLETED or FAILED"
+          },
+          "scenario" : {
+            "type" : "string",
+            "example" : "fee-drift"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "RUNNING", "COMPLETED", "FAILED" ]
+          }
+        }
+      },
+      "ReconRunDetail" : {
+        "type" : "object",
+        "properties" : {
+          "bankDaysDelivered" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "bankDaysTotal" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "bankFileName" : {
+            "type" : [ "string", "null" ]
+          },
+          "bankFormat" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "BAI2", "CSV" ]
+          },
+          "bankStatementAsOf" : {
+            "type" : [ "string", "null" ],
+            "format" : "date"
+          },
+          "businessDate" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "failureDetail" : {
+            "type" : [ "string", "null" ]
+          },
+          "finishedAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "preparedAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "preparedBy" : {
+            "type" : [ "string", "null" ]
+          },
+          "processorAccountId" : {
+            "type" : "string"
+          },
+          "reconcilingItems" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ReconcilingItem"
+            }
+          },
+          "reportSha256" : {
+            "type" : [ "string", "null" ]
+          },
+          "reviewedAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "reviewedBy" : {
+            "type" : [ "string", "null" ]
+          },
+          "scenario" : {
+            "type" : [ "string", "null" ]
+          },
+          "settlementFileName" : {
+            "type" : [ "string", "null" ]
+          },
+          "startedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "stats" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "integer",
+              "format" : "int64"
+            }
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "RUNNING", "COMPLETED", "FAILED" ]
+          }
+        }
+      },
+      "ReconRunSummary" : {
+        "type" : "object",
+        "properties" : {
+          "businessDate" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "finishedAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "processorAccountId" : {
+            "type" : "string"
+          },
+          "scenario" : {
+            "type" : [ "string", "null" ]
+          },
+          "startedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "stats" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "integer",
+              "format" : "int64"
+            },
+            "description" : "Run figures, all integers (cents, counts or basis points)"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "RUNNING", "COMPLETED", "FAILED" ]
+          }
+        }
+      },
+      "ReconScenario" : {
+        "type" : "object",
+        "properties" : {
+          "description" : {
+            "type" : "string"
+          },
+          "slug" : {
+            "type" : "string",
+            "example" : "fee-drift"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "watchFor" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ReconcilingItem" : {
+        "type" : "object",
+        "properties" : {
+          "amountMinor" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "expectedBy" : {
+            "type" : [ "string", "null" ],
+            "format" : "date"
+          },
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "CAPTURED_AFTER_CUTOFF", "IN_TRANSIT" ]
+          },
+          "ref" : {
+            "type" : "string"
+          }
+        }
       },
       "ScenarioRun" : {
         "type" : "object",

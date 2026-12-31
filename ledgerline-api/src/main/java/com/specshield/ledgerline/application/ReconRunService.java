@@ -254,6 +254,11 @@ public class ReconRunService {
         List<BankStatementLine> bankLines = statements.lines(newStatementId);
         List<LedgerItem> items = LedgerItems.from(journal.findByProcessorAccount(account));
         List<MatchResult> before = runs.findMatches(run.id());
+        Set<Long> consumed = before.stream()
+                .map(MatchResult::bankLineId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toCollection(HashSet::new));
+        consumed.addAll(repeatedLines(run.bankStatementId(), bankLines));
 
         ReconOutcome outcome = ReconMatcher.matchBankLayer(new ReconInput(
                 account,
@@ -264,10 +269,7 @@ public class ReconRunService {
                 payouts,
                 bankLines,
                 bankMatchedPayouts(before),
-                before.stream()
-                        .map(MatchResult::bankLineId)
-                        .filter(Objects::nonNull)
-                        .collect(Collectors.toSet()),
+                consumed,
                 calendar,
                 policy()));
 
@@ -336,7 +338,45 @@ public class ReconRunService {
         completed(run, stats, true);
     }
 
+    /** How many of a scenario's bank days the run has received, kept in its stats. */
+    public static final String BANK_DAYS_DELIVERED = "bankDaysDelivered";
+
+    @Transactional
+    public void recordBankDaysDelivered(UUID runId, int delivered) {
+        runs.mergeStats(runId, Map.of(BANK_DAYS_DELIVERED, (long) delivered));
+    }
+
+    /**
+     * Records a run as FAILED when its preparation (seeding, generating or ingesting files) fails before
+     * {@link #execute} could; the detail is at most 500 characters.
+     */
+    public void markFailed(UUID runId, RuntimeException cause) {
+        fail(runs.findRun(runId).orElseThrow(() -> new ReconRunNotFoundException(runId)), cause);
+    }
+
     // ---- helpers ----------------------------------------------------------------------------------------------
+
+    /**
+     * Lines of the new statement that repeat a line of the run's previous statement (same bank reference, type code,
+     * amount and value date). A corrected or resent statement reports the same transactions again; they were
+     * reconciled with the previous statement and are not matched or broken a second time.
+     */
+    private Set<Long> repeatedLines(UUID previousStatementId, List<BankStatementLine> lines) {
+        if (previousStatementId == null) {
+            return Set.of();
+        }
+        Set<String> seen = statements.lines(previousStatementId).stream()
+                .map(ReconRunService::lineKey)
+                .collect(Collectors.toSet());
+        return lines.stream()
+                .filter(l -> seen.contains(lineKey(l)))
+                .map(BankStatementLine::id)
+                .collect(Collectors.toSet());
+    }
+
+    static String lineKey(BankStatementLine line) {
+        return line.bankRef() + "|" + line.typeCode() + "|" + line.amountMinor() + "|" + line.valueDate();
+    }
 
     private <T> T locked(String processorAccountId, Supplier<T> work) {
         LockConfiguration lock = new LockConfiguration(

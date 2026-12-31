@@ -9,10 +9,10 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.specshield.ledgerline.ReconSamples;
 import com.specshield.ledgerline.application.ProcessorSettlementSource.GeneratedSettlement;
-import com.specshield.ledgerline.application.ProcessorSettlementSource.PayoutPlan;
-import com.specshield.ledgerline.application.ProcessorSettlementSource.ProcessorActivity;
 import com.specshield.ledgerline.application.ProcessorSettlementSource.SettlementRequest;
 import com.specshield.ledgerline.domain.recon.MockPaySettlementCsv;
+import com.specshield.ledgerline.domain.recon.PayoutPlan;
+import com.specshield.ledgerline.domain.recon.ProcessorActivity;
 import com.specshield.ledgerline.domain.recon.ReportingCategory;
 import com.specshield.ledgerline.domain.recon.SettlementFile;
 import com.specshield.ledgerline.domain.recon.SettlementLine;

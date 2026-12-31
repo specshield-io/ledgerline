@@ -4,8 +4,15 @@ import com.specshield.ledgerline.application.OrderNotFoundException;
 import com.specshield.ledgerline.application.OrderService;
 import com.specshield.ledgerline.application.OutboxMessageNotFoundException;
 import com.specshield.ledgerline.application.OutboxMessageNotReplayableException;
+import com.specshield.ledgerline.application.ReconBankDayUnavailableException;
+import com.specshield.ledgerline.application.ReconBreakNotFoundException;
+import com.specshield.ledgerline.application.ReconFileNotFoundException;
+import com.specshield.ledgerline.application.ReconRunInProgressException;
+import com.specshield.ledgerline.application.ReconRunNotFoundException;
+import com.specshield.ledgerline.application.ReconUnavailableException;
 import com.specshield.ledgerline.chaos.ChaosExceptions;
 import com.specshield.ledgerline.domain.IllegalTransitionException;
+import com.specshield.ledgerline.domain.recon.UnknownReconScenarioException;
 import jakarta.servlet.http.HttpServletRequest;
 import java.net.URI;
 import java.util.ArrayList;
@@ -83,6 +90,73 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
                 "Scenario unavailable",
                 e.getMessage(),
                 request);
+    }
+
+    @ExceptionHandler(ReconUnavailableException.class)
+    ResponseEntity<ProblemDetail> reconUnavailable(ReconUnavailableException e, HttpServletRequest request) {
+        return respond(
+                HttpStatus.SERVICE_UNAVAILABLE,
+                ProblemTypes.RECON_UNAVAILABLE,
+                "Reconciliation unavailable",
+                e.getMessage(),
+                request);
+    }
+
+    @ExceptionHandler(UnknownReconScenarioException.class)
+    ResponseEntity<ProblemDetail> reconScenarioNotFound(UnknownReconScenarioException e, HttpServletRequest request) {
+        return respond(
+                HttpStatus.NOT_FOUND,
+                ProblemTypes.RECON_SCENARIO_NOT_FOUND,
+                "Reconciliation scenario not found",
+                e.getMessage(),
+                request);
+    }
+
+    @ExceptionHandler(ReconRunNotFoundException.class)
+    ResponseEntity<ProblemDetail> reconRunNotFound(ReconRunNotFoundException e, HttpServletRequest request) {
+        return respond(
+                HttpStatus.NOT_FOUND,
+                ProblemTypes.RECON_RUN_NOT_FOUND,
+                "Reconciliation run not found",
+                e.getMessage(),
+                request);
+    }
+
+    @ExceptionHandler(ReconRunInProgressException.class)
+    ResponseEntity<ProblemDetail> reconRunInProgress(ReconRunInProgressException e, HttpServletRequest request) {
+        return respond(
+                HttpStatus.CONFLICT,
+                ProblemTypes.RECON_RUN_IN_PROGRESS,
+                "Reconciliation run in progress",
+                e.getMessage(),
+                request);
+    }
+
+    @ExceptionHandler(ReconBreakNotFoundException.class)
+    ResponseEntity<ProblemDetail> reconBreakNotFound(ReconBreakNotFoundException e, HttpServletRequest request) {
+        return respond(
+                HttpStatus.NOT_FOUND,
+                ProblemTypes.RECON_BREAK_NOT_FOUND,
+                "Reconciliation break not found",
+                e.getMessage(),
+                request);
+    }
+
+    @ExceptionHandler(ReconBankDayUnavailableException.class)
+    ResponseEntity<ProblemDetail> reconBankDayUnavailable(
+            ReconBankDayUnavailableException e, HttpServletRequest request) {
+        return respond(
+                HttpStatus.CONFLICT,
+                ProblemTypes.RECON_BANK_DAY_UNAVAILABLE,
+                "No further bank day",
+                e.getMessage(),
+                request);
+    }
+
+    /** A run that has no such file yet: the generic not-found problem, as for an unknown path. */
+    @ExceptionHandler(ReconFileNotFoundException.class)
+    ResponseEntity<ProblemDetail> reconFileNotFound(ReconFileNotFoundException e, HttpServletRequest request) {
+        return respond(HttpStatus.NOT_FOUND, ProblemTypes.NOT_FOUND, "File not found", e.getMessage(), request);
     }
 
     @ExceptionHandler(DemoAdminController.ResetInProgressException.class)

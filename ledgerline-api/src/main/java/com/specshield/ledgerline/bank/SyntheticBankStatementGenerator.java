@@ -3,6 +3,7 @@ package com.specshield.ledgerline.bank;
 import com.specshield.ledgerline.application.BankStatementSource;
 import com.specshield.ledgerline.domain.recon.Bai2Options;
 import com.specshield.ledgerline.domain.recon.Bai2Writer;
+import com.specshield.ledgerline.domain.recon.BankActivity;
 import com.specshield.ledgerline.domain.recon.BankCsvWriter;
 import com.specshield.ledgerline.domain.recon.BankFormat;
 import com.specshield.ledgerline.domain.recon.BankStatement;

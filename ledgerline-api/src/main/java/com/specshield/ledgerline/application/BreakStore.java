@@ -74,6 +74,12 @@ public interface BreakStore {
 
     Optional<StoredBreak> findById(long id);
 
+    /** One entry of a break's history. */
+    record BreakEvent(String event, String fromStatus, String toStatus, String actor, String note, Instant createdAt) {}
+
+    /** The break's history, oldest first. */
+    List<BreakEvent> events(long breakId);
+
     /**
      * The ledger effects of the account's breaks, summed per account code: breaks in an open status, and RESOLVED
      * breaks closed as a PSP or bank claim, which stay reconciling items until the money is recovered.

@@ -6,10 +6,10 @@ import static com.specshield.ledgerline.ReconSamples.DAY;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.specshield.ledgerline.ReconSamples;
-import com.specshield.ledgerline.application.BankStatementSource.BankActivity;
 import com.specshield.ledgerline.application.BankStatementSource.BankStatementRequest;
 import com.specshield.ledgerline.application.BankStatementSource.GeneratedBankStatement;
 import com.specshield.ledgerline.domain.recon.Bai2Parser;
+import com.specshield.ledgerline.domain.recon.BankActivity;
 import com.specshield.ledgerline.domain.recon.BankFormat;
 import com.specshield.ledgerline.domain.recon.BankStatement;
 import java.time.LocalDate;

@@ -23,6 +23,14 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class JdbcSettlementStore implements SettlementStore {
 
+    private static final String LINE_SELECT = """
+            SELECT l.id, l.line_no, l.balance_transaction_id, l.payout_id, p.effective_at, l.reporting_category,
+                l.payment_id, l.order_id, l.gross_minor, l.fee_minor, l.net_minor, l.created_at, l.available_on,
+                l.description, CASE WHEN l.reporting_category = 'payout' THEN p.trace_id END AS trace_id,
+                l.related_payout_id
+            FROM settlement_lines l
+            LEFT JOIN settlement_payouts p ON p.payout_id = l.payout_id""";
+
     private static final String PAYOUT_COLUMNS = """
             payout_id, effective_at, expected_arrival_date, amount_minor, status, trace_id, reference_token,
             descriptor""";
@@ -135,6 +143,22 @@ public class JdbcSettlementStore implements SettlementStore {
                     .update();
         }
         return id;
+    }
+
+    @Override
+    public Optional<RawFile> rawFile(UUID fileId) {
+        return jdbc.sql("SELECT file_name, raw_content FROM settlement_files WHERE id = :id")
+                .param("id", fileId)
+                .query((rs, n) -> new RawFile(rs.getString("file_name"), rs.getString("raw_content")))
+                .optional();
+    }
+
+    @Override
+    public Optional<SettlementLine> findLine(long lineId) {
+        return jdbc.sql(LINE_SELECT + " WHERE l.id = :id")
+                .param("id", lineId)
+                .query(JdbcSettlementStore::mapLine)
+                .optional();
     }
 
     /** The payout's effective time and, on its payout row, its trace id come from settlement_payouts. */

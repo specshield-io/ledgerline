@@ -18,6 +18,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Settlement and bank-statement source tables (V8) and synthetic MockPay CSV, BAI2 and bank CSV codecs with control-total validation.
 - Gated MockPay settlement-file and synthetic bank-statement generators with idempotent, control-total-validated ingestion.
 - Deterministic three-way matching engine (R1-R4) with typed breaks, ledger effects and persisted runs (V9).
+- Thirteen deterministic three-way reconciliation scenarios and the public /api/v1/recon API.
 - H3, DNS, monitoring, alerts and cost caps (`docs/dns-monitoring-alerts.md`):
   - `infra/dns`: the Cloudflare zone as Terraform. It covers `www` on Pages, the proxied apex record (the redirect rule
     stays in the dashboard), the `*.labs` hosts (DNS only), the ACM validation record, `status` (once the status page

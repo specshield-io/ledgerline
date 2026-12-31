@@ -352,6 +352,25 @@ class ReconMatcherTest {
         }
 
         @Test
+        @DisplayName("a capture after the cutoff that MockPay lists as unsettled matches and is a reconciling item")
+        void unsettledAfterCutoff() {
+            MatcherData d = MatcherData.clean();
+            d.ledger.add(MatcherData.capture(39, payment(9), "2026-12-23T22:15:00Z", 1000, 59));
+            d.lines.add(d.line(9, ReportingCategory.CHARGE, payment(9), null, 1000, 59, "2026-12-23T22:15:00Z"));
+            d.ledger.add(MatcherData.capture(38, payment(8), "2026-12-23T21:00:00Z", 2000, 88));
+            d.lines.add(d.line(8, ReportingCategory.CHARGE, payment(8), null, 2000, 88, "2026-12-23T21:00:00Z"));
+
+            ReconOutcome out = d.match();
+
+            assertThat(out.breaks()).isEmpty();
+            assertThat(out.matches())
+                    .anySatisfy(m -> assertThat(m.journalEntryId()).isEqualTo(entry(39)));
+            assertThat(out.reconcilingItems())
+                    .containsExactly(new ReconcilingItem(
+                            "CAPTURED_AFTER_CUTOFF", payment(9), 941, LocalDate.parse("2026-12-28")));
+        }
+
+        @Test
         @DisplayName("unmatched disputes and payout reversals in the journal are not MISSING_AT_PROCESSOR")
         void onlyCapturesAndRefundsAreMissingAtProcessor() {
             MatcherData d = MatcherData.clean();
