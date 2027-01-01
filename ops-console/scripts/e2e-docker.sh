@@ -14,7 +14,7 @@ cd "$(dirname "$0")/.."
 # node_modules lives in a named volume: the image is Linux, the host may not be.
 exec docker run --rm --init --ipc=host \
   --network "$NETWORK" \
-  -e E2E_BASE_URL="$BASE_URL" -e E2E_ADMIN_USER -e E2E_ADMIN_PASSWORD -e E2E_CHECKER_USER -e E2E_CHECKER_PASSWORD -e CI \
+  -e E2E_BASE_URL="$BASE_URL" -e E2E_ADMIN_USER -e E2E_ADMIN_PASSWORD -e E2E_CHECKER_USER -e E2E_CHECKER_PASSWORD -e E2E_RECON_SCREENSHOTS -e CI \
   -v "$PWD":/work -v ledgerline-e2e-node-modules:/work/node_modules -w /work \
   "$IMAGE" \
   bash -c 'npm ci --no-audit --no-fund --loglevel=error && npx playwright test "$@"' bash "$@"

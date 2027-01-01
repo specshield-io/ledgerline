@@ -285,6 +285,72 @@ The demo data is 25 synthetic orders (`demo-1001` to `demo-1025`) across every s
 A reset deletes every order and its inbox, audit and outbox rows, then reseeds. It does not reset the in-memory
 metric counters (`/api/v1/stats` counts since the instance started).
 
+## Reconciliation operations
+
+Three-way reconciliation ([reference](reference.md#ledger-and-reconciliation)) runs on demand: a scenario start or
+**Advance bank day** in the console, or the matching `POST`s under `/api/v1/recon`. All data is synthetic.
+
+### A run stays `RUNNING`
+
+Runs of one processor account are serialised by the ShedLock lock `recon-run-<account>`, held for at most 2 minutes
+(`lockAtMostFor`). A run normally finishes in seconds; a run that is still `RUNNING` means its work is executing or
+the instance died while holding the lock.
+
+1. Look at the lock (read only):
+
+   ```sql
+   SELECT name, lock_until, locked_at, locked_by FROM shedlock WHERE name LIKE 'recon-run-%';
+   ```
+
+2. If `lock_until` is in the future, wait until it passes. A new run of that account is refused meanwhile with
+   `409 recon-run-in-progress`.
+3. After `lock_until`, start the scenario again or advance the bank day; the next run takes the lock. A run that
+   failed has a `RECON_RUN_FAILED` audit row and a `failureDetail` (`GET /api/v1/recon/runs/{id}`).
+
+**Never delete rows from or truncate `shedlock`.** The same table holds the demo-reset lock `demo-data`; removing a
+row lets two instances run the same job at once.
+
+### An ingest is rejected
+
+A settlement file or statement that does not parse or add up is rejected, nothing is stored, and the run ends
+`FAILED` with the reason in `failureDetail`. BAI2 reasons (`Bai2ValidationException.Reason`), with the 1-based record:
+
+| Reason | Meaning |
+|---|---|
+| `CONTROL_TOTAL_MISMATCH_49` / `_98` / `_99` | The account, group or file trailer's control total is not the sum of the 03 and 16 amounts |
+| `RECORD_COUNT_MISMATCH_49` / `_98` / `_99` | The trailer's record count is wrong |
+| `SUMMARY_MISMATCH_100` / `_400` | The 03 total credits or debits (or their counts) do not match the 16 records |
+| `BALANCE_IDENTITY_FAILED` | Opening + credits − debits is not the closing ledger balance |
+| `MULTI_ACCOUNT_UNSUPPORTED` | More than one account or group; the demo reads one |
+| `UNKNOWN_RECORD`, `MALFORMED_RECORD` | A record type outside 01, 02, 03, 16, 88, 49, 98, 99, or a field that does not parse (including a currency other than USD) |
+
+A MockPay file is rejected when its header is not the documented one, a currency is not `usd`, or the balance summary
+does not satisfy starting + activity − payouts = ending. The sender fixes the file; nothing needs cleaning up here.
+
+### A duplicate file
+
+A file whose SHA-256 was already ingested is not stored again: the audit log gets `RECON_FILE_DUPLICATE_IGNORED`, and
+**Advance bank day** answers with outcome `DUPLICATE` (the `bank-file-resend` scenario shows it). No action is needed.
+A BAI2 correction (group status 3) is a different file: it supersedes the statement for that account and day.
+
+### The nightly reset
+
+The demo reset ([above](#reset-the-demo-data)) also empties the journal and every reconciliation table
+(`settlement_*`, `bank_statement*`, `recon_runs`, `recon_matches`, `recon_breaks`, `recon_break_events`) with the same
+`TRUNCATE`. Runs, breaks and signed reports do not survive 03:00 UTC. `shedlock` is not touched.
+
+### Checker credentials in prod
+
+Four-eyes approval and report review need a second ADMIN, the checker. In `prod` both variables are required, and
+startup fails without them:
+
+* `LEDGERLINE_CHECKER_USERNAME`
+* `LEDGERLINE_CHECKER_PASSWORD_HASH` (BCrypt)
+
+On AWS the hash comes from the SSM SecureString `/ledgerline/prod/checker-password-hash`, created by the operator
+before `terraform apply` (see [First deployment](#first-deployment)). Rotate it like the admin hash: store a new
+hash, then roll out a new task.
+
 ## Rotate a webhook secret with zero downtime
 
 Both directions accept and produce **several secrets at once**, so a secret can be replaced without a single valid

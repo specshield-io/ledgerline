@@ -11,7 +11,8 @@ and operating procedures in the [runbook](runbook.md).
 Contents: [Stack](#stack) · [Operations console](#operations-console) · [API](#api) ·
 [MockPay and webhooks](#mockpay-and-webhooks) · [Merchant notifications](#merchant-notifications-transactional-outbox) ·
 [Security](#security) · [Evidence and quality gates](#evidence-and-quality-gates) · [Observability](#observability) ·
-[Domain model](#domain-model) · [Database schema](#database-schema)
+[Domain model](#domain-model) · [Ledger and reconciliation](#ledger-and-reconciliation) ·
+[Database schema](#database-schema)
 
 ## Stack
 
@@ -243,7 +244,7 @@ outbox rather than dual-write, why no broker yet, and how to move to Kafka or SQ
 | Anyone (rate limited) | the console (`/`, `/outbox`, `/recon`, `/assets/**`), `GET/POST /api/v1/orders/**`, `/api/v1/chaos/**`, `/api/v1/meta`, `/api/v1/stats`, `/actuator/health`, `/actuator/info`, `/v3/api-docs`, Swagger UI |
 | Signed callers | `POST /webhooks/mockpay` (MockPay HMAC), `/demo/merchant-sink` (Ledgerline HMAC) |
 | `VIEWER` (HTTP Basic) | `GET /api/v1/admin/**`, `/actuator/prometheus` |
-| `ADMIN` (HTTP Basic) | everything above, plus `POST /api/v1/admin/outbox/{id}/replay`, `POST /api/v1/admin/reset` and the break actions under `POST /api/v1/admin/recon/breaks/{id}/…` |
+| `ADMIN` (HTTP Basic) | everything above, plus `POST /api/v1/admin/outbox/{id}/replay`, `POST /api/v1/admin/reset` the break actions under `POST /api/v1/admin/recon/breaks/{id}/…`, and report prepare and review under `POST /api/v1/admin/recon/runs/{id}/…` |
 
 Everything else is `403`. An anonymous request to an admin path is `401` with `WWW-Authenticate: Basic`. Both are
 problem+json.
@@ -369,6 +370,35 @@ waiting means a missing predecessor and must be surfaced, never applied out of o
 drives this sequencer through 1000 generated histories, each duplicated (0 to 4 extra copies per event) and
 shuffled, and checks it reaches the same final status and refunded amount as the canonical history.
 
+## Ledger and reconciliation
+
+A double-entry ledger and a daily three-way reconciliation: the ledger against the MockPay settlement file against
+the SYNTHETIC BANK statement. Design: [ADR 0007](adr/0007-three-way-reconciliation-and-double-entry-ledger.md). The
+ledger code is in `domain.ledger`, the matching, breaks, scenarios and file codecs in `domain.recon`, the bank
+statement generator in `bank`, and the use cases in `application` (`LedgerService`, `ReconRunService`,
+`BreakQueueService`, `ReconReportService`). Every file, account, fee and policy here is synthetic.
+
+### Chart of accounts
+
+Seeded by `V7__double_entry_ledger.sql` (`ledger_accounts`). The clearing accounts are the ones reconciliation
+proves against an outside figure.
+
+| Code | Name | Type | Normal side | Clearing |
+|---|---|---|---|---|
+| 1000 | Cash - Operating Bank (synthetic) | Asset | D | no, but proved against the bank (I9) |
+| 1010 | Cash in Transit - MockPay Payouts | Asset | D | yes |
+| 1100 | Processor Receivable - MockPay | Asset | D | yes |
+| 1900 | Suspense - Unidentified Receipts | Asset | D | yes |
+| 3000 | Opening Balance Equity | Equity | C | no |
+| 4000 | Sales Revenue | Revenue | C | no |
+| 4900 | Refunds and Chargebacks (contra-revenue) | Revenue | D | no |
+| 6000 | Processor Fees | Expense | D | no |
+| 6010 | Dispute Fees | Expense | D | no |
+| 6020 | Bank Fees | Expense | D | no |
+| 6900 | Reconciliation Write-offs | Expense | D | no |
+
+### Posting rules
+
 **Ledger.** A double-entry journal ([ADR 0007](adr/0007-three-way-reconciliation-and-double-entry-ledger.md))
 records what each payment is worth, in package `domain.ledger`. Posting is **synchronous**: when a provider event is
 applied, `LedgerService.postForTransition` books its entry in the same transaction as the order change, the audit
@@ -379,43 +409,78 @@ transition books nothing. The fee comes from the synthetic MockPay schedule `led
 `fee-fixed-minor` (30 cents), rounded half up and waived when it would not be smaller than the gross amount.
 Entries are idempotent on `(source_type, source_id)` (`PAYMENT_EVENT` and the provider event id), carry
 `data.paymentId` from the webhook (MockPay always sends it), and belong to the processor account `ledgerline.ledger.processor-account-id`
-(`mp_acct_live`). The demo seed posts `DEMO_SEED` entries for its paid and refunded orders. The chart of accounts
-has 11 synthetic accounts: 1000 Cash - Operating Bank, 1010 Cash in Transit, 1100 Processor Receivable, 1900
-Suspense, 3000 Opening Balance Equity, 4000 Sales Revenue, 4900 Refunds and Chargebacks, 6000 Processor Fees, 6010
-Dispute Fees, 6020 Bank Fees and 6900 Reconciliation Write-offs. Settlement ingestion books `PAYOUT` entries
-([Reconciliation sources](#reconciliation-sources)). The other entry types (dispute, bank deposit and fee, write-off,
-reversal and more) are defined for the reconciliation feature and not posted yet.
+(`mp_acct_live`). The demo seed posts `DEMO_SEED` entries for its paid and refunded orders.
 
-### Ledger invariants
+Every entry type and its lines (`domain.ledger.PostingRules`). Journal lines store a positive amount and a side; the
+database refuses an unbalanced entry at commit and any `UPDATE` or `DELETE` of either journal table.
 
-`GET /api/v1/ledger/invariants` evaluates this checklist (`domain.ledger.LedgerInvariants`) for one processor account
-(default `mp_acct_live`); `GET /api/v1/ledger/trial-balance` and `GET /api/v1/ledger/entries` read the journal. All
-three are public and read-only. Each result has a status of `PASS`, `FAIL` or `NOT_APPLICABLE`, the expected and
-actual figures, and up to 20 offending entry or order ids.
+| Entry type | Debit | Credit | Booked by |
+|---|---|---|---|
+| `OPENING_BALANCE` | 1000 | 3000 | scenario seed |
+| `CAPTURE` | 1100 (gross − expected fee), 6000 (expected fee; no line when waived) | 4000 (gross) | a payment moving into `PAID`; scenario seed; a `MISSING_IN_LEDGER` adjustment |
+| `REFUND` | 4900 | 1100 | a refund; scenario seed; a `REFUND_NOT_BOOKED` adjustment |
+| `DISPUTE` | 4900 (amount), 6010 (dispute fee) | 1100 (amount + fee) | a `DISPUTE_NOT_BOOKED` adjustment |
+| `FEE_ADJUSTMENT` | 6000 (fee higher than expected) or 1100 (lower) | 1100 or 6000 | a `FEE_MISMATCH` adjustment |
+| `PAYOUT` | 1010 | 1100 | a `PAID` payout in a settlement file, or its notification |
+| `PAYOUT_REVERSAL` | 1100 | 1010 | a `PAYOUT_REVERSAL_NOT_BOOKED` adjustment |
+| `BANK_DEPOSIT` | 1000 | 1010 | a bank credit matched to a payout (R2, R4 or a manual match) |
+| `BANK_FEE` | 6020 | 1000 | an `UNEXPECTED_BANK_DEBIT` adjustment |
+| `UNIDENTIFIED_RECEIPT` | 1000 | 1900 | an unexpected bank credit |
+| `WRITE_OFF` | the affected account (positive effect) or 6900 | 6900 or the affected account | an approved `WRITE_OFF` |
+| `REVERSAL` | mirrors the reversed entry | | corrections |
 
-| Code | Name | How it is checked |
-|---|---|---|
-| I1 | `ENTRY_BALANCED` | Each journal entry has at least 2 lines and its debits equal its credits. |
-| I2 | `USD_POSITIVE_LINES` | Every journal line is in USD with an amount above zero. |
-| I3 | `APPEND_ONLY_ENFORCED` | The append-only triggers on both journal tables and the deferred balance trigger are installed and enabled (`pg_trigger`). |
-| I4 | `TRIAL_BALANCE_ZERO` | Total debits equal total credits across the whole journal. |
-| I5 | `ONE_CAPTURE_PER_PAID_ORDER` | Each `PAID`, `PARTIALLY_REFUNDED` or `REFUNDED` order has exactly one unreversed capture, and its 4000 credit equals the order amount. |
-| I6 | `REFUNDS_WITHIN_CAPTURE` | No order's unreversed refunds (4900 debits) exceed its captured revenue. |
-| I7 | `PROCESSOR_RECEIVABLE_TIES` | Balance of 1100 plus open-break effects on 1100 equals MockPay's ending balance. Not applicable without a settlement file. |
-| I8 | `IN_TRANSIT_TIES` | Balance of 1010 plus open-break effects on 1010 equals the PAID payouts without a bank deposit. Not applicable without a settlement file. |
-| I9 | `CASH_TIES_TO_BANK` | Balance of 1000 plus open-break effects on 1000 equals the bank statement's closing ledger balance. Not applicable without a bank statement. |
-| I10 | `SUSPENSE_NOT_AGED` | No item sits in 1900 Suspense beyond its SLA. |
+The expected fee is `(gross × fee-bps + 5000) / 10000 + fee-fixed-minor` in integer cents (rounded half up), waived
+when it would not be smaller than the gross. MockPay returns no fee on refunds.
 
-I1 to I6 cover the whole journal; I7 to I9 and the balances are scoped to the processor account. I7 compares 1100
-with the ending balance of the account's latest settlement file, and I8 compares 1010 with the sum of its `PAID`
-payouts that no `BANK_DEPOSIT` entry names; both are `NOT_APPLICABLE` until a settlement file exists for the
-account. I9 compares 1000 with the closing ledger balance of the latest statement that no correction has superseded,
-and is `NOT_APPLICABLE` until one exists. I10 lists the account's `UNIDENTIFIED_RECEIPT` entries dated more than
-`ledgerline.recon.suspense-max-age-business-days` (2) business days before that statement's as-of date, but only
-while 1900 is not zero. Open-break effects are the summed `ledger_effects` of the account's open breaks and of
-breaks resolved as a PSP or bank claim ([Reconciliation runs](#reconciliation-runs)).
+### File formats
+
+All synthetic approximations (ADR 0007, D6): real processor exports and bank files differ in detail. The samples
+below were written by `ReconReportGoldenIT` for the `bad-day` scenario.
+
+**MockPay itemized settlement CSV**, `mockpay_settlement_<account>_<yyyyMMdd>.csv`
+([sample](samples/mockpay_settlement_mp_acct_7f3a9c21_20261224.csv)):
+
+```text
+automatic_payout_id,automatic_payout_effective_at,balance_transaction_id,created_utc,available_on_utc,reporting_category,payment_id,order_id,currency,gross,fee,net,description,trace_id,related_payout_id
+```
+
+* Signed decimals in dollars with 2 places, currency `usd`, `net = gross − fee`.
+* `reporting_category` is `charge`, `refund`, `dispute`, `fee`, `payout` or `payout_reversal`.
+* A payout row's `net` is minus the sum of its other rows' net (checked by R3), with a 15-digit `trace_id`.
+* Rows without `automatic_payout_id` are unsettled and stay in the ending balance.
+* A `payout_reversal` row names the failed payout in `related_payout_id`.
+
+**MockPay balance summary CSV**, `mockpay_balance_<account>_<yyyyMMdd>.csv`, header
+`category,currency,description,net_amount`, rows `starting_balance`, `activity`, `payouts`, `ending_balance`. It must
+satisfy starting + activity − payouts = ending, or the file is rejected. (No sample file: its figures appear in the
+report's roll-forward.)
+
+**BAI2** (version 2, one account per file), `synthetic_bank_<account>_<yyyyMMdd>.bai2`
+([sample](samples/synthetic_bank_000123456789_20261224.bai2)):
+
+| Record | Use |
+|---|---|
+| `01` | File header: sender `SYNTHBK1`, receiver `LEDGERLN`, created 06:15 on the next business day |
+| `02` | Group header: status 1 (update) or 3 (correction), as-of date, as-of modifier 2 (final previous-day) |
+| `03` | Account `000123456789`, `USD`, with summary codes 010 opening ledger, 015 closing ledger, 100 total credits (+ count), 400 total debits (+ count) |
+| `16` | Detail: type code, unsigned amount in cents, bank reference, customer reference, text |
+| `88` | Continuation of the previous record (the payout trace) |
+| `49`, `98`, `99` | Account, group and file trailers: control total (algebraic sum of every 03 and 16 amount) and record count |
+
+Detail type codes used: 142 ACH credit, 165 preauthorized ACH credit (MockPay payouts), 698 miscellaneous fees,
+699 miscellaneous debit. Codes 100 to 399 are credits and 400 to 699 debits. A MockPay payout carries the token
+`PO-` + the first 8 hex characters of its id, uppercased, in the customer reference and the text.
+
+**Bank CSV**, `synthetic_bank_<account>_<yyyyMMdd>.csv` ([sample](samples/synthetic_bank_000123456789_20261224.csv)):
+
+```text
+Posting Date,Value Date,Description,Amount,Currency,Type,Bank Reference,Customer Reference,Running Balance
+```
+
+Dates are `MM/dd/yyyy`, `Amount` is a signed decimal, and `Type` holds the BAI2 type code.
 
 ### Reconciliation sources
+
 
 The demo has no real processor or bank. Two generators write the synthetic files that reconciliation reads, and
 exist only when `ledgerline.recon.enabled` is `true`. The `local` and `demo` profiles set it; `test` and `prod` leave
@@ -445,16 +510,29 @@ transaction each:
   notification. A payout that a later file reports again keeps its first row.
 * **Bank statements.** A CSV statement takes its account and date from its file name. A BAI2 correction
   supersedes the current statement for the same account and day (`superseded_by`, the only update made to these
-  tables). Nothing is matched or posted from bank lines yet.
+  tables). Bank lines are matched and posted by the run ([Reconciliation runs](#reconciliation-runs)).
 
-Settings, under `ledgerline.recon`: `demo-business-date` (2026-12-24), `processor-cutoff-utc` (22:00 on the day
-before the business date), `bank-cutoff-utc` (21:00), `arrival-window-business-days` (2), `holidays` (2026-12-25,
-2027-01-01), `bank-format` (BAI2), `approval-threshold-minor` (100000), `sev1-threshold-minor` (1000000),
-`suspense-max-age-business-days` (2), `dispute-fee-minor` (1500), `opening-balance-minor` (1500000) and
-`bank-account-ref` (000123456789). All are synthetic demo values. The public API is described in
-[Reconciliation API](#reconciliation-api).
+The settings are listed in [Configuration](#configuration); the formats in [File formats](#file-formats).
+
+### Matching order
+
+`domain.recon.ReconMatcher` is pure and deterministic. **Amount tolerance is zero**: a cent of difference is a break,
+never a match. The rules, in the order they run:
+
+| Rule | Layer | Matches | Otherwise |
+|---|---|---|---|
+| integrity | L1 | each balance transaction once | `DUPLICATE_SETTLEMENT_LINE` |
+| R3 | L2 | each payout row equals −(sum of its other rows) | `PAYOUT_NETTING_DIFFERENCE` |
+| R1 | L1 | settlement line ↔ journal entry by exact `payment_id` and entry type, same gross, fee and net | `AMOUNT_MISMATCH`, `FEE_MISMATCH`, `MISSING_IN_LEDGER`, `MISSING_AT_PROCESSOR`, `REFUND_NOT_BOOKED`, `DISPUTE_NOT_BOOKED`, `PAYOUT_REVERSAL_NOT_BOOKED` |
+| R2 | L2 | `PAID` payout ↔ bank credit (type 165 or 142) that carries its `PO-…` token or trace id | on to R4 |
+| R4 | L2 | payout ↔ unreferenced `MOCKPAY` credit of the same amount within the arrival window; scored | one candidate matches; several are `AMBIGUOUS_MATCH`; none is `PAYOUT_IN_TRANSIT` (or `PAYOUT_OVERDUE` once late) |
+| leftovers | L2 | | `UNEXPECTED_BANK_CREDIT`, `UNEXPECTED_BANK_DEBIT` |
+| L3 | L3 | I7 to I10 tie after open-break effects | `CLEARING_NOT_EXPLAINED`, `CASH_VARIANCE`, `SUSPENSE_AGED` |
+
+R4 never picks between candidates: an operator matches one by hand (`MATCHED_MANUALLY`).
 
 ### Reconciliation runs
+
 
 `application.ReconRunService` reconciles one processor account and business date. `createRun` records a `RUNNING`
 run (audit `RECON_RUN_STARTED`, actor `recon`, `recon:<slug>` or `operator:<username>`). `execute(run, settlementFile,
@@ -486,12 +564,8 @@ A run that fails is rolled back and marked `FAILED` with the first 500 character
 (`RECON_RUN_FAILED`). A second run of the same account while the lock is held is rejected
 (`ReconRunInProgressException`) and marked `FAILED`; runs of different accounts can run in parallel.
 
-Each of the 18 break types has a layer, a default severity, an owner team and an SLA (ADR 0007, D9). A break becomes
-SEV1 when one of its effects, or its actual − expected difference, is at least `sev1-threshold-minor`.
-`ledger_effects` holds signed, debit-positive cents on the clearing accounts (1000, 1010, 1100), so an open break
-explains exactly the difference it causes in I7 to I9. Examples: `FEE_MISMATCH` lowers 1100 by the extra fee,
-`REFUND_NOT_BOOKED` lowers 1100 by the refund, `UNEXPECTED_BANK_DEBIT` lowers 1000, and `PAYOUT_IN_TRANSIT` has no
-effect.
+Breaks are classified by the [taxonomy](#break-taxonomy), and explain differences through their
+[ledger effects](#ledger-effects-and-the-unexplained-difference).
 
 `rerunBankLayer(run, statement)` reruns the bank passes and L3 of a completed run against a later statement, under the
 same lock. Payouts and bank lines matched before stay matched. An in-transit payout that now matches is
@@ -499,7 +573,148 @@ same lock. Payouts and bank lines matched before stay matched. An in-transit pay
 becomes an `OPEN`, SEV2 `PAYOUT_OVERDUE` (`ESCALATED`). An L3 break whose invariant ties again is `AUTO_CLEARED`, and
 the stats are recomputed.
 
+### Break taxonomy
+
+**SpecShield demo policy**, not an industry standard (`domain.recon.BreakType`, ADR 0007, D9). The SLA is in business
+days from the day the break opened, due at 23:59:59 UTC. A break is raised to SEV1 when one of its effects, or its
+actual − expected difference, reaches `sev1-threshold-minor`.
+
+| Type | Layer | Severity | Owner | SLA (business days) |
+|---|---|---|---|---|
+| `MISSING_IN_LEDGER` | L1 | SEV2 | Engineering | 1 |
+| `MISSING_AT_PROCESSOR` | L1 | SEV2 | Payments ops | 2 |
+| `AMOUNT_MISMATCH` | L1 | SEV2 | Engineering | 2 |
+| `FEE_MISMATCH` | L1 | SEV3 | Accounting | 5 |
+| `REFUND_NOT_BOOKED` | L1 | SEV2 | Accounting | 2 |
+| `DISPUTE_NOT_BOOKED` | L1 | SEV2 | Risk | 1 |
+| `PAYOUT_REVERSAL_NOT_BOOKED` | L1 | SEV1 | Payments ops | 1 |
+| `DUPLICATE_SETTLEMENT_LINE` | L1 | SEV3 | Payments ops | 5 |
+| `PAYOUT_NETTING_DIFFERENCE` | L2 | SEV2 | Payments ops | 2 |
+| `PAYOUT_IN_TRANSIT` | L2 | SEV4 | Payments ops | by its expected-by date |
+| `PAYOUT_OVERDUE` | L2 | SEV2 | Payments ops | 1 |
+| `PAYOUT_AMOUNT_MISMATCH` | L2 | SEV2 | Payments ops | 2 |
+| `AMBIGUOUS_MATCH` | L2 | SEV3 | Payments ops | 2 |
+| `UNEXPECTED_BANK_CREDIT` | L2 | SEV3 | Payments ops | 2 |
+| `UNEXPECTED_BANK_DEBIT` | L2 | SEV2 | Payments ops | 1 |
+| `CLEARING_NOT_EXPLAINED` | L3 | SEV1 | Engineering | 1 |
+| `CASH_VARIANCE` | L3 | SEV1 | Accounting | 1 |
+| `SUSPENSE_AGED` | L3 | SEV2 | Accounting | 2 |
+
+### Ledger effects and the unexplained difference
+
+Each break stores `ledger_effects`: signed, debit-positive cents on the accounts proved against an outside figure
+(1000, 1010, 1100). The effect is what the ledger would move if the break were booked, so an open break explains
+exactly the difference it causes. Examples: `FEE_MISMATCH` lowers 1100 by the extra fee, `REFUND_NOT_BOOKED` lowers
+1100 by the refund, `UNEXPECTED_BANK_DEBIT` lowers 1000, and `PAYOUT_IN_TRANSIT` has none.
+
+For each of 1100, 1010 and 1000:
+
+```text
+unexplained = ledger balance + sum of open-break effects on the account − outside figure
+```
+
+The outside figures are MockPay's ending balance (1100), the `PAID` payouts not yet at the bank (1010) and the bank's
+closing ledger balance (1000). Open breaks and outstanding PSP or bank claims count; resolved breaks do not, because
+their correction is already booked. An unexplained difference other than zero fails I7, I8 or I9 and opens an L3
+break. The same figure appears in the run's stats, the console's "Unexplained" tile and section 1 of the report.
+
+### Break lifecycle
+
+
+Operators work breaks through `POST /api/v1/admin/recon/breaks/{id}/assign`, `/propose`, `/approve` and `/reject`.
+These are ADMIN only, need an `Idempotency-Key`, and send the break's current `version`. The rules are pure, in
+`domain.recon.BreakLifecycle` and `ResolutionPolicy` (ADR 0007, D10).
+
+* **Assign:** `OPEN` → `INVESTIGATING`, with an owner team.
+* **Propose:** from `OPEN` or `INVESTIGATING`, a code the break type allows (table below; the break detail lists
+  them in `allowedResolutionCodes`).
+  * A proposal resolves at once unless it needs approval. It needs approval when it is `BOOKED_ADJUSTMENT` or
+    `WRITE_OFF`, or when its amount is at least `ledgerline.recon.approval-threshold-minor`. The codes that would need
+    it are listed in `requiresApprovalFor`.
+  * A proposal that needs approval waits in `PENDING_APPROVAL`.
+* **Approve:** a different ADMIN only (four eyes, `recon-four-eyes-violation`). The break then resolves, or ends
+  `WRITTEN_OFF` for a write-off.
+* **Reject:** needs a note, clears the proposal, and returns the break to `INVESTIGATING`.
+* **Final statuses:** `RESOLVED`, `WRITTEN_OFF` and `AUTO_CLEARED` accept nothing. A stale `version` or a
+  transition that is not allowed is `409 recon-break-transition-invalid`.
+
+Allowed resolution codes (`domain.recon.ResolutionPolicy`, a SpecShield demo policy). `MATCHED_LATE` is set only by
+the system, when an in-transit payout arrives.
+
+| Break type | Codes an operator may propose |
+|---|---|
+| `MISSING_IN_LEDGER`, `FEE_MISMATCH` | `BOOKED_ADJUSTMENT`, `PSP_ERROR_CLAIMED` |
+| `MISSING_AT_PROCESSOR`, `AMOUNT_MISMATCH` | `PSP_ERROR_CLAIMED`, `WRITE_OFF` |
+| `REFUND_NOT_BOOKED`, `DISPUTE_NOT_BOOKED`, `PAYOUT_REVERSAL_NOT_BOOKED` | `BOOKED_ADJUSTMENT` |
+| `DUPLICATE_SETTLEMENT_LINE`, `PAYOUT_NETTING_DIFFERENCE` | `DUPLICATE_IGNORED`, `PSP_ERROR_CLAIMED` |
+| `PAYOUT_OVERDUE` | `PSP_ERROR_CLAIMED`, `BANK_ERROR_CLAIMED` |
+| `PAYOUT_AMOUNT_MISMATCH` | `BANK_ERROR_CLAIMED`, `PSP_ERROR_CLAIMED` |
+| `AMBIGUOUS_MATCH` | `MATCHED_MANUALLY` (with `candidateRef`) |
+| `UNEXPECTED_BANK_CREDIT` | `BANK_ERROR_CLAIMED` |
+| `UNEXPECTED_BANK_DEBIT` | `BOOKED_ADJUSTMENT`, `BANK_ERROR_CLAIMED` |
+| `PAYOUT_IN_TRANSIT`, `CLEARING_NOT_EXPLAINED`, `CASH_VARIANCE`, `SUSPENSE_AGED` | none: the system clears them when the money arrives or the balance ties |
+
+Every action writes one `recon_break_events` row and one `audit_log` row in the same transaction. The audit kinds
+are `RECON_BREAK_ASSIGNED`, `_PROPOSED`, `_APPROVED` and `_REJECTED`; the actor is `operator:<username>`.
+
+A resolution books its correction through `LedgerService`, with source `RECON_BREAK` and `<breakId>:<code>`, as the
+approver:
+
+| Break | Resolution | Journal entry |
+|---|---|---|
+| `MISSING_IN_LEDGER` | `BOOKED_ADJUSTMENT` | `CAPTURE` at the processor's gross and fee (the order only if Ledgerline has it) |
+| `FEE_MISMATCH` | `BOOKED_ADJUSTMENT` | `FEE_ADJUSTMENT` of actual − expected fee |
+| `REFUND_NOT_BOOKED` | `BOOKED_ADJUSTMENT` | `REFUND` |
+| `DISPUTE_NOT_BOOKED` | `BOOKED_ADJUSTMENT` | `DISPUTE` with the processor's dispute fee |
+| `PAYOUT_REVERSAL_NOT_BOOKED` | `BOOKED_ADJUSTMENT` | `PAYOUT_REVERSAL` for the failed payout |
+| `UNEXPECTED_BANK_DEBIT` | `BOOKED_ADJUSTMENT` | `BANK_FEE` |
+| any with one ledger effect | `WRITE_OFF` | `WRITE_OFF` of that effect against 6900 |
+| `AMBIGUOUS_MATCH` | `MATCHED_MANUALLY` (with `candidateRef`) | `BANK_DEPOSIT` from the picked bank line, and a `MANUAL` match |
+
+* **Claims and ignored duplicates.** `PSP_ERROR_CLAIMED`, `BANK_ERROR_CLAIMED` and `DUPLICATE_IGNORED` book
+  nothing. A claim keeps its ledger effect, as a reconciling item, until the money is recovered.
+* **Sibling breaks.** A manual match takes the picked line out of the run's other open `AMBIGUOUS_MATCH` breaks. A
+  sibling left with one candidate is told `MATCH_REMAINING_CANDIDATE`.
+* **After a resolution.** The run's L3 is re-proved and its stats are recomputed.
+
+**The second ADMIN.** Four eyes needs a second ADMIN account, the checker:
+
+* `local`: `local-checker`.
+* `test`: `test-checker`.
+* `prod`: `LEDGERLINE_CHECKER_USERNAME` and `LEDGERLINE_CHECKER_PASSWORD_HASH`, both required.
+
+### Ledger invariants
+
+
+`GET /api/v1/ledger/invariants` evaluates this checklist (`domain.ledger.LedgerInvariants`) for one processor account
+(default `mp_acct_live`); `GET /api/v1/ledger/trial-balance` and `GET /api/v1/ledger/entries` read the journal. All
+three are public and read-only. Each result has a status of `PASS`, `FAIL` or `NOT_APPLICABLE`, the expected and
+actual figures, and up to 20 offending entry or order ids.
+
+| Code | Name | How it is checked |
+|---|---|---|
+| I1 | `ENTRY_BALANCED` | Each journal entry has at least 2 lines and its debits equal its credits. |
+| I2 | `USD_POSITIVE_LINES` | Every journal line is in USD with an amount above zero. |
+| I3 | `APPEND_ONLY_ENFORCED` | The append-only triggers on both journal tables and the deferred balance trigger are installed and enabled (`pg_trigger`). |
+| I4 | `TRIAL_BALANCE_ZERO` | Total debits equal total credits across the whole journal. |
+| I5 | `ONE_CAPTURE_PER_PAID_ORDER` | Each `PAID`, `PARTIALLY_REFUNDED` or `REFUNDED` order has exactly one unreversed capture, and its 4000 credit equals the order amount. |
+| I6 | `REFUNDS_WITHIN_CAPTURE` | No order's unreversed refunds (4900 debits) exceed its captured revenue. |
+| I7 | `PROCESSOR_RECEIVABLE_TIES` | Balance of 1100 plus open-break effects on 1100 equals MockPay's ending balance. Not applicable without a settlement file. |
+| I8 | `IN_TRANSIT_TIES` | Balance of 1010 plus open-break effects on 1010 equals the PAID payouts without a bank deposit. Not applicable without a settlement file. |
+| I9 | `CASH_TIES_TO_BANK` | Balance of 1000 plus open-break effects on 1000 equals the bank statement's closing ledger balance. Not applicable without a bank statement. |
+| I10 | `SUSPENSE_NOT_AGED` | No item sits in 1900 Suspense beyond its SLA. |
+
+I1 to I6 cover the whole journal; I7 to I9 and the balances are scoped to the processor account. I7 compares 1100
+with the ending balance of the account's latest settlement file, and I8 compares 1010 with the sum of its `PAID`
+payouts that no `BANK_DEPOSIT` entry names; both are `NOT_APPLICABLE` until a settlement file exists for the
+account. I9 compares 1000 with the closing ledger balance of the latest statement that no correction has superseded,
+and is `NOT_APPLICABLE` until one exists. I10 lists the account's `UNIDENTIFIED_RECEIPT` entries dated more than
+`ledgerline.recon.suspense-max-age-business-days` (2) business days before that statement's as-of date, but only
+while 1900 is not zero. Open-break effects are the summed `ledger_effects` of the account's open breaks and of
+breaks resolved as a PSP or bank claim ([Reconciliation runs](#reconciliation-runs)).
+
 ### Reconciliation scenarios
+
 
 `domain.recon.ReconScenario` lists 13 deterministic scenarios (ADR 0007, D12). `ScenarioDatasets` builds each one
 from the same synthetic business day, and `application.ReconDatasetSeeder` seeds it directly rather than through
@@ -553,55 +768,8 @@ Two behaviours are specific to bank re-runs:
 * **After-cutoff captures.** A capture after the cutoff that MockPay lists as unsettled is matched by R1 and is also
   a `CAPTURED_AFTER_CUTOFF` reconciling item.
 
-### Break lifecycle
-
-Operators work breaks through `POST /api/v1/admin/recon/breaks/{id}/assign`, `/propose`, `/approve` and `/reject`.
-These are ADMIN only, need an `Idempotency-Key`, and send the break's current `version`. The rules are pure, in
-`domain.recon.BreakLifecycle` and `ResolutionPolicy` (ADR 0007, D10).
-
-* **Assign:** `OPEN` → `INVESTIGATING`, with an owner team.
-* **Propose:** from `OPEN` or `INVESTIGATING`, a code the break type allows (the break detail lists them in
-  `allowedResolutionCodes`).
-  * A proposal resolves at once unless it needs approval. It needs approval when it is `BOOKED_ADJUSTMENT` or
-    `WRITE_OFF`, or when its amount is at least `ledgerline.recon.approval-threshold-minor`. The codes that would need
-    it are listed in `requiresApprovalFor`.
-  * A proposal that needs approval waits in `PENDING_APPROVAL`.
-* **Approve:** a different ADMIN only (four eyes, `recon-four-eyes-violation`). The break then resolves, or ends
-  `WRITTEN_OFF` for a write-off.
-* **Reject:** needs a note, clears the proposal, and returns the break to `INVESTIGATING`.
-* **Final statuses:** `RESOLVED`, `WRITTEN_OFF` and `AUTO_CLEARED` accept nothing. A stale `version` or a
-  transition that is not allowed is `409 recon-break-transition-invalid`.
-
-Every action writes one `recon_break_events` row and one `audit_log` row in the same transaction. The audit kinds
-are `RECON_BREAK_ASSIGNED`, `_PROPOSED`, `_APPROVED` and `_REJECTED`; the actor is `operator:<username>`.
-
-A resolution books its correction through `LedgerService`, with source `RECON_BREAK` and `<breakId>:<code>`, as the
-approver:
-
-| Break | Resolution | Journal entry |
-|---|---|---|
-| `MISSING_IN_LEDGER` | `BOOKED_ADJUSTMENT` | `CAPTURE` at the processor's gross and fee (the order only if Ledgerline has it) |
-| `FEE_MISMATCH` | `BOOKED_ADJUSTMENT` | `FEE_ADJUSTMENT` of actual − expected fee |
-| `REFUND_NOT_BOOKED` | `BOOKED_ADJUSTMENT` | `REFUND` |
-| `DISPUTE_NOT_BOOKED` | `BOOKED_ADJUSTMENT` | `DISPUTE` with the processor's dispute fee |
-| `PAYOUT_REVERSAL_NOT_BOOKED` | `BOOKED_ADJUSTMENT` | `PAYOUT_REVERSAL` for the failed payout |
-| `UNEXPECTED_BANK_DEBIT` | `BOOKED_ADJUSTMENT` | `BANK_FEE` |
-| any with one ledger effect | `WRITE_OFF` | `WRITE_OFF` of that effect against 6900 |
-| `AMBIGUOUS_MATCH` | `MATCHED_MANUALLY` (with `candidateRef`) | `BANK_DEPOSIT` from the picked bank line, and a `MANUAL` match |
-
-* **Claims and ignored duplicates.** `PSP_ERROR_CLAIMED`, `BANK_ERROR_CLAIMED` and `DUPLICATE_IGNORED` book
-  nothing. A claim keeps its ledger effect, as a reconciling item, until the money is recovered.
-* **Sibling breaks.** A manual match takes the picked line out of the run's other open `AMBIGUOUS_MATCH` breaks. A
-  sibling left with one candidate is told `MATCH_REMAINING_CANDIDATE`.
-* **After a resolution.** The run's L3 is re-proved and its stats are recomputed.
-
-**The second ADMIN.** Four eyes needs a second ADMIN account, the checker:
-
-* `local`: `local-checker`.
-* `test`: `test-checker`.
-* `prod`: `LEDGERLINE_CHECKER_USERNAME` and `LEDGERLINE_CHECKER_PASSWORD_HASH`, both required.
-
 ### Daily reconciliation report
+
 
 `application.ReconReportService` builds the daily report of a run from the run, its breaks, its matches and the
 ledger. `GET /api/v1/recon/runs/{id}/report` serves it:
@@ -657,6 +825,7 @@ With `-Dledgerline.recon.writeSamples=true` it refreshes that golden file instea
 
 ### Reconciliation API
 
+
 Public and rate limited. Starting a scenario and advancing a bank day share the 10 per minute scenario plan with the
 chaos starts; everything else uses the public plan. Both `POST`s need `Idempotency-Key`. Amounts are cents.
 
@@ -688,8 +857,64 @@ Problems:
 | `recon-signoff-invalid` | `409` | The report cannot be prepared or reviewed now: the run is not `COMPLETED`, or it was already prepared or reviewed, or not prepared yet. |
 | `recon-four-eyes-violation` | `409` | The approver proposed the resolution, or the reviewer prepared the report. |
 
-A run that has no file yet answers `404` `not-found` on the file endpoints. `allowedResolutionCodes` on a break is
-empty until operator resolution is added.
+A run that has no file yet answers `404` `not-found` on the file endpoints.
+
+**Ledger (public, read-only).** `processorAccountId` defaults to `mp_acct_live`.
+
+| Method | Path | Purpose | Success |
+|---|---|---|---|
+| `GET` | `/api/v1/ledger/entries?orderId=&paymentId=&processorAccountId=&limit=` | Journal entries with their lines, newest first; `limit` 1 to 200 | `200` |
+| `GET` | `/api/v1/ledger/trial-balance?processorAccountId=` | Debits, credits and balance per account, with totals | `200` |
+| `GET` | `/api/v1/ledger/invariants?processorAccountId=` | I1 to I10 with status, expected, actual, how checked and offending ids | `200` |
+
+**Break actions (ADMIN, `Idempotency-Key`, body with the break's `version`).** Each answers `200` with the updated
+break detail.
+
+| Method | Path | Body | Effect |
+|---|---|---|---|
+| `POST` | `/api/v1/admin/recon/breaks/{id}/assign` | `ownerTeam`, optional `note` | `OPEN` → `INVESTIGATING` with that owner |
+| `POST` | `/api/v1/admin/recon/breaks/{id}/propose` | `resolutionCode`, `note` (required), `candidateRef` for `MATCHED_MANUALLY` | Resolves, or waits in `PENDING_APPROVAL` |
+| `POST` | `/api/v1/admin/recon/breaks/{id}/approve` | optional `note` | A different ADMIN applies the proposal |
+| `POST` | `/api/v1/admin/recon/breaks/{id}/reject` | `note` (required) | Back to `INVESTIGATING` |
+
+
+
+### Configuration
+
+All synthetic demo values. Environment variables follow Spring's relaxed binding (`LEDGERLINE_RECON_ENABLED`).
+
+| Key | Default | Meaning |
+|---|---|---|
+| `ledgerline.ledger.processor-account-id` | `mp_acct_live` | Processor account that live webhook postings belong to |
+| `ledgerline.ledger.fee-bps` | `290` | MockPay expected fee rate, basis points |
+| `ledgerline.ledger.fee-fixed-minor` | `30` | MockPay fixed fee per capture, cents |
+| `ledgerline.recon.enabled` | `false` (`true` in `local` and `demo`) | The file generators, scenarios and recon API; off answers `503 recon-unavailable` |
+| `ledgerline.recon.demo-business-date` | `2026-12-24` | The scenarios' business day D |
+| `ledgerline.recon.processor-cutoff-utc` | `22:00` | MockPay's cutoff, on the day before D |
+| `ledgerline.recon.bank-cutoff-utc` | `21:00` | The bank's cutoff |
+| `ledgerline.recon.arrival-window-business-days` | `2` | How long a payout may take to reach the bank |
+| `ledgerline.recon.holidays` | `2026-12-25`, `2027-01-01` | Non-business days besides weekends |
+| `ledgerline.recon.bank-format` | `BAI2` | Default statement format (`BAI2` or `CSV`) |
+| `ledgerline.recon.approval-threshold-minor` | `100000` | A proposal at or above this amount needs a second ADMIN |
+| `ledgerline.recon.sev1-threshold-minor` | `1000000` | A break at or above this amount is SEV1 |
+| `ledgerline.recon.suspense-max-age-business-days` | `2` | I10: longest an item may stay in suspense |
+| `ledgerline.recon.dispute-fee-minor` | `1500` | MockPay's dispute fee |
+| `ledgerline.recon.opening-balance-minor` | `1500000` | Each scenario account's opening bank balance |
+| `ledgerline.recon.bank-account-ref` | `000123456789` | The synthetic bank account |
+
+The checker account (the second ADMIN) is configured with the other accounts; see [Security](#security) and the
+[runbook](runbook.md#reconciliation-operations).
+
+### Known limits
+
+* **USD only.** There is no FX scenario; a settlement file or statement in another currency is rejected.
+* **BAI2 with one account per file.** A multi-account file is rejected (`MULTI_ACCOUNT_UNSUPPORTED`); there is no
+  camt.053 parser.
+* **No live daily job.** Reconciliation runs when a scenario starts or a bank day is advanced; nothing reconciles the
+  live `mp_acct_live` webhook postings on a schedule.
+* **Synthetic fee schedule.** The expected fee (290 bps + 30 cents, dispute fee 15.00) is a demo rule, not any
+  processor's pricing, and the file formats are approximations of real exports.
+* **Demo policy.** Break severities, owners, SLAs and resolution codes are SpecShield demo policy.
 
 ## Database schema
 
@@ -707,8 +932,7 @@ itemized and balance CSVs, with the check starting + activity − payouts = endi
 `settlement_lines` (`balance_transaction_id` deliberately not unique, so duplicates can be detected),
 `bank_statements` (BAI2 or CSV) and `bank_statement_lines`. Their date columns are UTC calendar dates (ADR 0007, D5).
 The codecs that read and write these synthetic formats live in `domain.recon`; see [Reconciliation sources](#reconciliation-sources).
-`V9__recon_runs.sql` adds `recon_runs` (status, the files reconciled, `stats` as `jsonb`, and sign-off columns for
-a later step), `recon_matches` (layer, rule, score and explanation), `recon_breaks` (type, severity, status, owner,
+`V9__recon_runs.sql` adds `recon_runs` (status, the files reconciled, `stats` as `jsonb`, and the report sign-off columns), `recon_matches` (layer, rule, score and explanation), `recon_breaks` (type, severity, status, owner,
 `ledger_effects`, SLA, candidates, rules tried, resolution and an optimistic `version`) and `recon_break_events`. `V10__recon_break_proposal.sql` adds
 `recon_breaks.proposed_candidate_ref`, the bank line a `MATCHED_MANUALLY` proposal picks.
 Check constraints mirror the domain invariants (amount range, `USD`, status list, refunded amount consistent
