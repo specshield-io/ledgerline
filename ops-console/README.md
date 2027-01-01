@@ -47,7 +47,9 @@ platform (`e2e/mobile.spec.ts-snapshots/*-darwin.png`, `*-linux.png`). Update th
 - **Auth**: HTTP Basic against `GET /api/v1/admin/me`; credentials live in memory only (a reload signs out). Requests
   send `X-Requested-With: XMLHttpRequest`, so a failed sign-in never triggers the browser's own login prompt.
 - **Polling**: timeline every 1 s while a scenario runs (else 5 s), deliveries and run status every 2 s, orders and
-  stats every 5 s: about 150 requests a minute at most, under the 240/min public limit.
+  stats every 5 s: about 150 requests a minute at most, under the 240/min public limit. The Reconciliation page adds
+  no steady-state polling: only the open run is polled, every 1 s and only while it is `RUNNING` (a few seconds after
+  a start); breaks, report and ledger views load once and refresh when the run finishes or after an action.
 - **Video link** in the banner: set `VITE_DEMO_VIDEO_URL` at build time; hidden until a video exists.
 - **npm overrides**: `minimatch` 11.0.5 for ESLint/typescript-eslint (fixes a moderate ReDoS advisory; upstream made
   the same change in releases newer than the two-week pin rule), and a single `playwright-core` 1.65.0 for

@@ -7,6 +7,7 @@ import { MetricsStrip } from "./components/MetricsStrip";
 import { OrderDrawer } from "./components/OrderDrawer";
 import { OrdersPage } from "./components/OrdersPage";
 import { OutboxPage } from "./components/OutboxPage";
+import { ReconPage } from "./components/recon/ReconPage";
 import { ScenariosPanel } from "./components/ScenariosPanel";
 
 const tab = ({ isActive }: { isActive: boolean }) =>
@@ -36,6 +37,9 @@ export function App() {
             <NavLink to="/outbox" className={tab}>
               Outbox
             </NavLink>
+            <NavLink to="/recon" className={tab}>
+              Reconciliation
+            </NavLink>
           </nav>
           <div className="flex flex-wrap items-center gap-2">
             <HowItWorks />
@@ -55,6 +59,7 @@ export function App() {
           <Routes>
             <Route path="/" element={<OrdersPage />} />
             <Route path="/outbox" element={<OutboxPage />} />
+            <Route path="/recon" element={<ReconPage />} />
             <Route path="*" element={<OrdersPage />} />
           </Routes>
         </div>

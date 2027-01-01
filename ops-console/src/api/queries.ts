@@ -3,7 +3,24 @@ import {
   api,
   newIdempotencyKey,
   unwrap,
+  type BankFormat,
+  type BreakLayer,
+  type BreakStatus,
+  type BreakType,
+  type InvariantReport,
   type Meta,
+  type ReconApproveRequest,
+  type ReconAssignRequest,
+  type ReconBankDayAdvanced,
+  type ReconBreakDetail,
+  type ReconBreakRow,
+  type ReconProposeRequest,
+  type ReconRejectRequest,
+  type ReconReportDto,
+  type ReconRunAccepted,
+  type ReconRunDetail,
+  type ReconRunSummary,
+  type ReconScenarioInfo,
   type Order,
   type OrderDelivery,
   type OrderStatus,
@@ -12,6 +29,7 @@ import {
   type ScenarioRun,
   type ScenarioRunStarted,
   type Stats,
+  type TrialBalance,
   type TimelineEntry,
 } from "./client";
 
@@ -129,5 +147,217 @@ export function useReplay() {
         }),
       )) as OutboxMessage,
     onSuccess: () => queries.invalidateQueries({ queryKey: ["outbox"] }),
+  });
+}
+
+// ---- Reconciliation (ADR 0007) -------------------------------------------------------------------------------------
+//
+// Polling budget: of the hooks below only useReconRun polls, every FAST_POLL_MS and only while its run is RUNNING (a
+// few seconds per scenario start). Everything else loads once and is refreshed by invalidation: when the run leaves
+// RUNNING, and after every mutation. The steady-state budget (about 150 requests a minute) is therefore unchanged.
+
+export function useReconScenarios() {
+  return useQuery({
+    queryKey: ["recon", "scenarios"],
+    queryFn: async () => (await unwrap(api.GET("/api/v1/recon/scenarios"))) as ReconScenarioInfo[],
+    staleTime: Infinity,
+  });
+}
+
+export function useStartReconScenario() {
+  const queries = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ slug, bankFormat }: { slug: string; bankFormat: BankFormat }) =>
+      (await unwrap(
+        api.POST("/api/v1/recon/scenarios/{slug}", {
+          params: {
+            path: { slug },
+            query: { bankFormat },
+            header: { "Idempotency-Key": newIdempotencyKey() },
+          },
+        }),
+      )) as ReconRunAccepted,
+    onSuccess: () => queries.invalidateQueries({ queryKey: ["recon", "runs"] }),
+  });
+}
+
+export function useReconRuns() {
+  return useQuery({
+    queryKey: ["recon", "runs"],
+    queryFn: async () => (await unwrap(api.GET("/api/v1/recon/runs"))) as ReconRunSummary[],
+  });
+}
+
+/** Polls only while the run is RUNNING (seeding, files and matching take a few seconds). */
+export function useReconRun(id: string | null) {
+  return useQuery({
+    queryKey: ["recon", "run", id],
+    enabled: id !== null,
+    queryFn: async () =>
+      (await unwrap(
+        api.GET("/api/v1/recon/runs/{id}", { params: { path: { id: id ?? "" } } }),
+      )) as ReconRunDetail,
+    refetchInterval: (query) => (query.state.data?.status === "RUNNING" ? FAST_POLL_MS : false),
+  });
+}
+
+/** Everything a run's change can move: the run, its breaks, its report and the ledger views. */
+function invalidateRecon(queries: ReturnType<typeof useQueryClient>) {
+  return Promise.all([
+    queries.invalidateQueries({ queryKey: ["recon"] }),
+    queries.invalidateQueries({ queryKey: ["ledger"] }),
+  ]);
+}
+
+export function useAdvanceBankDay(runId: string) {
+  const queries = useQueryClient();
+  return useMutation({
+    mutationFn: async () =>
+      (await unwrap(
+        api.POST("/api/v1/recon/runs/{id}/advance-bank-day", {
+          params: { path: { id: runId }, header: { "Idempotency-Key": newIdempotencyKey() } },
+        }),
+      )) as ReconBankDayAdvanced,
+    onSuccess: () => invalidateRecon(queries),
+  });
+}
+
+export interface BreakFilters {
+  status?: BreakStatus;
+  type?: BreakType;
+  layer?: BreakLayer;
+}
+
+/** No polling: refreshed when the run leaves RUNNING (ReconPage) and after break or bank-day mutations. */
+export function useReconBreaks(runId: string | null, filters: BreakFilters = {}) {
+  return useQuery({
+    queryKey: ["recon", "breaks", runId, filters.status ?? "", filters.type ?? "", filters.layer ?? ""],
+    enabled: runId !== null,
+    queryFn: async () =>
+      (await unwrap(
+        api.GET("/api/v1/recon/runs/{id}/breaks", {
+          params: {
+            path: { id: runId ?? "" },
+            query: {
+              ...(filters.status ? { status: filters.status } : {}),
+              ...(filters.type ? { type: filters.type } : {}),
+              ...(filters.layer ? { layer: filters.layer } : {}),
+            },
+          },
+        }),
+      )) as ReconBreakRow[],
+  });
+}
+
+export function useReconBreak(id: number | null) {
+  return useQuery({
+    queryKey: ["recon", "break", id],
+    enabled: id !== null,
+    queryFn: async () =>
+      (await unwrap(
+        api.GET("/api/v1/recon/breaks/{id}", { params: { path: { id: id ?? 0 } } }),
+      )) as ReconBreakDetail,
+  });
+}
+
+export function useLedgerInvariants(processorAccountId: string | null) {
+  return useQuery({
+    queryKey: ["ledger", "invariants", processorAccountId],
+    enabled: processorAccountId !== null,
+    queryFn: async () =>
+      (await unwrap(
+        api.GET("/api/v1/ledger/invariants", {
+          params: { query: { processorAccountId: processorAccountId ?? undefined } },
+        }),
+      )) as InvariantReport,
+  });
+}
+
+export function useTrialBalance(processorAccountId: string | null) {
+  return useQuery({
+    queryKey: ["ledger", "trial-balance", processorAccountId],
+    enabled: processorAccountId !== null,
+    queryFn: async () =>
+      (await unwrap(
+        api.GET("/api/v1/ledger/trial-balance", {
+          params: { query: { processorAccountId: processorAccountId ?? undefined } },
+        }),
+      )) as TrialBalance,
+  });
+}
+
+/** The JSON report (the default representation). */
+export function useReconReport(runId: string | null, enabled = true) {
+  return useQuery({
+    queryKey: ["recon", "report", runId],
+    enabled: runId !== null && enabled,
+    queryFn: async () =>
+      (await unwrap(
+        api.GET("/api/v1/recon/runs/{id}/report", {
+          params: { path: { id: runId ?? "" } },
+          headers: { Accept: "application/json" },
+        }),
+      )) as unknown as ReconReportDto,
+  });
+}
+
+export type BreakActionKind = "assign" | "propose" | "approve" | "reject";
+
+type BreakActionBody<K extends BreakActionKind> = K extends "assign"
+  ? ReconAssignRequest
+  : K extends "propose"
+    ? ReconProposeRequest
+    : K extends "approve"
+      ? ReconApproveRequest
+      : ReconRejectRequest;
+
+/** ADMIN break actions; the client middleware adds Basic auth to /api/v1/admin/ calls. */
+export function useBreakAction<K extends BreakActionKind>(kind: K) {
+  const queries = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, body }: { id: number; body: BreakActionBody<K> }) => {
+      const params = { path: { id }, header: { "Idempotency-Key": newIdempotencyKey() } };
+      switch (kind) {
+        case "assign":
+          return (await unwrap(
+            api.POST("/api/v1/admin/recon/breaks/{id}/assign", { params, body: body as ReconAssignRequest }),
+          )) as ReconBreakDetail;
+        case "propose":
+          return (await unwrap(
+            api.POST("/api/v1/admin/recon/breaks/{id}/propose", {
+              params,
+              body: body as ReconProposeRequest,
+            }),
+          )) as ReconBreakDetail;
+        case "approve":
+          return (await unwrap(
+            api.POST("/api/v1/admin/recon/breaks/{id}/approve", {
+              params,
+              body: body as ReconApproveRequest,
+            }),
+          )) as ReconBreakDetail;
+        default:
+          return (await unwrap(
+            api.POST("/api/v1/admin/recon/breaks/{id}/reject", { params, body: body as ReconRejectRequest }),
+          )) as ReconBreakDetail;
+      }
+    },
+    onSuccess: () => invalidateRecon(queries),
+  });
+}
+
+/** ADMIN report sign-off: the preparer, then a different reviewer. */
+export function useSignOff(kind: "prepare" | "review") {
+  const queries = useQueryClient();
+  return useMutation({
+    mutationFn: async (runId: string) => {
+      const params = { path: { id: runId }, header: { "Idempotency-Key": newIdempotencyKey() } };
+      return (await unwrap(
+        kind === "prepare"
+          ? api.POST("/api/v1/admin/recon/runs/{id}/prepare", { params })
+          : api.POST("/api/v1/admin/recon/runs/{id}/review", { params }),
+      )) as ReconRunDetail;
+    },
+    onSuccess: () => invalidateRecon(queries),
   });
 }

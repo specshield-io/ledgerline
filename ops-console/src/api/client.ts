@@ -18,6 +18,34 @@ export type Meta = Omit<Schema<"Meta">, "sentry"> & { sentry: BrowserMonitoring 
 export type ScenarioRun = Schema<"ScenarioRun">;
 export type ScenarioRunStarted = Schema<"ScenarioRunStarted">;
 
+// Reconciliation and ledger (ADR 0007). The names on the left are the console's; on the right, the generated schemas.
+export type ReconScenarioInfo = Schema<"ReconScenario">;
+export type ReconRunAccepted = Schema<"ReconRunAccepted">;
+export type ReconRunSummary = Schema<"ReconRunSummary">;
+export type ReconRunDetail = Schema<"ReconRunDetail">;
+export type ReconRunStatus = ReconRunDetail["status"];
+export type ReconcilingItem = Schema<"ReconcilingItem">;
+export type ReconBankDayAdvanced = Schema<"ReconBankDayAdvanced">;
+export type ReconBreakRow = Schema<"ReconBreakRow">;
+export type ReconBreakDetail = Schema<"ReconBreakDetail">;
+export type BreakStatus = ReconBreakRow["status"];
+export type BreakType = ReconBreakRow["breakType"];
+export type BreakLayer = ReconBreakRow["layer"];
+export type Severity = ReconBreakRow["severity"];
+export type OwnerTeam = ReconBreakRow["ownerTeam"];
+export type AgingBucket = ReconBreakRow["agingBucket"];
+export type BankFormat = NonNullable<ReconRunDetail["bankFormat"]>;
+export type InvariantReport = Schema<"InvariantReport">;
+export type InvariantResult = Schema<"InvariantResult">;
+export type InvariantStatus = InvariantResult["status"];
+export type TrialBalance = Schema<"TrialBalance">;
+export type JournalEntryList = Schema<"JournalEntryList">;
+export type ReconReportDto = Schema<"ReconReport">;
+export type ReconAssignRequest = components["schemas"]["ReconAssignRequest"];
+export type ReconProposeRequest = components["schemas"]["ReconProposeRequest"];
+export type ReconApproveRequest = components["schemas"]["ReconApproveRequest"];
+export type ReconRejectRequest = components["schemas"]["ReconRejectRequest"];
+
 export interface Credentials {
   username: string;
   password: string;

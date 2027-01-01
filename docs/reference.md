@@ -45,6 +45,17 @@ live, what the service does with them:
   Dead-lettered. It refreshes every second while a scenario runs, every 5 s otherwise.
 - **Outbox** (sign in as VIEWER or ADMIN; local accounts in [Security](#security)): attempts, last error, next attempt;
   ADMINs can replay dead letters after a confirmation.
+- **Reconciliation** (`/recon?view=&run=&break=`, reloadable): pick one of the 13 scenarios and a bank format and
+  run it.
+  - The **dashboard** shows the run's figures: auto-match rates, open breaks, amount in transit, the unexplained
+    difference per clearing account (red, with an icon and the text "Unexplained", when not zero), invariants passed
+    and data freshness.
+  - The dashboard also shows the three sources (ledger balances, the MockPay file and the bank statement, each with a
+    link to its raw file), the L1 → L2 → L3 matching layers and the open breaks by age.
+  - **Advance bank day** delivers the scenario's next statement.
+  - The **break queue** lists the run's breaks with amount, expected → actual, age and bucket, SLA (with "Breached"),
+    owner, status and suggestion. It filters by status, type and layer (on the server), and by owner and breached SLA
+    (in the browser).
 - **Metrics strip**: webhooks received, events applied, duplicates blocked, signatures rejected, outbox pending
   (`GET /api/v1/stats`, the same meters as `/actuator/prometheus`, counted since the instance started).
 - **How it works**: the architecture diagram and links to the ADRs.
@@ -214,7 +225,7 @@ outbox rather than dual-write, why no broker yet, and how to move to Kafka or SQ
 
 | Who | May use |
 |---|---|
-| Anyone (rate limited) | the console (`/`, `/outbox`, `/assets/**`), `GET/POST /api/v1/orders/**`, `/api/v1/chaos/**`, `/api/v1/meta`, `/api/v1/stats`, `/actuator/health`, `/actuator/info`, `/v3/api-docs`, Swagger UI |
+| Anyone (rate limited) | the console (`/`, `/outbox`, `/recon`, `/assets/**`), `GET/POST /api/v1/orders/**`, `/api/v1/chaos/**`, `/api/v1/meta`, `/api/v1/stats`, `/actuator/health`, `/actuator/info`, `/v3/api-docs`, Swagger UI |
 | Signed callers | `POST /webhooks/mockpay` (MockPay HMAC), `/demo/merchant-sink` (Ledgerline HMAC) |
 | `VIEWER` (HTTP Basic) | `GET /api/v1/admin/**`, `/actuator/prometheus` |
 | `ADMIN` (HTTP Basic) | everything above, plus `POST /api/v1/admin/outbox/{id}/replay`, `POST /api/v1/admin/reset` and the break actions under `POST /api/v1/admin/recon/breaks/{id}/…` |
