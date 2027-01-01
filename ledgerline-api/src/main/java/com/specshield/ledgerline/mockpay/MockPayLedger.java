@@ -35,6 +35,7 @@ public class MockPayLedger implements ProviderLedger {
                 .single();
     }
 
+    @Override
     public void record(
             String paymentId, UUID orderId, long amountMinor, String currency, long lastSequence, Instant at) {
         jdbc.sql("""
@@ -48,6 +49,11 @@ public class MockPayLedger implements ProviderLedger {
                 .param("seq", lastSequence)
                 .param("at", Timestamp.from(at))
                 .update();
+    }
+
+    @Override
+    public void settleSucceeded(String paymentId, Instant at) {
+        settle(paymentId, Status.SUCCEEDED, at);
     }
 
     public void settle(String paymentId, Status status, Instant at) {

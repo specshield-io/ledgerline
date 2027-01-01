@@ -57,6 +57,7 @@ default.
 | `LEDGERLINE_MERCHANT_URL` | Where merchant notifications are POSTed |
 | `LEDGERLINE_MERCHANT_SIGNING_SECRETS` | Secrets that sign merchant notifications, comma separated |
 | `LEDGERLINE_ADMIN_USERNAME`, `LEDGERLINE_ADMIN_PASSWORD_HASH` | ADMIN account; BCrypt hash, never a password |
+| `LEDGERLINE_CHECKER_USERNAME`, `LEDGERLINE_CHECKER_PASSWORD_HASH` | Second ADMIN account, the checker who approves another admin's break resolution (four eyes); BCrypt hash; required |
 | `LEDGERLINE_VIEWER_USERNAME`, `LEDGERLINE_VIEWER_PASSWORD_HASH` | Optional VIEWER account |
 | `LEDGERLINE_TRUSTED_PROXIES` | Optional CIDRs of the proxies in front of the app; unset, `X-Forwarded-For` is ignored |
 | `OTEL_EXPORTER_OTLP_ENDPOINT`, `OTEL_EXPORTER_OTLP_HEADERS` | Optional OTLP/HTTP export of traces and metrics |
@@ -130,7 +131,7 @@ docker compose --env-file .env.prod -f docker-compose.prod.yml logs -f app
 `*.labs.<domain>`) routes `ledgerline.labs.<domain>` to an ECS Fargate service (one task, 0.25 vCPU, 1 GB, x86_64, read-only
 root filesystem, public IP, reachable only from the load balancer). One RDS PostgreSQL 17 instance (`db.t4g.micro`, private
 subnets, TLS required, 7-day backups) holds one database per app. There is no NAT gateway. Configuration comes from SSM
-Parameter Store: Terraform generates the random secrets write-only (never in state), and you create the ADMIN password hash.
+Parameter Store: Terraform generates the random secrets write-only (never in state), and you create the ADMIN and checker password hashes.
 AgentGate (H4) reuses the network, cluster, load balancer and database with two more `module "service"` blocks.
 
 | Path | What |
@@ -163,10 +164,13 @@ Needs Terraform 1.11 or newer (CI uses 1.17.3), AWS CLI v2 and jq, and credentia
 4. **Everything else**: `terraform plan -out=prod.tfplan`, review, `terraform apply prod.tfplan`. Then create the
    `ledgerline.labs.<domain>` CNAME to the load balancer from `terraform output dns_records`, DNS only. Proxying through
    Cloudflare would make every client appear as a Cloudflare address to the rate limiter.
-5. **ADMIN password hash** (the only secret you set by hand; single quotes keep the `$` signs):
+5. **ADMIN and checker password hashes** (the only secrets you set by hand; single quotes keep the `$` signs). Use a
+   different password for each: the checker approves what the admin proposes.
    ```bash
    hash=$(docker run --rm caddy:2-alpine caddy hash-password --plaintext 'the-password')
    aws ssm put-parameter --name /ledgerline/prod/admin-password-hash --type SecureString --value "$hash"
+   hash=$(docker run --rm caddy:2-alpine caddy hash-password --plaintext 'another-password')
+   aws ssm put-parameter --name /ledgerline/prod/checker-password-hash --type SecureString --value "$hash"
    ```
 6. **Database role**: `scripts/aws/db-bootstrap.sh` (creates `ledgerline_app` and database `ledgerline`; idempotent).
 7. **Pipeline**: copy `terraform output github_actions_variables` into the repository's Actions variables (not
@@ -280,6 +284,91 @@ The demo data is 25 synthetic orders (`demo-1001` to `demo-1025`) across every s
 
 A reset deletes every order and its inbox, audit and outbox rows, then reseeds. It does not reset the in-memory
 metric counters (`/api/v1/stats` counts since the instance started).
+
+## Reconciliation operations
+
+Three-way reconciliation ([reference](reference.md#ledger-and-reconciliation)) runs on demand: a scenario start or
+**Advance bank day** in the console, or the matching `POST`s under `/api/v1/recon`. All data is synthetic.
+
+### Smoke test after a deploy
+
+```bash
+scripts/recon-smoke.sh https://<host>
+```
+
+The script:
+
+1. checks health;
+2. checks that the 13 scenarios are listed;
+3. starts one `clean-day` run (its only `POST`);
+4. waits up to 60 s for `COMPLETED`;
+5. checks that there are no open breaks, no unexplained cash and no failed invariant;
+6. checks that the Markdown report says "Synthetic demo data".
+
+It exits non-zero and names the failed check. A `404` or `503` on the scenarios means the `demo` profile (and with it
+`ledgerline.recon.enabled`) is not active. The synthetic-check workflow runs the same script every 30 minutes
+against `LEDGERLINE_PUBLIC_URL`, next to LL-E01.
+
+### A run stays `RUNNING`
+
+Runs of one processor account are serialised by the ShedLock lock `recon-run-<account>`, held for at most 2 minutes
+(`lockAtMostFor`). A run normally finishes in seconds; a run that is still `RUNNING` means its work is executing or
+the instance died while holding the lock.
+
+1. Look at the lock (read only):
+
+   ```sql
+   SELECT name, lock_until, locked_at, locked_by FROM shedlock WHERE name LIKE 'recon-run-%';
+   ```
+
+2. If `lock_until` is in the future, wait until it passes. A new run of that account is refused meanwhile with
+   `409 recon-run-in-progress`.
+3. After `lock_until`, start the scenario again or advance the bank day; the next run takes the lock. A run that
+   failed has a `RECON_RUN_FAILED` audit row and a `failureDetail` (`GET /api/v1/recon/runs/{id}`).
+
+**Never delete rows from or truncate `shedlock`.** The same table holds the demo-reset lock `demo-data`; removing a
+row lets two instances run the same job at once.
+
+### An ingest is rejected
+
+A settlement file or statement that does not parse or add up is rejected, nothing is stored, and the run ends
+`FAILED` with the reason in `failureDetail`. BAI2 reasons (`Bai2ValidationException.Reason`), with the 1-based record:
+
+| Reason | Meaning |
+|---|---|
+| `CONTROL_TOTAL_MISMATCH_49` / `_98` / `_99` | The account, group or file trailer's control total is not the sum of the 03 and 16 amounts |
+| `RECORD_COUNT_MISMATCH_49` / `_98` / `_99` | The trailer's record count is wrong |
+| `SUMMARY_MISMATCH_100` / `_400` | The 03 total credits or debits (or their counts) do not match the 16 records |
+| `BALANCE_IDENTITY_FAILED` | Opening + credits − debits is not the closing ledger balance |
+| `MULTI_ACCOUNT_UNSUPPORTED` | More than one account or group; the demo reads one |
+| `UNKNOWN_RECORD`, `MALFORMED_RECORD` | A record type outside 01, 02, 03, 16, 88, 49, 98, 99, or a field that does not parse (including a currency other than USD) |
+
+A MockPay file is rejected when its header is not the documented one, a currency is not `usd`, or the balance summary
+does not satisfy starting + activity − payouts = ending. The sender fixes the file; nothing needs cleaning up here.
+
+### A duplicate file
+
+A file whose SHA-256 was already ingested is not stored again: the audit log gets `RECON_FILE_DUPLICATE_IGNORED`, and
+**Advance bank day** answers with outcome `DUPLICATE` (the `bank-file-resend` scenario shows it). No action is needed.
+A BAI2 correction (group status 3) is a different file: it supersedes the statement for that account and day.
+
+### The nightly reset
+
+The demo reset ([above](#reset-the-demo-data)) also empties the journal and every reconciliation table
+(`settlement_*`, `bank_statement*`, `recon_runs`, `recon_matches`, `recon_breaks`, `recon_break_events`) with the same
+`TRUNCATE`. Runs, breaks and signed reports do not survive 03:00 UTC. `shedlock` is not touched.
+
+### Checker credentials in prod
+
+Four-eyes approval and report review need a second ADMIN, the checker. In `prod` both variables are required, and
+startup fails without them:
+
+* `LEDGERLINE_CHECKER_USERNAME`
+* `LEDGERLINE_CHECKER_PASSWORD_HASH` (BCrypt)
+
+On AWS the hash comes from the SSM SecureString `/ledgerline/prod/checker-password-hash`, created by the operator
+before `terraform apply` (see [First deployment](#first-deployment)). Rotate it like the admin hash: store a new
+hash, then roll out a new task.
 
 ## Rotate a webhook secret with zero downtime
 

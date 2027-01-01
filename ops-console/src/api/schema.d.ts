@@ -58,6 +58,120 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/admin/recon/breaks/{id}/approve": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Approve a pending resolution (a different ADMIN than the proposer)
+     * @description Books the resolution's journal entry, if any, and closes the break.
+     */
+    post: operations["approve"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/admin/recon/breaks/{id}/assign": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Assign an OPEN break to a team and start investigating it */
+    post: operations["assign"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/admin/recon/breaks/{id}/propose": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Propose a resolution
+     * @description Resolved at once when it needs no approval; otherwise PENDING_APPROVAL until another ADMIN approves it.
+     */
+    post: operations["propose"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/admin/recon/breaks/{id}/reject": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Reject a pending resolution and send the break back to INVESTIGATING */
+    post: operations["reject"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/admin/recon/runs/{id}/prepare": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Prepare a COMPLETED run's daily report
+     * @description The preparer vouches for the report; a different ADMIN then reviews it.
+     */
+    post: operations["prepare"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/admin/recon/runs/{id}/review": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Review a prepared report (a different ADMIN than the preparer)
+     * @description Freezes the Markdown report with the sign-off filled in and stores its SHA-256; the report endpoint then serves that text verbatim, with the X-Report-SHA256 header.
+     */
+    post: operations["review"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/admin/reset": {
     parameters: {
       query?: never;
@@ -126,6 +240,63 @@ export interface paths {
      * @description Creates a new synthetic order and drives it through the scenario with real signed MockPay webhooks. Returns at once; the run continues in the background.
      */
     post: operations["start"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/ledger/entries": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Journal entries, newest first
+     * @description Every filter is optional; without processorAccountId, entries of every account are listed.
+     */
+    get: operations["entries"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/ledger/invariants": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Evaluate the ledger invariants I1 to I10
+     * @description I1 to I6 cover the whole journal; I7 to I9 tie one processor account to MockPay's settlement file and the bank statement and are NOT_APPLICABLE until those exist.
+     */
+    get: operations["invariants"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/ledger/trial-balance": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** The trial balance of one processor account: every account with its debits and credits */
+    get: operations["trialBalance"];
+    put?: never;
+    post?: never;
     delete?: never;
     options?: never;
     head?: never;
@@ -258,6 +429,185 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/recon/breaks/{id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** One break with its ledger, processor and bank records, candidates, rules tried and history */
+    get: operations["reconBreak"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/recon/runs": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** The latest 20 reconciliation runs, newest first */
+    get: operations["reconRuns"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/recon/runs/{id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** One reconciliation run with its files, bank days and reconciling items */
+    get: operations["reconRun"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/recon/runs/{id}/advance-bank-day": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Deliver the scenario's next bank statement and reconcile the bank layer again
+     * @description A resent file is ignored as a duplicate; a correction supersedes the statement it corrects.
+     */
+    post: operations["advanceBankDay"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/recon/runs/{id}/breaks": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** The run's breaks, with age, aging bucket and SLA */
+    get: operations["reconRunBreaks"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/recon/runs/{id}/files/bank": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** The run's current bank statement (BAI2 as text/plain, or CSV), as received */
+    get: operations["reconBankFile"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/recon/runs/{id}/files/settlement": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** The run's MockPay itemized settlement CSV, as received */
+    get: operations["reconSettlementFile"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/recon/runs/{id}/report": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * The run's daily reconciliation report, as JSON, Markdown or CSV (by Accept)
+     * @description application/json (the default) is the structured report; text/markdown the readable report, frozen verbatim once reviewed; text/csv one row per break. A reviewed report carries the X-Report-SHA256 header: the SHA-256 of its frozen Markdown.
+     */
+    get: operations["reconReport"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/recon/scenarios": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List the reconciliation scenarios */
+    get: operations["reconScenarios"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/recon/scenarios/{slug}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Start a reconciliation scenario
+     * @description Seeds the scenario's synthetic day on a fresh processor account, generates and ingests its MockPay settlement file and first bank statement, and reconciles them. Returns at once; the run continues in the background.
+     */
+    post: operations["startReconScenario"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/stats": {
     parameters: {
       query?: never;
@@ -346,6 +696,94 @@ export interface components {
       reset?: boolean;
       /** Format: int32 */
       seededOrders?: number;
+    };
+    InvariantReport: {
+      /** Format: date-time */
+      evaluatedAt?: string;
+      /** Format: int32 */
+      failed?: number;
+      /** Format: int32 */
+      notApplicable?: number;
+      /** Format: int32 */
+      passed?: number;
+      processorAccountId?: string;
+      results?: components["schemas"]["InvariantResult"][];
+    };
+    InvariantResult: {
+      /**
+       * Format: int64
+       * @description What the ledger shows, in the same unit
+       */
+      actualMinor?: number | null;
+      /** @example I7 */
+      code?: string;
+      detail?: string;
+      /**
+       * Format: int64
+       * @description What the check expects, in cents or as a count
+       */
+      expectedMinor?: number | null;
+      howChecked?: string;
+      /** @example PROCESSOR_RECEIVABLE_TIES */
+      name?: string;
+      /** @description Entry, order or break ids that break the rule, at most 20 */
+      offendingRefs?: string[];
+      /** @enum {string} */
+      status?: "PASS" | "FAIL" | "NOT_APPLICABLE";
+      title?: string;
+    };
+    JournalEntry: {
+      description?: string;
+      /** Format: date-time */
+      effectiveAt?: string;
+      /** @enum {string} */
+      entryType?:
+        | "OPENING_BALANCE"
+        | "CAPTURE"
+        | "REFUND"
+        | "DISPUTE"
+        | "FEE_ADJUSTMENT"
+        | "PAYOUT"
+        | "PAYOUT_REVERSAL"
+        | "BANK_DEPOSIT"
+        | "BANK_FEE"
+        | "UNIDENTIFIED_RECEIPT"
+        | "WRITE_OFF"
+        | "REVERSAL";
+      /** Format: uuid */
+      id?: string;
+      lines?: components["schemas"]["JournalLine"][];
+      /** Format: uuid */
+      orderId?: string | null;
+      paymentId?: string | null;
+      payoutId?: string | null;
+      processorAccountId?: string;
+      /** Format: uuid */
+      reversesEntryId?: string | null;
+      sourceId?: string;
+      /** @example PAYMENT_EVENT */
+      sourceType?: string;
+    };
+    JournalEntryList: {
+      entries?: components["schemas"]["JournalEntry"][];
+    };
+    JournalLine: {
+      /** @example 1100 */
+      accountCode?: string;
+      /**
+       * Format: int64
+       * @description Always positive; the side gives the direction
+       */
+      amountMinor?: number;
+      /** @example USD */
+      currency?: string;
+      /** Format: int32 */
+      lineNo?: number;
+      /**
+       * @example D
+       * @enum {string}
+       */
+      side?: "D" | "C";
     };
     /** @description Banner data for UIs */
     Meta: {
@@ -533,6 +971,684 @@ export interface components {
     } & {
       [key: string]: unknown;
     };
+    ReconApproveRequest: {
+      note?: string | null;
+      /** Format: int64 */
+      version: number;
+    };
+    ReconAssignRequest: {
+      note?: string | null;
+      /** @enum {string} */
+      ownerTeam: "PAYMENTS_OPS" | "ENGINEERING" | "ACCOUNTING" | "RISK";
+      /**
+       * Format: int64
+       * @description The break's current version
+       */
+      version: number;
+    };
+    ReconBankDayAdvanced: {
+      /** Format: int32 */
+      bankDaysDelivered?: number;
+      /**
+       * @description DUPLICATE when the bank resent a file already received
+       * @enum {string}
+       */
+      outcome?: "INGESTED" | "DUPLICATE";
+      /** Format: uuid */
+      runId?: string;
+      /** Format: uuid */
+      statementId?: string;
+    };
+    ReconBankSide: {
+      /**
+       * Format: int64
+       * @description Positive cents; the direction gives the sign
+       */
+      amount?: number;
+      bankRef?: string;
+      customerRef?: string | null;
+      /** @enum {string} */
+      direction?: "CREDIT" | "DEBIT";
+      /** Format: int64 */
+      lineId?: number;
+      text?: string;
+      /** @example 165 */
+      typeCode?: string;
+      /** Format: date */
+      valueDate?: string;
+    };
+    ReconBreakDetail: {
+      /** Format: int64 */
+      actualMinor?: number | null;
+      /**
+       * Format: uuid
+       * @description The journal entry the resolution booked
+       */
+      adjustmentEntryId?: string | null;
+      /** Format: int32 */
+      ageBusinessDays?: number;
+      /** @enum {string} */
+      agingBucket?: "0-1" | "2-3" | "4-7" | "8-30" | ">30";
+      /** @description Resolution codes an operator may propose now (empty once proposed or closed) */
+      allowedResolutionCodes?: (
+        | "MATCHED_MANUALLY"
+        | "MATCHED_LATE"
+        | "BOOKED_ADJUSTMENT"
+        | "WRITE_OFF"
+        | "PSP_ERROR_CLAIMED"
+        | "BANK_ERROR_CLAIMED"
+        | "DUPLICATE_IGNORED"
+      )[];
+      /** Format: int64 */
+      amountMinor?: number;
+      /** Format: date-time */
+      approvedAt?: string | null;
+      approvedBy?: string | null;
+      bankSide?: components["schemas"]["ReconBankSide"];
+      /** @enum {string} */
+      breakType?:
+        | "MISSING_IN_LEDGER"
+        | "MISSING_AT_PROCESSOR"
+        | "AMOUNT_MISMATCH"
+        | "FEE_MISMATCH"
+        | "REFUND_NOT_BOOKED"
+        | "DISPUTE_NOT_BOOKED"
+        | "PAYOUT_REVERSAL_NOT_BOOKED"
+        | "DUPLICATE_SETTLEMENT_LINE"
+        | "PAYOUT_NETTING_DIFFERENCE"
+        | "PAYOUT_IN_TRANSIT"
+        | "PAYOUT_OVERDUE"
+        | "PAYOUT_AMOUNT_MISMATCH"
+        | "AMBIGUOUS_MATCH"
+        | "UNEXPECTED_BANK_CREDIT"
+        | "UNEXPECTED_BANK_DEBIT"
+        | "CLEARING_NOT_EXPLAINED"
+        | "CASH_VARIANCE"
+        | "SUSPENSE_AGED";
+      candidates?: components["schemas"]["ReconMatchCandidate"][];
+      events?: components["schemas"]["ReconBreakEvent"][];
+      /** Format: date */
+      expectedBy?: string | null;
+      /** Format: int64 */
+      expectedMinor?: number | null;
+      /** Format: int64 */
+      id?: number;
+      /** @enum {string} */
+      layer?: "L1" | "L2" | "L3";
+      ledgerEffects?: {
+        [key: string]: number;
+      };
+      ledgerSide?: components["schemas"]["ReconLedgerSide"];
+      /** Format: date-time */
+      openedAt?: string;
+      /** Format: uuid */
+      orderId?: string | null;
+      /** @enum {string} */
+      ownerTeam?: "PAYMENTS_OPS" | "ENGINEERING" | "ACCOUNTING" | "RISK";
+      paymentId?: string | null;
+      payoutId?: string | null;
+      processorSide?: components["schemas"]["ReconProcessorSide"];
+      /** Format: date-time */
+      proposedAt?: string | null;
+      proposedBy?: string | null;
+      /** @description The bank line a MATCHED_MANUALLY proposal picks */
+      proposedCandidateRef?: string | null;
+      /** @description Of those, the codes that would need a second person's approval at this amount */
+      requiresApprovalFor?: (
+        | "MATCHED_MANUALLY"
+        | "MATCHED_LATE"
+        | "BOOKED_ADJUSTMENT"
+        | "WRITE_OFF"
+        | "PSP_ERROR_CLAIMED"
+        | "BANK_ERROR_CLAIMED"
+        | "DUPLICATE_IGNORED"
+      )[];
+      /** @enum {string|null} */
+      resolutionCode?:
+        | "MATCHED_MANUALLY"
+        | "MATCHED_LATE"
+        | "BOOKED_ADJUSTMENT"
+        | "WRITE_OFF"
+        | "PSP_ERROR_CLAIMED"
+        | "BANK_ERROR_CLAIMED"
+        | "DUPLICATE_IGNORED"
+        | null;
+      resolutionNote?: string | null;
+      rulesTried?: components["schemas"]["ReconRuleAttempt"][];
+      /** @enum {string} */
+      severity?: "SEV1" | "SEV2" | "SEV3" | "SEV4";
+      slaBreached?: boolean;
+      /** Format: date-time */
+      slaDueAt?: string;
+      /** @enum {string} */
+      status?:
+        | "OPEN"
+        | "IN_TRANSIT"
+        | "INVESTIGATING"
+        | "PENDING_APPROVAL"
+        | "RESOLVED"
+        | "AUTO_CLEARED"
+        | "WRITTEN_OFF";
+      suggestedAction?: string | null;
+      /** Format: int32 */
+      topCandidateScore?: number | null;
+      /**
+       * Format: int64
+       * @description Optimistic version; send it with an admin action on the break
+       */
+      version?: number;
+    };
+    ReconBreakEvent: {
+      actor?: string;
+      /** Format: date-time */
+      createdAt?: string;
+      /** @example OPENED */
+      event?: string;
+      fromStatus?: string | null;
+      note?: string | null;
+      toStatus?: string;
+    };
+    ReconBreakRow: {
+      /** Format: int64 */
+      actualMinor?: number | null;
+      /** Format: int32 */
+      ageBusinessDays?: number;
+      /** @enum {string} */
+      agingBucket?: "0-1" | "2-3" | "4-7" | "8-30" | ">30";
+      /**
+       * Format: int64
+       * @description abs(actual - expected), or abs of the side that is known
+       */
+      amountMinor?: number;
+      /** @enum {string} */
+      breakType?:
+        | "MISSING_IN_LEDGER"
+        | "MISSING_AT_PROCESSOR"
+        | "AMOUNT_MISMATCH"
+        | "FEE_MISMATCH"
+        | "REFUND_NOT_BOOKED"
+        | "DISPUTE_NOT_BOOKED"
+        | "PAYOUT_REVERSAL_NOT_BOOKED"
+        | "DUPLICATE_SETTLEMENT_LINE"
+        | "PAYOUT_NETTING_DIFFERENCE"
+        | "PAYOUT_IN_TRANSIT"
+        | "PAYOUT_OVERDUE"
+        | "PAYOUT_AMOUNT_MISMATCH"
+        | "AMBIGUOUS_MATCH"
+        | "UNEXPECTED_BANK_CREDIT"
+        | "UNEXPECTED_BANK_DEBIT"
+        | "CLEARING_NOT_EXPLAINED"
+        | "CASH_VARIANCE"
+        | "SUSPENSE_AGED";
+      /** Format: date */
+      expectedBy?: string | null;
+      /** Format: int64 */
+      expectedMinor?: number | null;
+      /** Format: int64 */
+      id?: number;
+      /** @enum {string} */
+      layer?: "L1" | "L2" | "L3";
+      /** @description Signed, debit-positive cents by clearing account code that booking the fix moves */
+      ledgerEffects?: {
+        [key: string]: number;
+      };
+      /** Format: date-time */
+      openedAt?: string;
+      /** Format: uuid */
+      orderId?: string | null;
+      /** @enum {string} */
+      ownerTeam?: "PAYMENTS_OPS" | "ENGINEERING" | "ACCOUNTING" | "RISK";
+      paymentId?: string | null;
+      payoutId?: string | null;
+      /** @enum {string|null} */
+      resolutionCode?:
+        | "MATCHED_MANUALLY"
+        | "MATCHED_LATE"
+        | "BOOKED_ADJUSTMENT"
+        | "WRITE_OFF"
+        | "PSP_ERROR_CLAIMED"
+        | "BANK_ERROR_CLAIMED"
+        | "DUPLICATE_IGNORED"
+        | null;
+      /** @enum {string} */
+      severity?: "SEV1" | "SEV2" | "SEV3" | "SEV4";
+      slaBreached?: boolean;
+      /** Format: date-time */
+      slaDueAt?: string;
+      /** @enum {string} */
+      status?:
+        | "OPEN"
+        | "IN_TRANSIT"
+        | "INVESTIGATING"
+        | "PENDING_APPROVAL"
+        | "RESOLVED"
+        | "AUTO_CLEARED"
+        | "WRITTEN_OFF";
+      suggestedAction?: string | null;
+      /** Format: int32 */
+      topCandidateScore?: number | null;
+      /**
+       * Format: int64
+       * @description Optimistic version; send it with an admin action on the break
+       */
+      version?: number;
+    };
+    ReconLedgerLine: {
+      /** @example 1100 */
+      accountCode?: string;
+      /** Format: int64 */
+      amountMinor?: number;
+      /** @enum {string} */
+      side?: "D" | "C";
+    };
+    ReconLedgerSide: {
+      /** Format: date-time */
+      effectiveAt?: string;
+      /** Format: uuid */
+      entryId?: string;
+      /** @enum {string} */
+      entryType?:
+        | "OPENING_BALANCE"
+        | "CAPTURE"
+        | "REFUND"
+        | "DISPUTE"
+        | "FEE_ADJUSTMENT"
+        | "PAYOUT"
+        | "PAYOUT_REVERSAL"
+        | "BANK_DEPOSIT"
+        | "BANK_FEE"
+        | "UNIDENTIFIED_RECEIPT"
+        | "WRITE_OFF"
+        | "REVERSAL";
+      /** Format: int64 */
+      fee?: number | null;
+      /**
+       * Format: int64
+       * @description Signed, as MockPay would show it; null for entry types L1 skips
+       */
+      gross?: number | null;
+      lines?: components["schemas"]["ReconLedgerLine"][];
+      /** Format: int64 */
+      net?: number | null;
+    };
+    ReconMatchCandidate: {
+      /** Format: int64 */
+      amountMinor?: number;
+      /** Format: date */
+      date?: string;
+      reasons?: string[];
+      ref?: string;
+      /** Format: int32 */
+      score?: number;
+    };
+    ReconProcessorSide: {
+      balanceTransactionId?: string;
+      /** @example charge */
+      category?: string;
+      /** Format: date-time */
+      createdAt?: string;
+      /** Format: int64 */
+      fee?: number;
+      /** Format: int64 */
+      gross?: number;
+      /** Format: int64 */
+      lineId?: number;
+      /** Format: int64 */
+      net?: number;
+      payoutId?: string | null;
+    };
+    ReconProposeRequest: {
+      /** @description For MATCHED_MANUALLY: the ref of the picked candidate */
+      candidateRef?: string | null;
+      note: string;
+      /** @enum {string} */
+      resolutionCode:
+        | "MATCHED_MANUALLY"
+        | "MATCHED_LATE"
+        | "BOOKED_ADJUSTMENT"
+        | "WRITE_OFF"
+        | "PSP_ERROR_CLAIMED"
+        | "BANK_ERROR_CLAIMED"
+        | "DUPLICATE_IGNORED";
+      /** Format: int64 */
+      version: number;
+    };
+    ReconRejectRequest: {
+      note: string;
+      /** Format: int64 */
+      version: number;
+    };
+    /** @description The daily reconciliation report of a run: three-way proof, MockPay roll-forward, match results, aging, reconciling items, top open breaks, adjustments, invariants and sign-off */
+    ReconReport: {
+      adjustments?: components["schemas"]["ReportAdjustment"][];
+      /** Format: int64 */
+      autoMatchRateCountBps?: number;
+      /** Format: int64 */
+      autoMatchRateValueBps?: number;
+      breaksByTypeAndAge?: components["schemas"]["ReportAgingRow"][];
+      header?: components["schemas"]["ReportHeader"];
+      invariants?: components["schemas"]["InvariantResult"][];
+      matchResults?: components["schemas"]["ReportLayerResult"][];
+      processorRollForward?: components["schemas"]["ReportRollForward"];
+      proofs?: components["schemas"]["ReportProof"][];
+      /** @description CAPTURED_AFTER_CUTOFF, IN_TRANSIT, SUSPENSE and CLAIM_OUTSTANDING items */
+      reconcilingItems?: components["schemas"]["ReportItem"][];
+      signOff?: components["schemas"]["ReportSignOff"];
+      topOpenBreaks?: components["schemas"]["ReportOpenBreak"][];
+    };
+    ReconRuleAttempt: {
+      detail?: string;
+      /** @example FEE_DIFFERS */
+      result?: string;
+      /** @enum {string} */
+      rule?: "R1" | "R2" | "R3" | "R4" | "MANUAL";
+    };
+    ReconRunAccepted: {
+      /** @example mp_acct_7f3a9c21 */
+      processorAccountId?: string;
+      /**
+       * Format: uuid
+       * @description Poll GET /api/v1/recon/runs/{runId} until COMPLETED or FAILED
+       */
+      runId?: string;
+      /** @example fee-drift */
+      scenario?: string;
+      /** @enum {string} */
+      status?: "RUNNING" | "COMPLETED" | "FAILED";
+    };
+    ReconRunDetail: {
+      /** Format: int32 */
+      bankDaysDelivered?: number;
+      /** Format: int32 */
+      bankDaysTotal?: number | null;
+      bankFileName?: string | null;
+      /** @enum {string|null} */
+      bankFormat?: "BAI2" | "CSV" | null;
+      /** Format: date */
+      bankStatementAsOf?: string | null;
+      /** Format: date */
+      businessDate?: string;
+      failureDetail?: string | null;
+      /** Format: date-time */
+      finishedAt?: string | null;
+      /** Format: uuid */
+      id?: string;
+      /** Format: date-time */
+      preparedAt?: string | null;
+      preparedBy?: string | null;
+      processorAccountId?: string;
+      reconcilingItems?: components["schemas"]["ReconcilingItem"][];
+      reportSha256?: string | null;
+      /** Format: date-time */
+      reviewedAt?: string | null;
+      reviewedBy?: string | null;
+      scenario?: string | null;
+      settlementFileName?: string | null;
+      /** Format: date-time */
+      startedAt?: string;
+      stats?: {
+        [key: string]: number;
+      };
+      /** @enum {string} */
+      status?: "RUNNING" | "COMPLETED" | "FAILED";
+    };
+    ReconRunSummary: {
+      /** Format: date */
+      businessDate?: string;
+      /** Format: date-time */
+      finishedAt?: string | null;
+      /** Format: uuid */
+      id?: string;
+      processorAccountId?: string;
+      scenario?: string | null;
+      /** Format: date-time */
+      startedAt?: string;
+      /** @description Run figures, all integers (cents, counts or basis points) */
+      stats?: {
+        [key: string]: number;
+      };
+      /** @enum {string} */
+      status?: "RUNNING" | "COMPLETED" | "FAILED";
+    };
+    ReconScenario: {
+      description?: string;
+      /** @example fee-drift */
+      slug?: string;
+      title?: string;
+      watchFor?: string;
+    };
+    ReconcilingItem: {
+      /** Format: int64 */
+      amountMinor?: number;
+      /** Format: date */
+      expectedBy?: string | null;
+      /** @enum {string} */
+      kind?: "CAPTURED_AFTER_CUTOFF" | "IN_TRANSIT";
+      ref?: string;
+    };
+    ReportAdjustment: {
+      /** Format: int64 */
+      amountMinor?: number;
+      /** Format: date-time */
+      approvedAt?: string;
+      approvedBy?: string;
+      /** Format: int64 */
+      breakId?: number;
+      /** Format: uuid */
+      entryId?: string;
+      /** @enum {string} */
+      entryType?:
+        | "OPENING_BALANCE"
+        | "CAPTURE"
+        | "REFUND"
+        | "DISPUTE"
+        | "FEE_ADJUSTMENT"
+        | "PAYOUT"
+        | "PAYOUT_REVERSAL"
+        | "BANK_DEPOSIT"
+        | "BANK_FEE"
+        | "UNIDENTIFIED_RECEIPT"
+        | "WRITE_OFF"
+        | "REVERSAL";
+      /** Format: date-time */
+      proposedAt?: string;
+      proposedBy?: string;
+      /** @enum {string} */
+      resolutionCode?:
+        | "MATCHED_MANUALLY"
+        | "MATCHED_LATE"
+        | "BOOKED_ADJUSTMENT"
+        | "WRITE_OFF"
+        | "PSP_ERROR_CLAIMED"
+        | "BANK_ERROR_CLAIMED"
+        | "DUPLICATE_IGNORED";
+      /** @enum {string} */
+      type?:
+        | "MISSING_IN_LEDGER"
+        | "MISSING_AT_PROCESSOR"
+        | "AMOUNT_MISMATCH"
+        | "FEE_MISMATCH"
+        | "REFUND_NOT_BOOKED"
+        | "DISPUTE_NOT_BOOKED"
+        | "PAYOUT_REVERSAL_NOT_BOOKED"
+        | "DUPLICATE_SETTLEMENT_LINE"
+        | "PAYOUT_NETTING_DIFFERENCE"
+        | "PAYOUT_IN_TRANSIT"
+        | "PAYOUT_OVERDUE"
+        | "PAYOUT_AMOUNT_MISMATCH"
+        | "AMBIGUOUS_MATCH"
+        | "UNEXPECTED_BANK_CREDIT"
+        | "UNEXPECTED_BANK_DEBIT"
+        | "CLEARING_NOT_EXPLAINED"
+        | "CASH_VARIANCE"
+        | "SUSPENSE_AGED";
+    };
+    ReportAgingRow: {
+      /** Format: int64 */
+      days0to1?: number;
+      /** Format: int64 */
+      days2to3?: number;
+      /** Format: int64 */
+      days4to7?: number;
+      /** Format: int64 */
+      days8to30?: number;
+      /** Format: int64 */
+      over30?: number;
+      /** @enum {string} */
+      type?:
+        | "MISSING_IN_LEDGER"
+        | "MISSING_AT_PROCESSOR"
+        | "AMOUNT_MISMATCH"
+        | "FEE_MISMATCH"
+        | "REFUND_NOT_BOOKED"
+        | "DISPUTE_NOT_BOOKED"
+        | "PAYOUT_REVERSAL_NOT_BOOKED"
+        | "DUPLICATE_SETTLEMENT_LINE"
+        | "PAYOUT_NETTING_DIFFERENCE"
+        | "PAYOUT_IN_TRANSIT"
+        | "PAYOUT_OVERDUE"
+        | "PAYOUT_AMOUNT_MISMATCH"
+        | "AMBIGUOUS_MATCH"
+        | "UNEXPECTED_BANK_CREDIT"
+        | "UNEXPECTED_BANK_DEBIT"
+        | "CLEARING_NOT_EXPLAINED"
+        | "CASH_VARIANCE"
+        | "SUSPENSE_AGED";
+    };
+    ReportBankFileRef: {
+      accountRef?: string;
+      /** Format: date */
+      asOfDate?: string;
+      /** Format: int32 */
+      asOfModifier?: number;
+      /** @enum {string} */
+      format?: "BAI2" | "CSV";
+      name?: string;
+      /** Format: date-time */
+      receivedAt?: string;
+      sha256?: string;
+    };
+    ReportFileRef: {
+      name?: string;
+      /** Format: date-time */
+      receivedAt?: string;
+      sha256?: string;
+    };
+    ReportHeader: {
+      bankFile?: components["schemas"]["ReportBankFileRef"];
+      /** Format: date */
+      businessDate?: string;
+      /** Format: date-time */
+      generatedAt?: string;
+      processorAccountId?: string;
+      /** Format: uuid */
+      runId?: string;
+      scenario?: string;
+      settlementFile?: components["schemas"]["ReportFileRef"];
+      status?: string;
+    };
+    ReportItem: {
+      /** Format: int64 */
+      amountMinor?: number;
+      /** Format: date */
+      expectedBy?: string;
+      kind?: string;
+      ref?: string;
+    };
+    ReportLayerResult: {
+      /** Format: int64 */
+      autoMatchedCount?: number;
+      /** Format: int64 */
+      autoMatchedMinor?: number;
+      /** Format: int64 */
+      eligibleCount?: number;
+      /** @enum {string} */
+      layer?: "L1" | "L2" | "L3";
+      /** Format: int64 */
+      manualCount?: number;
+      /** Format: int64 */
+      openBreakCount?: number;
+      /** Format: int64 */
+      openBreakMinor?: number;
+    };
+    ReportOpenBreak: {
+      /** Format: int32 */
+      ageBusinessDays?: number;
+      /** Format: int64 */
+      amountMinor?: number;
+      /** Format: int64 */
+      id?: number;
+      ref?: string;
+      /** @enum {string} */
+      severity?: "SEV1" | "SEV2" | "SEV3" | "SEV4";
+      /** Format: date-time */
+      slaDueAt?: string;
+      /** @enum {string} */
+      status?:
+        | "OPEN"
+        | "IN_TRANSIT"
+        | "INVESTIGATING"
+        | "PENDING_APPROVAL"
+        | "RESOLVED"
+        | "AUTO_CLEARED"
+        | "WRITTEN_OFF";
+      /** @enum {string} */
+      type?:
+        | "MISSING_IN_LEDGER"
+        | "MISSING_AT_PROCESSOR"
+        | "AMOUNT_MISMATCH"
+        | "FEE_MISMATCH"
+        | "REFUND_NOT_BOOKED"
+        | "DISPUTE_NOT_BOOKED"
+        | "PAYOUT_REVERSAL_NOT_BOOKED"
+        | "DUPLICATE_SETTLEMENT_LINE"
+        | "PAYOUT_NETTING_DIFFERENCE"
+        | "PAYOUT_IN_TRANSIT"
+        | "PAYOUT_OVERDUE"
+        | "PAYOUT_AMOUNT_MISMATCH"
+        | "AMBIGUOUS_MATCH"
+        | "UNEXPECTED_BANK_CREDIT"
+        | "UNEXPECTED_BANK_DEBIT"
+        | "CLEARING_NOT_EXPLAINED"
+        | "CASH_VARIANCE"
+        | "SUSPENSE_AGED";
+    };
+    ReportProof: {
+      accountCode?: string;
+      /** Format: int64 */
+      explainedByOpenBreaksMinor?: number;
+      externalLabel?: string;
+      /** Format: int64 */
+      externalMinor?: number;
+      /** Format: int64 */
+      ledgerBalanceMinor?: number;
+      name?: string;
+      /** Format: int32 */
+      openBreakCount?: number;
+      /** Format: int64 */
+      unexplainedMinor?: number;
+    };
+    ReportRollForward: {
+      /** Format: int64 */
+      activityMinor?: number;
+      /** Format: int64 */
+      endingMinor?: number;
+      identityHolds?: boolean;
+      /** Format: int64 */
+      payoutsMinor?: number;
+      /** Format: int64 */
+      startingMinor?: number;
+    };
+    ReportSignOff: {
+      locked?: boolean;
+      /** Format: date-time */
+      preparedAt?: string;
+      preparedBy?: string;
+      reportSha256?: string;
+      /** Format: date-time */
+      reviewedAt?: string;
+      reviewedBy?: string;
+    };
     ScenarioRun: {
       error?: string | null;
       /** Format: date-time */
@@ -635,6 +1751,32 @@ export interface components {
        * @enum {string}
        */
       source?: "AUDIT" | "INBOX";
+    };
+    TrialBalance: {
+      processorAccountId?: string;
+      rows?: components["schemas"]["TrialBalanceRow"][];
+      /** Format: int64 */
+      totalCreditsMinor?: number;
+      /** Format: int64 */
+      totalDebitsMinor?: number;
+    };
+    TrialBalanceRow: {
+      /** @example 1100 */
+      accountCode?: string;
+      /** @example ASSET */
+      accountType?: string;
+      /**
+       * Format: int64
+       * @description Debits minus credits (debit-positive)
+       */
+      balanceMinor?: number;
+      /** Format: int64 */
+      creditsMinor?: number;
+      /** Format: int64 */
+      debitsMinor?: number;
+      name?: string;
+      /** @example D */
+      normalSide?: string;
     };
     WebhookAck: {
       /** @description Present and true when the event was already stored */
@@ -776,6 +1918,496 @@ export interface operations {
       };
       /** @description Idempotency-Key reused with a different request */
       422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+    };
+  };
+  approve: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Unique key for this request (8-128 characters, [A-Za-z0-9_-]); repeating it returns the same answer */
+        "Idempotency-Key": string;
+      };
+      path: {
+        id: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ReconApproveRequest"];
+      };
+    };
+    responses: {
+      /** @description The break after the change (or the replayed response) */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ReconBreakDetail"];
+        };
+      };
+      /** @description Invalid body or missing Idempotency-Key */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Not signed in */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Not an ADMIN */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Unknown break */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Transition not allowed, stale version, or the approver proposed it (four eyes) */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+    };
+  };
+  assign: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Unique key for this request (8-128 characters, [A-Za-z0-9_-]); repeating it returns the same answer */
+        "Idempotency-Key": string;
+      };
+      path: {
+        id: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ReconAssignRequest"];
+      };
+    };
+    responses: {
+      /** @description The break after the change (or the replayed response) */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ReconBreakDetail"];
+        };
+      };
+      /** @description Invalid body or missing Idempotency-Key */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Not signed in */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Not an ADMIN */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Unknown break */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Transition not allowed, stale version, or the approver proposed it (four eyes) */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+    };
+  };
+  propose: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Unique key for this request (8-128 characters, [A-Za-z0-9_-]); repeating it returns the same answer */
+        "Idempotency-Key": string;
+      };
+      path: {
+        id: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ReconProposeRequest"];
+      };
+    };
+    responses: {
+      /** @description The break after the change (or the replayed response) */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ReconBreakDetail"];
+        };
+      };
+      /** @description Invalid body or missing Idempotency-Key */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Not signed in */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Not an ADMIN */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Unknown break */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Transition not allowed, stale version, or the approver proposed it (four eyes) */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+    };
+  };
+  reject: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Unique key for this request (8-128 characters, [A-Za-z0-9_-]); repeating it returns the same answer */
+        "Idempotency-Key": string;
+      };
+      path: {
+        id: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ReconRejectRequest"];
+      };
+    };
+    responses: {
+      /** @description The break after the change (or the replayed response) */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ReconBreakDetail"];
+        };
+      };
+      /** @description Invalid body or missing Idempotency-Key */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Not signed in */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Not an ADMIN */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Unknown break */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Transition not allowed, stale version, or the approver proposed it (four eyes) */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+    };
+  };
+  prepare: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Unique key for this request (8-128 characters, [A-Za-z0-9_-]); repeating it returns the same answer */
+        "Idempotency-Key": string;
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The run after the change (or the replayed response) */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ReconRunDetail"];
+        };
+      };
+      /** @description Missing Idempotency-Key */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Not signed in */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Not an ADMIN */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Unknown run */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Not in a state to sign (recon-signoff-invalid), or the reviewer prepared it (four eyes) */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+    };
+  };
+  review: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Unique key for this request (8-128 characters, [A-Za-z0-9_-]); repeating it returns the same answer */
+        "Idempotency-Key": string;
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The run after the change (or the replayed response) */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ReconRunDetail"];
+        };
+      };
+      /** @description Missing Idempotency-Key */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Not signed in */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Not an ADMIN */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Unknown run */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Not in a state to sign (recon-signoff-invalid), or the reviewer prepared it (four eyes) */
+      409: {
         headers: {
           [name: string]: unknown;
         };
@@ -968,6 +2600,135 @@ export interface operations {
       };
       /** @description The deployment lacks MockPay or the demo merchant this scenario needs */
       503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+    };
+  };
+  entries: {
+    parameters: {
+      query?: {
+        /** @description Only entries for this order */
+        orderId?: string;
+        /** @description Only entries for this MockPay payment id */
+        paymentId?: string;
+        /** @description Synthetic processor account, for example mp_acct_live (the default for live webhook postings) */
+        processorAccountId?: string;
+        /** @description At most this many entries, 1 to 200 */
+        limit?: number;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Matching entries with their lines */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["JournalEntryList"];
+        };
+      };
+      /** @description Invalid filter or limit */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+    };
+  };
+  invariants: {
+    parameters: {
+      query?: {
+        /** @description Synthetic processor account, for example mp_acct_live (the default for live webhook postings) */
+        processorAccountId?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The checklist */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["InvariantReport"];
+        };
+      };
+      /** @description Invalid processorAccountId */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+    };
+  };
+  trialBalance: {
+    parameters: {
+      query?: {
+        /** @description Synthetic processor account, for example mp_acct_live (the default for live webhook postings) */
+        processorAccountId?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The trial balance */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["TrialBalance"];
+        };
+      };
+      /** @description Invalid processorAccountId */
+      400: {
         headers: {
           [name: string]: unknown;
         };
@@ -1358,6 +3119,486 @@ export interface operations {
       };
       /** @description Order not found */
       404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+    };
+  };
+  reconBreak: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The break */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ReconBreakDetail"];
+        };
+      };
+      /** @description Unknown break */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+    };
+  };
+  reconRuns: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Runs */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ReconRunSummary"][];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+    };
+  };
+  reconRun: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The run */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ReconRunDetail"];
+        };
+      };
+      /** @description Unknown run */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+    };
+  };
+  advanceBankDay: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Unique key for this request (8-128 characters, [A-Za-z0-9_-]); repeating it returns the same answer */
+        "Idempotency-Key": string;
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Delivered (or the replayed response) */
+      202: {
+        headers: {
+          /** @description The run */
+          Location?: unknown;
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ReconBankDayAdvanced"];
+        };
+      };
+      /** @description Unknown run */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description The run is still running, or has no further bank day */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Too many requests from this client (Retry-After) */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description The synthetic bank generator is off in this deployment */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+    };
+  };
+  reconRunBreaks: {
+    parameters: {
+      query?: {
+        status?:
+          | "OPEN"
+          | "IN_TRANSIT"
+          | "INVESTIGATING"
+          | "PENDING_APPROVAL"
+          | "RESOLVED"
+          | "AUTO_CLEARED"
+          | "WRITTEN_OFF";
+        type?:
+          | "MISSING_IN_LEDGER"
+          | "MISSING_AT_PROCESSOR"
+          | "AMOUNT_MISMATCH"
+          | "FEE_MISMATCH"
+          | "REFUND_NOT_BOOKED"
+          | "DISPUTE_NOT_BOOKED"
+          | "PAYOUT_REVERSAL_NOT_BOOKED"
+          | "DUPLICATE_SETTLEMENT_LINE"
+          | "PAYOUT_NETTING_DIFFERENCE"
+          | "PAYOUT_IN_TRANSIT"
+          | "PAYOUT_OVERDUE"
+          | "PAYOUT_AMOUNT_MISMATCH"
+          | "AMBIGUOUS_MATCH"
+          | "UNEXPECTED_BANK_CREDIT"
+          | "UNEXPECTED_BANK_DEBIT"
+          | "CLEARING_NOT_EXPLAINED"
+          | "CASH_VARIANCE"
+          | "SUSPENSE_AGED";
+        layer?: "L1" | "L2" | "L3";
+      };
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Breaks by id */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ReconBreakRow"][];
+        };
+      };
+      /** @description Unknown run */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+    };
+  };
+  reconBankFile: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The file */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "text/csv": string;
+          "text/plain": string;
+        };
+      };
+      /** @description Unknown run, or no bank statement yet */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+    };
+  };
+  reconSettlementFile: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The file */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "text/csv": string;
+        };
+      };
+      /** @description Unknown run, or no settlement file yet */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+    };
+  };
+  reconReport: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The report */
+      200: {
+        headers: {
+          /** @description SHA-256 of the frozen Markdown; only once the report is reviewed */
+          "X-Report-SHA256"?: unknown;
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ReconReport"];
+          "text/csv": string;
+          "text/markdown": string;
+        };
+      };
+      /** @description Unknown run */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description None of the three media types is acceptable */
+      406: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+    };
+  };
+  reconScenarios: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Every scenario */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ReconScenario"][];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+    };
+  };
+  startReconScenario: {
+    parameters: {
+      query?: {
+        /** @description Bank statement format; the deployment's default when omitted */
+        bankFormat?: "BAI2" | "CSV";
+      };
+      header: {
+        /** @description Unique key for this request (8-128 characters, [A-Za-z0-9_-]); repeating it returns the same answer */
+        "Idempotency-Key": string;
+      };
+      path: {
+        /** @description A slug from GET /api/v1/recon/scenarios, for example fee-drift */
+        slug: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Started (or the replayed response) */
+      202: {
+        headers: {
+          /** @description The run */
+          Location?: unknown;
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ReconRunAccepted"];
+        };
+      };
+      /** @description Unknown scenario */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Too many starts from this client (Retry-After) */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description The synthetic file generators are off in this deployment */
+      503: {
         headers: {
           [name: string]: unknown;
         };

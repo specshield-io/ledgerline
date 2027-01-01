@@ -93,6 +93,33 @@ logging:
     correlation: "[%X{correlationId:-}] [%X{traceId:-}] "
 
 ledgerline:
+  ledger:
+    # Double-entry ledger (ADR 0007). Live webhook postings belong to this synthetic processor account; captures are
+    # booked with the synthetic MockPay fee schedule (bps rounded half up plus a fixed fee, waived on micro-payments).
+    processor-account-id: mp_acct_live
+    fee-bps: 290
+    fee-fixed-minor: 30
+  recon:
+    # Three-way reconciliation (ADR 0007). The synthetic MockPay settlement-file and bank-statement generators exist
+    # only when enabled (local and demo profiles). Dates are UTC calendar dates; amounts are cents.
+    enabled: false
+    demo-business-date: 2026-12-24
+    # Activity created at or after 22:00 UTC on the day before the business date stays unsettled.
+    processor-cutoff-utc: "22:00"
+    # A payout effective at or after this time is expected on the next business day.
+    bank-cutoff-utc: "21:00"
+    arrival-window-business-days: 2
+    holidays:
+      - 2026-12-25
+      - 2027-01-01
+    bank-format: BAI2
+    approval-threshold-minor: 100000
+    sev1-threshold-minor: 1000000
+    suspense-max-age-business-days: 2
+    dispute-fee-minor: 1500
+    opening-balance-minor: 1500000
+    # Synthetic account number of "SYNTHETIC BANK"; not a real account.
+    bank-account-ref: "000123456789"
   idempotency:
     # Hourly purge of expired idempotency keys (UTC). "-" disables it.
     cleanup-cron: "0 0 * * * *"
@@ -176,6 +203,8 @@ spring:
     username: ${LEDGERLINE_DB_USER:ledgerline}
     password: ${LEDGERLINE_DB_PASSWORD:ledgerline}
 ledgerline:
+  recon:
+    enabled: true
   mockpay:
     enabled: true
     # Local development only: synthetic secrets for a simulator talking to itself. Not secrets.
@@ -195,11 +224,15 @@ ledgerline:
       secrets:
         - "local-dev-only-merchant-signing-secret-0001"
   security:
-    # Local development only: synthetic accounts. Passwords: local-dev-only-admin-password and
-    # local-dev-only-viewer-password. Never use these hashes anywhere else.
+    # Local development only: synthetic accounts. Passwords: local-dev-only-admin-password,
+    # local-dev-only-checker-password and local-dev-only-viewer-password. Never use these hashes anywhere else.
+    # The checker is a second ADMIN, so a break proposed by one admin can be approved by another (four eyes).
     users:
       - username: local-admin
         password-hash: "$2a$10$KvYxBa2sOjaup3EsPUpm5OrLWPQ1f44bMJLb9w..OS3Ag82yDfpPW"
+        role: ADMIN
+      - username: local-checker
+        password-hash: "$2a$10$NR9AqyXqe6yJ7PLMz3N.4.POTytxHyxkrlOHjnVUqW40OfFAQD396"
         role: ADMIN
       - username: local-viewer
         password-hash: "$2a$10$pdKyhonCpn0d.qyIxsA81.Q9/tWl4gpuOFZ.mFrtuaKvJtVJ/Ewuu"
@@ -219,6 +252,9 @@ spring:
       on-profile: test
 # The datasource is provided by Testcontainers through @ServiceConnection. Never H2.
 ledgerline:
+  recon:
+    # The recon ITs turn the generators on per class.
+    enabled: false
   idempotency:
     # Tests run the cleanup job explicitly, with a controllable clock.
     cleanup-cron: "-"
@@ -257,11 +293,14 @@ ledgerline:
     seed-on-startup: false
     reset-cron: "-"
   security:
-    # Synthetic test accounts (BCrypt cost 4 keeps tests fast). Passwords: test-only-admin-password-0001 and
-    # test-only-viewer-password-0001.
+    # Synthetic test accounts (BCrypt cost 4 keeps tests fast). Passwords: test-only-admin-password-0001,
+    # test-only-checker-password-0001 and test-only-viewer-password-0001.
     users:
       - username: test-admin
         password-hash: "$2a$04$XL2.pLb4cJjro19RvoWyBeuzUhvhccUemPA9DEm7C8Kd4lB7CYJ8G"
+        role: ADMIN
+      - username: test-checker
+        password-hash: "$2a$04$MrHGUwYabdmhuWuoTvSi9Op/iaC.7hju0Zx6bBhfnqraylROdc7TW"
         role: ADMIN
       - username: test-viewer
         password-hash: "$2a$04$.h08N2jWn3utEZVhuhaTf.PEHKzYJNkT9qgnNifLF3hH3oG0D5jq6"
@@ -307,11 +346,15 @@ ledgerline:
     url: ${LEDGERLINE_MERCHANT_URL}
     signing-secrets: ${LEDGERLINE_MERCHANT_SIGNING_SECRETS}
   security:
-    # BCrypt hashes only, never passwords. The ADMIN account is required (startup fails without it); the VIEWER
-    # account is optional (blank hash = no viewer).
+    # BCrypt hashes only, never passwords. Both ADMIN accounts (admin and checker) are required: startup fails
+    # without them. The VIEWER account is optional (blank hash = no viewer).
     users:
       - username: ${LEDGERLINE_ADMIN_USERNAME}
         password-hash: ${LEDGERLINE_ADMIN_PASSWORD_HASH}
+        role: ADMIN
+      # The second ADMIN (the checker who approves another admin's break resolution). Required, like the first.
+      - username: ${LEDGERLINE_CHECKER_USERNAME}
+        password-hash: ${LEDGERLINE_CHECKER_PASSWORD_HASH}
         role: ADMIN
       - username: ${LEDGERLINE_VIEWER_USERNAME:viewer}
         password-hash: ${LEDGERLINE_VIEWER_PASSWORD_HASH:}
@@ -330,6 +373,8 @@ spring:
     activate:
       on-profile: demo
 ledgerline:
+  recon:
+    enabled: true
   mockpay:
     enabled: true
     signing-secrets: ${LEDGERLINE_MOCKPAY_WEBHOOK_SECRETS}

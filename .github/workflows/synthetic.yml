@@ -2,7 +2,8 @@ name: Synthetic check
 
 # HOST-T05: every 30 minutes, the Playwright journey LL-E01 (run the happy-path scenario in the console, the order
 # reaches PAID within 5 s, the timeline shows Received and Applied) against production. A failure opens an issue
-# labelled synthetic-check (or comments on the open one); the next pass closes it.
+# labelled synthetic-check (or comments on the open one); the next pass closes it. The same schedule runs
+# scripts/recon-smoke.sh (one clean-day reconciliation: no open breaks, no unexplained cash, no failed invariant).
 # Skipped until the repository variable LEDGERLINE_PUBLIC_URL exists (set for the AWS deploy, docs/runbook.md).
 # GitHub pauses scheduled workflows in a repository with no activity for 60 days; a push or a manual run resumes them.
 on:
@@ -57,10 +58,32 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
+  recon-smoke:
+    name: reconciliation smoke against production
+    if: vars.LEDGERLINE_PUBLIC_URL != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # One POST per run (the scenario plan allows 10 per minute); curl and jq are on the runner image.
+      - name: scripts/recon-smoke.sh
+        env:
+          PUBLIC_URL: ${{ vars.LEDGERLINE_PUBLIC_URL }}
+        run: scripts/recon-smoke.sh "$PUBLIC_URL"
+
   report:
     name: open or close the issue
-    needs: journey
-    if: always() && (needs.journey.result == 'success' || needs.journey.result == 'failure')
+    needs: [journey, recon-smoke]
+    if: >-
+      always() &&
+      (needs.journey.result == 'success' || needs.journey.result == 'failure') &&
+      (needs.recon-smoke.result == 'success' || needs.recon-smoke.result == 'failure')
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -68,7 +91,8 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
-      RESULT: ${{ needs.journey.result }}
+      RESULT: ${{ (needs.journey.result == 'failure' || needs.recon-smoke.result == 'failure') && 'failure' || 'success' }}
+      FAILED_CHECKS: ${{ needs.journey.result == 'failure' && 'LL-E01 ' || '' }}${{ needs.recon-smoke.result == 'failure' && 'recon-smoke' || '' }}
       RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
       PUBLIC_URL: ${{ vars.LEDGERLINE_PUBLIC_URL }}
     steps:
@@ -78,14 +102,14 @@ jobs:
           now=$(date -u +'%Y-%m-%d %H:%M UTC')
           if [ "$RESULT" = "failure" ]; then
             if [ -n "$open" ]; then
-              gh issue comment "$open" --body "Still failing at ${now}: ${RUN_URL}"
+              gh issue comment "$open" --body "Still failing at ${now} (${FAILED_CHECKS}): ${RUN_URL}"
             else
               gh label create synthetic-check --color B60205 \
                 --description "HOST-T05 synthetic journey against production" 2>/dev/null || true
               gh issue create --label synthetic-check \
-                --title "Synthetic check failing: LL-E01 against production" \
+                --title "Synthetic check failing against production" \
                 --body "$(printf '%s\n' \
-                  "HOST-T05: the Playwright journey LL-E01 failed against ${PUBLIC_URL} at ${now} (after one retry)." \
+                  "HOST-T05: ${FAILED_CHECKS} failed against ${PUBLIC_URL} at ${now} (LL-E01 after one retry)." \
                   "" \
                   "- Run and Playwright report: ${RUN_URL}" \
                   "- Health: ${PUBLIC_URL}/actuator/health" \

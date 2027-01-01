@@ -63,17 +63,18 @@ module "ledgerline" {
     "mockpay-webhook-secrets"  = 48
     "merchant-signing-secrets" = 48
   }
-  operator_secrets = ["admin-password-hash"]
+  operator_secrets = ["admin-password-hash", "checker-password-hash"]
 
   # Variable names as in docs/runbook.md ("Configure the prod profile"). prod,demo: the hosted demo, with the payment
   # simulator and the built-in demo merchant (application.yml).
   environment = {
-    SPRING_PROFILES_ACTIVE     = "prod,demo"
-    LEDGERLINE_DB_URL          = "jdbc:postgresql://${module.database.address}:${module.database.port}/ledgerline?sslmode=require"
-    LEDGERLINE_DB_USER         = "ledgerline_app"
-    LEDGERLINE_MERCHANT_URL    = "http://localhost:8080/demo/merchant-sink"
-    LEDGERLINE_ADMIN_USERNAME  = var.ledgerline_admin_username
-    LEDGERLINE_TRUSTED_PROXIES = module.network.vpc_cidr_block # the load balancer adds X-Forwarded-For
+    SPRING_PROFILES_ACTIVE      = "prod,demo"
+    LEDGERLINE_DB_URL           = "jdbc:postgresql://${module.database.address}:${module.database.port}/ledgerline?sslmode=require"
+    LEDGERLINE_DB_USER          = "ledgerline_app"
+    LEDGERLINE_MERCHANT_URL     = "http://localhost:8080/demo/merchant-sink"
+    LEDGERLINE_ADMIN_USERNAME   = var.ledgerline_admin_username
+    LEDGERLINE_CHECKER_USERNAME = var.ledgerline_checker_username
+    LEDGERLINE_TRUSTED_PROXIES  = module.network.vpc_cidr_block # the load balancer adds X-Forwarded-For
     # Sentry (H3): off while the DSNs are empty. Release = the image's git SHA (set by the image build).
     SENTRY_ENVIRONMENT = "production"
     SENTRY_DSN         = var.sentry_dsn
@@ -84,6 +85,7 @@ module "ledgerline" {
     LEDGERLINE_MOCKPAY_WEBHOOK_SECRETS  = "mockpay-webhook-secrets"
     LEDGERLINE_MERCHANT_SIGNING_SECRETS = "merchant-signing-secrets"
     LEDGERLINE_ADMIN_PASSWORD_HASH      = "admin-password-hash"
+    LEDGERLINE_CHECKER_PASSWORD_HASH    = "checker-password-hash"
   }
 
   db_host               = module.database.address

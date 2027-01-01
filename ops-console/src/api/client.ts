@@ -18,6 +18,62 @@ export type Meta = Omit<Schema<"Meta">, "sentry"> & { sentry: BrowserMonitoring 
 export type ScenarioRun = Schema<"ScenarioRun">;
 export type ScenarioRunStarted = Schema<"ScenarioRunStarted">;
 
+// Reconciliation and ledger (ADR 0007). The names on the left are the console's; on the right, the generated schemas.
+export type ReconScenarioInfo = Schema<"ReconScenario">;
+export type ReconRunAccepted = Schema<"ReconRunAccepted">;
+export type ReconRunSummary = Schema<"ReconRunSummary">;
+export type ReconRunDetail = Schema<"ReconRunDetail">;
+export type ReconRunStatus = ReconRunDetail["status"];
+export type ReconcilingItem = Schema<"ReconcilingItem">;
+export type ReconBankDayAdvanced = Schema<"ReconBankDayAdvanced">;
+export type ReconBreakRow = Schema<"ReconBreakRow">;
+export type ReconBreakDetail = Schema<"ReconBreakDetail">;
+export type BreakStatus = ReconBreakRow["status"];
+export type BreakType = ReconBreakRow["breakType"];
+export type BreakLayer = ReconBreakRow["layer"];
+export type Severity = ReconBreakRow["severity"];
+export type OwnerTeam = ReconBreakRow["ownerTeam"];
+export type AgingBucket = ReconBreakRow["agingBucket"];
+export type BankFormat = NonNullable<ReconRunDetail["bankFormat"]>;
+export type InvariantReport = Schema<"InvariantReport">;
+export type InvariantResult = Schema<"InvariantResult">;
+export type InvariantStatus = InvariantResult["status"];
+export type TrialBalance = Schema<"TrialBalance">;
+export type JournalEntryList = Schema<"JournalEntryList">;
+export type ReconReportDto = Schema<"ReconReport">;
+export type ReconLedgerSide = Schema<"ReconLedgerSide">;
+export type ReconProcessorSide = Schema<"ReconProcessorSide">;
+export type ReconBankSide = Schema<"ReconBankSide">;
+export type ReconMatchCandidate = Schema<"ReconMatchCandidate">;
+export type ReconRuleAttempt = Schema<"ReconRuleAttempt">;
+export type ReconBreakEvent = Schema<"ReconBreakEvent">;
+/** The break detail with its nested parts complete; a side the break has no record for is null. */
+export type ReconBreakView = Omit<
+  ReconBreakDetail,
+  "ledgerSide" | "processorSide" | "bankSide" | "candidates" | "rulesTried" | "events"
+> & {
+  ledgerSide: ReconLedgerSide | null;
+  processorSide: ReconProcessorSide | null;
+  bankSide: ReconBankSide | null;
+  candidates: ReconMatchCandidate[];
+  rulesTried: ReconRuleAttempt[];
+  events: ReconBreakEvent[];
+};
+export type ReportProof = Schema<"ReportProof">;
+export type ReportLayerResult = Schema<"ReportLayerResult">;
+export type ReportAgingRow = Schema<"ReportAgingRow">;
+export type ReportItem = Schema<"ReportItem">;
+export type ReportOpenBreak = Schema<"ReportOpenBreak">;
+export type ReportAdjustment = Schema<"ReportAdjustment">;
+export type ReportSignOff = Schema<"ReportSignOff">;
+export type ReportRollForward = Schema<"ReportRollForward">;
+export type TrialBalanceRow = Schema<"TrialBalanceRow">;
+export type JournalEntry = Schema<"JournalEntry">;
+export type ReconAssignRequest = components["schemas"]["ReconAssignRequest"];
+export type ReconProposeRequest = components["schemas"]["ReconProposeRequest"];
+export type ReconApproveRequest = components["schemas"]["ReconApproveRequest"];
+export type ReconRejectRequest = components["schemas"]["ReconRejectRequest"];
+
 export interface Credentials {
   username: string;
   password: string;

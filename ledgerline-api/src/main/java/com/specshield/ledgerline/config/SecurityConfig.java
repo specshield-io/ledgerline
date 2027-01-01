@@ -114,6 +114,7 @@ public class SecurityConfig {
                                 "/",
                                 "/index.html",
                                 "/outbox",
+                                "/recon",
                                 "/assets/**",
                                 "/favicon.svg")
                         .permitAll()

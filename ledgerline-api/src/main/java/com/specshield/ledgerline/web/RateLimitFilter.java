@@ -5,6 +5,7 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
+import java.util.regex.Pattern;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpHeaders;
@@ -12,7 +13,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
- * Applies {@link RateLimiter}: starting a chaos scenario uses the chaos plan (10/min); every other request to the API
+ * Applies {@link RateLimiter}: starting a chaos or reconciliation scenario, and delivering a reconciliation run's next
+ * bank day, use the chaos plan (10/min); every other request to the API
  * and its documentation uses the public plan (240/min, room for the operations console polling). Webhooks (HMAC-authenticated provider traffic), the demo
  * merchant and actuator endpoints are not limited here.
  *
@@ -23,6 +25,8 @@ import org.springframework.web.filter.OncePerRequestFilter;
 public class RateLimitFilter extends OncePerRequestFilter {
 
     private static final Logger log = LoggerFactory.getLogger(RateLimitFilter.class);
+
+    private static final Pattern ADVANCE_BANK_DAY = Pattern.compile("/api/v1/recon/runs/[^/]+/advance-bank-day");
 
     private final RateLimiter limiter;
     private final ClientIpResolver clients;
@@ -36,13 +40,20 @@ public class RateLimitFilter extends OncePerRequestFilter {
 
     static RateLimiter.Plan planFor(HttpServletRequest request) {
         String path = request.getRequestURI();
-        if ("POST".equals(request.getMethod()) && path.startsWith("/api/v1/chaos/scenarios/")) {
+        if ("POST".equals(request.getMethod()) && startsScenarioWork(path)) {
             return RateLimiter.Plan.CHAOS;
         }
         if (path.startsWith("/api/") || path.startsWith("/v3/api-docs") || path.startsWith("/swagger-ui")) {
             return RateLimiter.Plan.PUBLIC;
         }
         return null;
+    }
+
+    /** Chaos and reconciliation scenario starts, and delivering a reconciliation run's next bank day. */
+    static boolean startsScenarioWork(String path) {
+        return path.startsWith("/api/v1/chaos/scenarios/")
+                || path.startsWith("/api/v1/recon/scenarios/")
+                || ADVANCE_BANK_DAY.matcher(path).matches();
     }
 
     @Override
@@ -69,7 +80,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
                         ProblemTypes.RATE_LIMITED,
                         "Too many requests",
                         plan == RateLimiter.Plan.CHAOS
-                                ? "Chaos scenarios are limited per client. Retry after the Retry-After delay."
+                                ? "Scenario starts are limited per client. Retry after the Retry-After delay."
                                 : "Requests are limited per client. Retry after the Retry-After delay.",
                         null));
     }

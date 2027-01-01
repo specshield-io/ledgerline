@@ -1,11 +1,17 @@
 package com.specshield.ledgerline.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 
 import com.specshield.ledgerline.domain.Order;
 import com.specshield.ledgerline.domain.OrderEventSequencer;
 import com.specshield.ledgerline.domain.OrderStateMachine;
 import com.specshield.ledgerline.domain.OrderStatus;
+import com.specshield.ledgerline.domain.PaymentEvent;
 import com.specshield.ledgerline.webhook.MockPayEventDecoder;
 import java.time.Clock;
 import java.time.Instant;
@@ -16,6 +22,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import tools.jackson.databind.json.JsonMapper;
 
 /** The inbox flow with in-memory ports and the real sequencer, state machine and decoder. */
@@ -30,6 +37,7 @@ class PaymentEventServiceTest {
     final InMemory.Audit audit = new InMemory.Audit();
     final InMemory.OutboxRows outbox = new InMemory.OutboxRows();
     final List<Order> beforeCommit = new ArrayList<>();
+    final LedgerService ledger = mock(LedgerService.class);
     PaymentEventService service;
     Order order;
 
@@ -43,6 +51,7 @@ class PaymentEventServiceTest {
                 new OrderEventSequencer(new OrderStateMachine(clock)),
                 decoder,
                 beforeCommit::add,
+                ledger,
                 clock,
                 json);
         order = orders.insert(
@@ -52,6 +61,27 @@ class PaymentEventServiceTest {
     String payload(String id, String type, long sequence, UUID orderId) {
         return """
                 {"id":"%s","type":"%s","created":%d,"sequence":%d,"data":{"orderId":"%s","amountMinor":2599,"currency":"USD"}}""".formatted(id, type, NOW.getEpochSecond(), sequence, orderId);
+    }
+
+    /** One call of LedgerService.postForTransition. */
+    record LedgerCall(Order before, Order after, PaymentEvent event, String paymentId) {}
+
+    List<LedgerCall> ledgerCalls(int expected) {
+        ArgumentCaptor<Order> before = ArgumentCaptor.forClass(Order.class);
+        ArgumentCaptor<Order> after = ArgumentCaptor.forClass(Order.class);
+        ArgumentCaptor<PaymentEvent> event = ArgumentCaptor.forClass(PaymentEvent.class);
+        ArgumentCaptor<String> paymentId = ArgumentCaptor.forClass(String.class);
+        verify(ledger, times(expected))
+                .postForTransition(before.capture(), after.capture(), event.capture(), paymentId.capture());
+        List<LedgerCall> calls = new ArrayList<>();
+        for (int i = 0; i < expected; i++) {
+            calls.add(new LedgerCall(
+                    before.getAllValues().get(i),
+                    after.getAllValues().get(i),
+                    event.getAllValues().get(i),
+                    paymentId.getAllValues().get(i)));
+        }
+        return calls;
     }
 
     PaymentEventService.Result deliver(String id, String type, long sequence) {
@@ -85,6 +115,27 @@ class PaymentEventServiceTest {
         });
         assertThat(orders.updates).isEqualTo(2);
         assertThat(beforeCommit).hasSize(2).last().extracting(Order::status).isEqualTo(OrderStatus.PAID);
+
+        List<LedgerCall> calls = ledgerCalls(2);
+        assertThat(calls.get(1).before().status()).isEqualTo(OrderStatus.PAYMENT_PENDING);
+        assertThat(calls.get(1).after().status()).isEqualTo(OrderStatus.PAID);
+        assertThat(calls.get(1).event().providerEventId()).isEqualTo("evt_2");
+        assertThat(calls.get(1).paymentId())
+                .as("this payload has no data.paymentId")
+                .isNull();
+    }
+
+    @Test
+    @DisplayName("the ledger gets MockPay's payment id from data.paymentId when the payload carries one")
+    void passesPaymentId() {
+        String body = """
+                {"id":"evt_p","type":"PAYMENT_INITIATED","created":%d,"sequence":1,"data":{"orderId":"%s","amountMinor":2599,"currency":"USD","paymentId":"mp_0123456789ab"}}""".formatted(NOW.getEpochSecond(), order.id());
+        service.process(decoder.decode(body), body);
+
+        LedgerCall call = ledgerCalls(1).getFirst();
+        assertThat(call.paymentId()).isEqualTo("mp_0123456789ab");
+        assertThat(call.before()).isEqualTo(order);
+        assertThat(call.after().status()).isEqualTo(OrderStatus.PAYMENT_PENDING);
     }
 
     @Test
@@ -97,6 +148,7 @@ class PaymentEventServiceTest {
 
         assertThat(again).isEqualTo(new PaymentEventService.Result(PaymentEventService.Outcome.DUPLICATE, 0, 0));
         assertThat(orders.updates).isEqualTo(updates);
+        ledgerCalls(1); // only the first delivery reached the ledger
         assertThat(audit.kinds()).containsExactly("PAYMENT_EVENT_APPLIED", "DUPLICATE");
         assertThat(json.readTree(audit.records.getLast().detailJson())
                         .get("providerEventId")
@@ -117,6 +169,7 @@ class PaymentEventServiceTest {
         assertThat(audit.kinds()).containsExactly("EVENT_IGNORED", "EVENT_ORPHAN");
         assertThat(orders.updates).isZero();
         assertThat(beforeCommit).isEmpty();
+        verify(ledger, never()).postForTransition(any(), any(), any(), any());
     }
 
     @Test
@@ -133,6 +186,14 @@ class PaymentEventServiceTest {
         assertThat(orders.findById(order.id()).orElseThrow().status()).isEqualTo(OrderStatus.PAID);
         assertThat(inbox.outcome("evt_2")).isEqualTo("APPLIED");
         assertThat(orders.updates).isEqualTo(1);
+
+        // Two events applied in one delivery: each call sees the order as the previous event left it.
+        List<LedgerCall> calls = ledgerCalls(2);
+        assertThat(calls.get(0).event().providerEventId()).isEqualTo("evt_1");
+        assertThat(calls.get(0).before()).isEqualTo(order);
+        assertThat(calls.get(1).event().providerEventId()).isEqualTo("evt_2");
+        assertThat(calls.get(1).before()).isEqualTo(calls.get(0).after());
+        assertThat(calls.get(1).after().status()).isEqualTo(OrderStatus.PAID);
     }
 
     @Test
@@ -149,6 +210,7 @@ class PaymentEventServiceTest {
         assertThat(json.readTree(audit.records.getLast().detailJson()).has("reason"))
                 .isTrue();
         assertThat(orders.findById(order.id()).orElseThrow().status()).isEqualTo(OrderStatus.PAID);
+        ledgerCalls(2); // the STALE event posts nothing
     }
 
     @Test
@@ -161,6 +223,7 @@ class PaymentEventServiceTest {
         assertThat(audit.kinds()).containsExactly("PAYMENT_EVENT_FAILED");
         assertThat(orders.updates).isZero();
         assertThat(outbox.rows).isEmpty();
+        verify(ledger, never()).postForTransition(any(), any(), any(), any());
     }
 
     @Test

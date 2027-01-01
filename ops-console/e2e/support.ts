@@ -6,6 +6,12 @@ export const ADMIN = {
   password: process.env.E2E_ADMIN_PASSWORD ?? "local-dev-only-admin-password",
 };
 
+/** The second synthetic local-profile ADMIN, who approves what ADMIN proposes (four-eyes). */
+export const CHECKER = {
+  username: process.env.E2E_CHECKER_USER ?? "local-checker",
+  password: process.env.E2E_CHECKER_PASSWORD ?? "local-dev-only-checker-password",
+};
+
 /** Clicks a scenario button; the console then opens the new order's drawer. */
 export async function runScenario(page: Page, title: string): Promise<{ drawer: Locator; orderId: string }> {
   await page.goto("/");
@@ -29,13 +35,21 @@ function escape(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-export async function signIn(page: Page): Promise<void> {
+export async function signIn(
+  page: Page,
+  account: { username: string; password: string } = ADMIN,
+): Promise<void> {
   await page.getByRole("button", { name: "Sign in" }).first().click();
   const dialog = page.getByRole("dialog", { name: "Operator sign-in" });
-  await dialog.getByLabel("Username").fill(ADMIN.username);
-  await dialog.getByLabel("Password").fill(ADMIN.password);
+  await dialog.getByLabel("Username").fill(account.username);
+  await dialog.getByLabel("Password").fill(account.password);
   await dialog.getByRole("button", { name: "Sign in" }).click();
   await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+}
+
+export async function signOut(page: Page): Promise<void> {
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await expect(page.getByRole("button", { name: "Sign in" }).first()).toBeVisible();
 }
 
 export async function resetDemoData(request: APIRequestContext): Promise<void> {

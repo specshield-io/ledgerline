@@ -76,6 +76,15 @@ Each guarantee is enforced by a named mechanism and proven by tests with catalog
 Prefixes: `U` unit, `P` property, `I` integration, `C` contract and cross-cutting, `E` end to end, `F` console,
 `A` architecture, `N` non-functional.
 
+**The money side.** Every applied payment event also books a double-entry journal entry in the same transaction; the
+database itself refuses an unbalanced entry at commit, and triggers make the journal append-only. A daily three-way
+reconciliation proves the ledger against the MockPay settlement file and a BAI2 or CSV bank statement, with zero
+tolerance. Whatever does not match becomes a typed break with an owner, an SLA and a ledger effect, and is resolved
+through maker-checker: the admin who proposes an adjustment or write-off cannot approve it. Ten ledger invariants
+(I1 to I10) run with every reconciliation, so "unexplained difference $0.00" is computed, not claimed
+([ADR 0007](docs/adr/0007-three-way-reconciliation-and-double-entry-ledger.md),
+[reference](docs/reference.md#ledger-and-reconciliation)).
+
 ## 3. Architecture
 
 **Container view (C4 level 2).** Two containers at runtime: the Ledgerline application (API, outbox relay, MockPay
@@ -223,6 +232,49 @@ Limits: 10 scenario starts per minute per client and 3 runs in progress at once 
 `Retry-After`). `merchant-down` and `merchant-slow` switch the shared demo merchant for 2 minutes. The 25 demo
 orders reset every night at 03:00 UTC. The local accounts above are synthetic and only exist in the `local` profile.
 
+### Reconciliation scenarios
+
+**In the console:** open <http://localhost:8080/recon>, pick a scenario and a bank format (BAI2 or CSV), and click
+**Run**. The dashboard shows the auto-match rates, the open breaks, the unexplained difference per clearing account
+and the invariants; the break queue, break drawer, invariants checklist and signable daily report are tabs of the same
+page. Each run uses a fresh synthetic processor account, so runs never interfere.
+
+<p align="center">
+  <img src="docs/media/recon-dashboard.png" alt="Reconciliation dashboard after the bad-day scenario: sixteen open breaks, unexplained $0.00 for processor, in transit and cash, and 10/10 invariants passing" width="49%">
+  <img src="docs/media/recon-drawer.png" alt="Break drawer for a fee mismatch: ledger and MockPay columns side by side, the differing fee marked with a not-equal sign and the signed delta, rule R1 FEE_DIFFERS, and the ledger effect on 1100 Processor Receivable" width="49%">
+</p>
+
+More screens: [break queue](docs/media/recon-queue.png), [invariants](docs/media/recon-invariants.png),
+[report](docs/media/recon-report.png). They are captured by `ops-console/e2e/screenshots.spec.ts`, which is skipped
+unless `E2E_RECON_SCREENSHOTS=1`. Demo script: [`docs/demo/three-way-recon-demo.md`](docs/demo/three-way-recon-demo.md).
+
+| Slug | What to watch for |
+|---|---|
+| `clean-day` | No breaks; the two orders captured after MockPay's cutoff are reconciling items, not breaks. |
+| `missed-refund` | `REFUND_NOT_BOOKED`; its effect on 1100 explains the whole processor difference. |
+| `fee-drift` | Three `FEE_MISMATCH` breaks owned by accounting. |
+| `unbooked-dispute` | `DISPUTE_NOT_BOOKED`, routed to risk. |
+| `amount-mismatch` | `AMOUNT_MISMATCH` with expected and actual net. |
+| `missing-items` | `MISSING_IN_LEDGER` and `MISSING_AT_PROCESSOR`, with opposite effects on 1100. |
+| `duplicate-settlement-line` | `DUPLICATE_SETTLEMENT_LINE`, and the payout no longer nets to its delivered lines. |
+| `holiday-in-transit` | `PAYOUT_IN_TRANSIT`, then `AUTO_CLEARED` after advancing a bank day. |
+| `payout-failed` | `PAYOUT_REVERSAL_NOT_BOOKED` at SEV1. |
+| `unexpected-bank-items` | `UNEXPECTED_BANK_CREDIT` (booked to suspense) and `UNEXPECTED_BANK_DEBIT`. |
+| `ambiguous-payout` | Two `AMBIGUOUS_MATCH` breaks with two candidates each; the engine never picks one. |
+| `bank-file-resend` | The resend is ignored as a duplicate; the correction supersedes the statement. |
+| `bad-day` | Sixteen breaks, one of them in transit, and every unexplained difference still zero. |
+
+```bash
+curl -s -X POST "$B/api/v1/recon/scenarios/bad-day?bankFormat=BAI2" -H "Idempotency-Key: $(uuidgen)"; echo
+# 202 with the run id; then:
+curl -s "$B/api/v1/recon/runs/<runId>"                          # status, files, stats
+curl -s "$B/api/v1/recon/runs/<runId>/breaks"                   # the breaks, with age and SLA
+curl -s -H "Accept: text/markdown" "$B/api/v1/recon/runs/<runId>/report"   # the daily report
+```
+
+A sample report, with the files it reconciled, is in [`docs/samples/`](docs/samples/recon-report-bad-day.md). Break
+actions and report sign-off need an ADMIN; locally, `local-admin` proposes and `local-checker` approves.
+
 Want to drive the API by hand? The order, payment and idempotency endpoints are in the
 [reference](docs/reference.md#api) and in [`docs/openapi.json`](docs/openapi.json) (Swagger UI at
 <http://localhost:8080/swagger-ui.html>).
@@ -303,6 +355,9 @@ What it is **not**, honestly:
   (it is authenticated by signature), so rejected deliveries can grow the inbox.
 - **Code-scanning notes are open.** CodeQL has no open alerts above `note` severity; the remaining notes (unused
   local variables and parameters, unchecked number parsing) are code-quality items not yet cleaned up.
+- **Reconciliation is a demo of the method, not a product.** File formats are synthetic approximations of processor
+  and bank exports, the fee schedule and break policy are SpecShield demo rules, it is USD only with single-account
+  BAI2, and it runs on demand (no scheduled daily job). Limits: [reference](docs/reference.md#known-limits).
 - **Alert rules are not configured.** The metrics to alert on are listed in the [runbook](docs/runbook.md#what-to-alert-on).
 
 ## 8. At 10x scale we would…
@@ -329,7 +384,8 @@ the k6 scenario (LL-N01), so this is a plan, not a measured result. In order of 
 
 ## 9. Code tour
 
-Six files that carry the design, in reading order:
+Files that carry the design, in reading order. The first six are the webhook path; the rest are the ledger and
+reconciliation:
 
 | File | Why read it |
 |---|---|
@@ -339,6 +395,13 @@ Six files that carry the design, in reading order:
 | [`persistence/JdbcOutboxStore.java`](ledgerline-api/src/main/java/com/specshield/ledgerline/persistence/JdbcOutboxStore.java) | The `SKIP LOCKED` claim and the claim-conditional updates that make concurrent relays safe. |
 | [`application/IdempotencyService.java`](ledgerline-api/src/main/java/com/specshield/ledgerline/application/IdempotencyService.java) | Claim, fingerprint, replay, abandon: retry-safe POSTs in under 150 lines. |
 | [`domain/EventReplayPropertyTest.java`](ledgerline-api/src/test/java/com/specshield/ledgerline/domain/EventReplayPropertyTest.java) | LL-P01: 1000 duplicated, shuffled histories must all converge to the canonical result. |
+| [`domain/ledger/PostingRules.java`](ledgerline-api/src/main/java/com/specshield/ledgerline/domain/ledger/PostingRules.java) | `domain.ledger`: every entry type as balanced debit and credit lines; the expected-fee rule. |
+| [`domain/ledger/LedgerInvariants.java`](ledgerline-api/src/main/java/com/specshield/ledgerline/domain/ledger/LedgerInvariants.java) | I1 to I10 as a pure function of ledger figures. |
+| [`domain/recon/ReconMatcher.java`](ledgerline-api/src/main/java/com/specshield/ledgerline/domain/recon/ReconMatcher.java) | `domain.recon`: the matching passes R1 to R4, zero tolerance, typed breaks with ledger effects. |
+| [`domain/recon/BreakLifecycle.java`](ledgerline-api/src/main/java/com/specshield/ledgerline/domain/recon/BreakLifecycle.java) | Assign, propose, approve, reject: the maker-checker rules, pure and unit-tested. |
+| [`domain/recon/Bai2Parser.java`](ledgerline-api/src/main/java/com/specshield/ledgerline/domain/recon/Bai2Parser.java) | BAI2 control totals, record counts and the balance identity, checked before anything is stored. |
+| [`bank/SyntheticBankStatementGenerator.java`](ledgerline-api/src/main/java/com/specshield/ledgerline/bank/SyntheticBankStatementGenerator.java) | `bank`: the SYNTHETIC BANK statement in BAI2 or CSV. |
+| [`web/ReconController.java`](ledgerline-api/src/main/java/com/specshield/ledgerline/web/ReconController.java), [`web/ReconAdminController.java`](ledgerline-api/src/main/java/com/specshield/ledgerline/web/ReconAdminController.java), [`web/LedgerController.java`](ledgerline-api/src/main/java/com/specshield/ledgerline/web/LedgerController.java) | The public recon and ledger APIs, and the ADMIN break actions and report sign-off. |
 
 ## 10. About SpecShield Labs
 

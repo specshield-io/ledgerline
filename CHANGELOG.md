@@ -10,6 +10,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- ADR 0007: three-way reconciliation and double-entry ledger design.
+- Double-entry journal schema (V7) with balance and append-only triggers, and pure posting rules.
+- Journal entries are posted for captures and refunds in the same transaction as the order change.
+- MockPay's payment webhooks (`POST /pay`) now include `data.paymentId`, the synthetic payment id booked on journal entries.
+- Ledger invariants checklist and ledger read endpoints.
+- Settlement and bank-statement source tables (V8) and synthetic MockPay CSV, BAI2 and bank CSV codecs with control-total validation.
+- Gated MockPay settlement-file and synthetic bank-statement generators with idempotent, control-total-validated ingestion.
+- Deterministic three-way matching engine (R1-R4) with typed breaks, ledger effects and persisted runs (V9).
+- Thirteen deterministic three-way reconciliation scenarios and the public /api/v1/recon API.
+- Break lifecycle with maker-checker approval, resolution postings and an append-only break event trail.
+- Daily reconciliation report (JSON, Markdown, CSV) with three-way proof, aging, adjustments and hashed preparer/reviewer sign-off.
+- Reconciliation console page with dashboard, KPIs, source files and break queue.
+- Break detail with evidence and rule trace, maker-checker resolution UI, invariants checklist and signable report view.
+- Reconciliation smoke test (`scripts/recon-smoke.sh`) run by the scheduled synthetic check, and a profile test that only the demo profile enables reconciliation in production.
 - H3, DNS, monitoring, alerts and cost caps (`docs/dns-monitoring-alerts.md`):
   - `infra/dns`: the Cloudflare zone as Terraform. It covers `www` on Pages, the proxied apex record (the redirect rule
     stays in the dashboard), the `*.labs` hosts (DNS only), the ACM validation record, `status` (once the status page
@@ -45,6 +59,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- Document the ledger and three-way reconciliation, the runbook and the demo script.
 - The image ships a JVM AOT cache recorded at build time, which roughly halves startup (6.3 s to 3.3 s at 1 vCPU,
   76 s to 39 s at 0.25 vCPU, measured locally; see the runbook). The jar is now extracted as `app.jar` plus `lib/`
   and started with `java -jar`, and the image carries the OCI `revision` and `version` labels.

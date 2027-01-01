@@ -35,6 +35,12 @@ variable "ledgerline_admin_username" {
   default     = "admin"
 }
 
+variable "ledgerline_checker_username" {
+  description = "Username of the second ADMIN account, who approves another admin's break resolution (its BCrypt hash is the SSM parameter checker-password-hash)."
+  type        = string
+  default     = "checker"
+}
+
 variable "ledgerline_desired_count" {
   description = "Number of Ledgerline tasks."
   type        = number

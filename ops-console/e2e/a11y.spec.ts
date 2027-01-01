@@ -48,6 +48,35 @@ for (const colorScheme of ["light", "dark"] as const) {
       await signIn(page);
       await expect(page.getByRole("table")).toBeVisible();
       expect(await seriousViolations(page), "outbox, signed in").toEqual([]);
+
+      // Reconciliation, signed in as an ADMIN so the break actions and sign-off controls are checked too.
+      await page.getByRole("link", { name: "Reconciliation" }).click();
+      await page.getByRole("combobox", { name: "Scenario" }).selectOption("bad-day");
+      await page.getByRole("button", { name: "Run", exact: true }).click();
+      await expect(page.getByTestId("kpi-invariants")).toHaveText(/pass$/, { timeout: 30_000 });
+      expect(await seriousViolations(page), "reconciliation dashboard").toEqual([]);
+
+      await page.getByRole("tab", { name: "Break queue" }).click();
+      await expect(page.getByTestId("break-row").first()).toBeVisible();
+      expect(await seriousViolations(page), "reconciliation break queue").toEqual([]);
+
+      await page
+        .getByTestId("break-row")
+        .first()
+        .getByRole("button", { name: /^Open break BRK-/ })
+        .click();
+      await expect(page.getByRole("dialog").getByRole("region", { name: "Evidence" })).toBeVisible();
+      expect(await seriousViolations(page), "break detail drawer").toEqual([]);
+      await page.keyboard.press("Escape");
+
+      await page.getByRole("tab", { name: "Invariants" }).click();
+      await expect(page.getByTestId("invariant-summary")).toBeVisible();
+      await expect(page.getByText("Debits equal credits")).toBeVisible();
+      expect(await seriousViolations(page), "reconciliation invariants").toEqual([]);
+
+      await page.getByRole("tab", { name: "Report" }).click();
+      await expect(page.getByRole("heading", { name: "9. Sign-off" })).toBeVisible();
+      expect(await seriousViolations(page), "reconciliation report").toEqual([]);
     });
   });
 }

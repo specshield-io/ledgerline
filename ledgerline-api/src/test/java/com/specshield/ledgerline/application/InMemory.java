@@ -3,6 +3,8 @@ package com.specshield.ledgerline.application;
 import com.specshield.ledgerline.domain.Order;
 import com.specshield.ledgerline.domain.OrderStatus;
 import com.specshield.ledgerline.domain.OrderStore;
+import com.specshield.ledgerline.domain.ledger.EntryType;
+import com.specshield.ledgerline.domain.ledger.JournalEntry;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -162,6 +164,63 @@ final class InMemory {
             int index = (int) id - 1;
             Row r = rows.get(index);
             rows.set(index, new Row(r.id, r.provider, r.eventId, r.orderId, r.payload, r.valid, r.receivedAt, outcome));
+        }
+    }
+
+    /** The journal: unique on (sourceType, sourceId), like journal_entries_source_unique. */
+    static class Journal implements JournalStore {
+        record Stored(JournalEntry entry, String createdBy, Instant createdAt) {}
+
+        final List<Stored> rows = new ArrayList<>();
+
+        @Override
+        public boolean insertIfAbsent(JournalEntry entry, String createdBy, Instant createdAt) {
+            if (findBySource(entry.sourceType(), entry.sourceId()).isPresent()) {
+                return false;
+            }
+            rows.add(new Stored(entry, createdBy, createdAt));
+            return true;
+        }
+
+        @Override
+        public Optional<JournalEntry> findBySource(String sourceType, String sourceId) {
+            return entries().stream()
+                    .filter(e ->
+                            e.sourceType().equals(sourceType) && e.sourceId().equals(sourceId))
+                    .findFirst();
+        }
+
+        @Override
+        public Optional<JournalEntry> findById(UUID entryId) {
+            return entries().stream().filter(e -> e.id().equals(entryId)).findFirst();
+        }
+
+        @Override
+        public List<JournalEntry> findByOrderId(UUID orderId) {
+            return entries().stream().filter(e -> orderId.equals(e.orderId())).toList();
+        }
+
+        @Override
+        public List<JournalEntry> findByPaymentId(String paymentId) {
+            return entries().stream()
+                    .filter(e -> paymentId.equals(e.paymentId()))
+                    .toList();
+        }
+
+        @Override
+        public List<JournalEntry> findByProcessorAccount(String processorAccountId) {
+            return entries().stream()
+                    .filter(e -> e.processorAccountId().equals(processorAccountId))
+                    .toList();
+        }
+
+        @Override
+        public boolean existsByPayout(String payoutId, EntryType type) {
+            return entries().stream().anyMatch(e -> e.type() == type && payoutId.equals(e.payoutId()));
+        }
+
+        List<JournalEntry> entries() {
+            return rows.stream().map(Stored::entry).toList();
         }
     }
 }

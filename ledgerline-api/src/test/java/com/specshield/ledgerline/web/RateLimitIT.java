@@ -108,4 +108,33 @@ class RateLimitIT extends ApiTestSupport {
                     .statusCode(400);
         }
     }
+
+    @Test
+    @DisplayName("reconciliation starts and bank-day advances share the 10 per minute scenario plan")
+    void reconLimit() {
+        for (int i = 1; i <= 5; i++) {
+            given().header("X-Forwarded-For", "198.51.100.30")
+                    .header(IdempotencyFilter.HEADER, "key-recon-limit-start-" + i)
+                    .post("/api/v1/recon/scenarios/clean-day")
+                    .then()
+                    .statusCode(503); // the generators are off in this context: refused, but still counted
+            given().header("X-Forwarded-For", "198.51.100.30")
+                    .header(IdempotencyFilter.HEADER, "key-recon-limit-advance-" + i)
+                    .post("/api/v1/recon/runs/" + java.util.UUID.randomUUID() + "/advance-bank-day")
+                    .then()
+                    .statusCode(404);
+        }
+
+        given().header("X-Forwarded-For", "198.51.100.30")
+                .header(IdempotencyFilter.HEADER, "key-recon-limit-11")
+                .post("/api/v1/recon/scenarios/clean-day")
+                .then()
+                .statusCode(429)
+                .header("Retry-After", org.hamcrest.Matchers.notNullValue())
+                .body("type", org.hamcrest.Matchers.equalTo("urn:ledgerline:problem:rate-limited"));
+        given().header("X-Forwarded-For", "198.51.100.30")
+                .get("/api/v1/recon/scenarios")
+                .then()
+                .statusCode(200);
+    }
 }

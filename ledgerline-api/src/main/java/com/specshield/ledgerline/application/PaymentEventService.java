@@ -30,8 +30,9 @@ import tools.jackson.databind.json.JsonMapper;
  *   <li>unknown type: IGNORED; unknown order: ORPHAN (retried by the orphan reprocessor);
  *   <li>otherwise lock the order (SELECT ... FOR UPDATE) and apply all of its pending events in sequence order
  *       through {@link OrderEventSequencer}; events after a gap stay pending until the missing one arrives;
- *   <li>persist the order, every event's outcome, an audit row per event and a merchant notification in the
- *       outbox for each applied change that merchants are told about ({@link MerchantNotifications}).
+ *   <li>persist the order, every event's outcome, an audit row per event, a merchant notification in the
+ *       outbox for each applied change that merchants are told about ({@link MerchantNotifications}) and the journal
+ *       entry for each applied capture or refund ({@link LedgerService}, ADR 0007).
  * </ol>
  *
  * <p>Any exception rolls the whole delivery back, including the inbox row, so the provider's retry is processed
@@ -49,6 +50,7 @@ public class PaymentEventService {
     private final OrderEventSequencer sequencer;
     private final ProviderEventDecoder decoder;
     private final PaymentEventHook hook;
+    private final LedgerService ledger;
     private final Clock clock;
     private final JsonMapper json;
 
@@ -60,6 +62,7 @@ public class PaymentEventService {
             OrderEventSequencer sequencer,
             ProviderEventDecoder decoder,
             PaymentEventHook hook,
+            LedgerService ledger,
             Clock clock,
             JsonMapper json) {
         this.inbox = inbox;
@@ -69,6 +72,7 @@ public class PaymentEventService {
         this.sequencer = sequencer;
         this.decoder = decoder;
         this.hook = hook;
+        this.ledger = ledger;
         this.clock = clock;
         this.json = json;
     }
@@ -142,10 +146,13 @@ public class PaymentEventService {
     private Result applyPending(Order order, String currentEventId, Instant now) {
         List<PaymentInbox.PendingEvent> pending = inbox.pendingForOrder(order.id());
         Map<String, Long> inboxIds = new LinkedHashMap<>();
+        Map<String, String> paymentIds = new LinkedHashMap<>();
         List<PaymentEvent> events = new ArrayList<>();
         for (PaymentInbox.PendingEvent p : pending) {
             inboxIds.put(p.providerEventId(), p.id());
-            events.add(decoder.decode(p.payloadJson()).event());
+            DecodedEvent decoded = decoder.decode(p.payloadJson());
+            paymentIds.put(p.providerEventId(), decoded.paymentId());
+            events.add(decoded.event());
         }
 
         OrderEventSequencer.Result result = sequencer.drain(order, events);
@@ -153,6 +160,7 @@ public class PaymentEventService {
         int applied = 0;
         int stale = 0;
         OrderStatus before = order.status();
+        Order beforeOrder = order;
         for (OrderEventSequencer.Step step : result.steps()) {
             PaymentEvent e = step.event();
             Outcome outcome = outcomeOf(step);
@@ -165,7 +173,9 @@ public class PaymentEventService {
                 case Transition.Applied a -> {
                     detail.put("to", a.newStatus().name());
                     notifications.statusChanged(before, a.order(), now);
+                    ledger.postForTransition(beforeOrder, a.order(), e, paymentIds.get(e.providerEventId()));
                     before = a.newStatus();
+                    beforeOrder = a.order();
                     applied++;
                 }
                 case Transition.Stale s -> {

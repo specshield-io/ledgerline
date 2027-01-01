@@ -1,16 +1,26 @@
 import {
+  Archive,
   Ban,
+  CircleAlert,
+  CircleMinus,
   CircleCheck,
   CircleDashed,
   CircleX,
   Clock,
   RotateCcw,
+  Search,
   Send,
+  ShieldQuestion,
   Skull,
+  Siren,
+  Sparkles,
+  Truck,
+  TriangleAlert,
+  Info,
   Undo2,
   type LucideIcon,
 } from "lucide-react";
-import type { OrderStatus, OutboxStatus } from "../api/client";
+import type { BreakStatus, InvariantStatus, OrderStatus, OutboxStatus, Severity } from "../api/client";
 
 export type Tone = "neutral" | "info" | "success" | "warning" | "danger";
 
@@ -38,7 +48,31 @@ export const OUTBOX_STATUS: Record<OutboxStatus, Presentation> = {
   DEAD: { label: "Dead-lettered", icon: Skull, tone: "danger" },
 };
 
+export const RECON_BREAK_STATUS: Record<BreakStatus, Presentation> = {
+  OPEN: { label: "Open", icon: CircleAlert, tone: "danger" },
+  IN_TRANSIT: { label: "In transit", icon: Truck, tone: "info" },
+  INVESTIGATING: { label: "Investigating", icon: Search, tone: "warning" },
+  PENDING_APPROVAL: { label: "Pending approval", icon: ShieldQuestion, tone: "warning" },
+  RESOLVED: { label: "Resolved", icon: CircleCheck, tone: "success" },
+  AUTO_CLEARED: { label: "Auto-cleared", icon: Sparkles, tone: "success" },
+  WRITTEN_OFF: { label: "Written off", icon: Archive, tone: "neutral" },
+};
+
+export const SEVERITY: Record<Severity, Presentation> = {
+  SEV1: { label: "SEV1", icon: Siren, tone: "danger" },
+  SEV2: { label: "SEV2", icon: TriangleAlert, tone: "warning" },
+  SEV3: { label: "SEV3", icon: Info, tone: "info" },
+  SEV4: { label: "SEV4", icon: CircleMinus, tone: "neutral" },
+};
+
+export const INVARIANT_STATUS: Record<InvariantStatus, Presentation> = {
+  PASS: { label: "Pass", icon: CircleCheck, tone: "success" },
+  FAIL: { label: "Fail", icon: CircleX, tone: "danger" },
+  NOT_APPLICABLE: { label: "Not applicable", icon: CircleDashed, tone: "neutral" },
+};
+
 export const ORDER_STATUSES = Object.keys(ORDER_STATUS) as OrderStatus[];
+export const RECON_BREAK_STATUSES = Object.keys(RECON_BREAK_STATUS) as BreakStatus[];
 export const OUTBOX_STATUSES = Object.keys(OUTBOX_STATUS) as OutboxStatus[];
 
 /** Badge colours with WCAG AA contrast in both themes. */

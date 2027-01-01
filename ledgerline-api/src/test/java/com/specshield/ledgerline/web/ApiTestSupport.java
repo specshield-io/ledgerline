@@ -26,6 +26,8 @@ abstract class ApiTestSupport {
 
     static final String ADMIN_USER = "test-admin";
     static final String ADMIN_PASSWORD = "test-only-admin-password-0001";
+    static final String CHECKER_USER = "test-checker";
+    static final String CHECKER_PASSWORD = "test-only-checker-password-0001";
     static final String VIEWER_USER = "test-viewer";
     static final String VIEWER_PASSWORD = "test-only-viewer-password-0001";
 
@@ -60,7 +62,7 @@ abstract class ApiTestSupport {
         rateLimiter.reset();
         // Not shedlock: ShedLock remembers which lock rows it has inserted and afterwards only updates them.
         jdbc.execute(
-                "TRUNCATE orders, order_events_inbox, audit_log, idempotency_keys, outbox, mockpay_ledger RESTART IDENTITY");
+                "TRUNCATE orders, order_events_inbox, audit_log, idempotency_keys, outbox, mockpay_ledger, journal_entries, journal_lines, settlement_files, settlement_payouts, settlement_lines, bank_statements, bank_statement_lines, recon_runs, recon_matches, recon_breaks, recon_break_events RESTART IDENTITY");
     }
 
     static Response postJson(String path, String key, String body) {
@@ -89,6 +91,11 @@ abstract class ApiTestSupport {
 
     static RequestSpecification asAdmin() {
         return given().auth().preemptive().basic(ADMIN_USER, ADMIN_PASSWORD);
+    }
+
+    /** The second ADMIN, who approves what the first proposes. */
+    static RequestSpecification asChecker() {
+        return given().auth().preemptive().basic(CHECKER_USER, CHECKER_PASSWORD);
     }
 
     static RequestSpecification asViewer() {

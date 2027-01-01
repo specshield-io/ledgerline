@@ -115,7 +115,7 @@ public class MockPayGateway implements PaymentGateway {
                                     : MockPayLedger.Status.FAILED,
                             clock.instant());
                 }
-                sender.deliver(url, event.id(), body(event, order));
+                sender.deliver(url, event.id(), body(paymentId, event, order));
             }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
@@ -124,11 +124,12 @@ public class MockPayGateway implements PaymentGateway {
         }
     }
 
-    private byte[] body(Event event, Order order) {
+    private byte[] body(String paymentId, Event event, Order order) {
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("orderId", order.id().toString());
         data.put("amountMinor", order.amountMinor());
         data.put("currency", order.currency());
+        data.put("paymentId", paymentId);
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("id", event.id());
         body.put("type", event.type());
