@@ -1,0 +1,1182 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta http-equiv="Content-Type" content="text/html;charset=UTF-8">
+    <link rel="stylesheet" type="text/css" href="../style.css">
+</head>
+<body>
+
+
+<h1>BankStatement.java</h1>
+
+<table class="src">
+
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@5468c593_1'/>
+1
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@5468c593_1'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>package com.specshield.ledgerline.domain.recon;</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@5468c593_2'/>
+2
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@5468c593_2'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''></span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@5468c593_3'/>
+3
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@5468c593_3'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>import java.time.LocalDate;</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@5468c593_4'/>
+4
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@5468c593_4'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>import java.time.LocalTime;</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@5468c593_5'/>
+5
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@5468c593_5'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>import java.util.List;</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@5468c593_6'/>
+6
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@5468c593_6'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>import java.util.Objects;</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@5468c593_7'/>
+7
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@5468c593_7'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''></span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@5468c593_8'/>
+8
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@5468c593_8'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>/**</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@5468c593_9'/>
+9
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@5468c593_9'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''> * A synthetic bank statement for one account and day (ADR 0007, D6c and D6d). Balances are signed cents. The file</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@5468c593_10'/>
+10
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@5468c593_10'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''> * header fields ({@code senderId} to {@code fileId}) and the group fields are null for a CSV statement.</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@5468c593_11'/>
+11
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@5468c593_11'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''> */</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@5468c593_12'/>
+12
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@5468c593_12'></a>
+<span>
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class=''>public record BankStatement(</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@5468c593_13'/>
+13
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@5468c593_13'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>        BankFormat format,</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@5468c593_14'/>
+14
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@5468c593_14'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>        String senderId,</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@5468c593_15'/>
+15
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@5468c593_15'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>        String receiverId,</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@5468c593_16'/>
+16
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@5468c593_16'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>        LocalDate creationDate,</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@5468c593_17'/>
+17
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@5468c593_17'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>        LocalTime creationTime,</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@5468c593_18'/>
+18
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@5468c593_18'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>        String fileId,</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@5468c593_19'/>
+19
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@5468c593_19'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>        String accountRef,</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@5468c593_20'/>
+20
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@5468c593_20'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>        LocalDate asOfDate,</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@5468c593_21'/>
+21
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@5468c593_21'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>        Integer groupStatus,</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@5468c593_22'/>
+22
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@5468c593_22'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>        Integer asOfModifier,</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@5468c593_23'/>
+23
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@5468c593_23'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>        long openingLedgerMinor,</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@5468c593_24'/>
+24
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@5468c593_24'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>        long closingLedgerMinor,</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@5468c593_25'/>
+25
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@5468c593_25'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>        List&#60;BankStatementLine&#62; lines) {</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@5468c593_26'/>
+26
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@5468c593_26'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''></span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@5468c593_27'/>
+27
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@5468c593_27'></a>
+<span>
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class=''>    public BankStatement {</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@5468c593_28'/>
+28
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@5468c593_28'></a>
+<span>
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class=''>        Objects.requireNonNull(format, &#34;format&#34;);</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@5468c593_29'/>
+29
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@5468c593_29'></a>
+<span>
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class=''>        Objects.requireNonNull(accountRef, &#34;accountRef&#34;);</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@5468c593_30'/>
+30
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@5468c593_30'></a>
+<span>
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class=''>        Objects.requireNonNull(asOfDate, &#34;asOfDate&#34;);</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@5468c593_31'/>
+31
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@5468c593_31'></a>
+<span>
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class=''>        lines = List.copyOf(lines);</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@5468c593_32'/>
+32
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@5468c593_32'></a>
+<span>
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class=''>        long expected = Math.subtractExact(Math.addExact(openingLedgerMinor, creditsMinor(lines)), debitsMinor(lines));</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@5468c593_33'/>
+33
+</td>
+<td class='killed'>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@5468c593_33'>1</a>
+<span>
+1. &#60;init&#62; : negated conditional &rarr; KILLED<br/>
+
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class='killed'>        if (expected != closingLedgerMinor) {</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@5468c593_34'/>
+34
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@5468c593_34'></a>
+<span>
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class=''>            throw new IllegalArgumentException(&#34;opening &#34; + openingLedgerMinor + &#34; + credits - debits = &#34; + expected</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@5468c593_35'/>
+35
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@5468c593_35'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>                    + &#34;, but closing is &#34; + closingLedgerMinor);</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@5468c593_36'/>
+36
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@5468c593_36'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>        }</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@5468c593_37'/>
+37
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@5468c593_37'></a>
+<span>
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class=''>    }</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@5468c593_38'/>
+38
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@5468c593_38'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''></span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@5468c593_39'/>
+39
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@5468c593_39'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>    public long creditsMinor() {</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@5468c593_40'/>
+40
+</td>
+<td class='killed'>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@5468c593_40'>1</a>
+<span>
+1. creditsMinor : replaced long return with 0 for com/specshield/ledgerline/domain/recon/BankStatement::creditsMinor &rarr; KILLED<br/>
+
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class='killed'>        return creditsMinor(lines);</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@5468c593_41'/>
+41
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@5468c593_41'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>    }</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@5468c593_42'/>
+42
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@5468c593_42'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''></span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@5468c593_43'/>
+43
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@5468c593_43'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>    public long debitsMinor() {</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@5468c593_44'/>
+44
+</td>
+<td class='killed'>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@5468c593_44'>1</a>
+<span>
+1. debitsMinor : replaced long return with 0 for com/specshield/ledgerline/domain/recon/BankStatement::debitsMinor &rarr; KILLED<br/>
+
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class='killed'>        return debitsMinor(lines);</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@5468c593_45'/>
+45
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@5468c593_45'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>    }</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@5468c593_46'/>
+46
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@5468c593_46'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''></span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@5468c593_47'/>
+47
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@5468c593_47'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>    public long creditCount() {</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@5468c593_48'/>
+48
+</td>
+<td class='killed'>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@5468c593_48'>3</a>
+<span>
+1. lambda$creditCount$0 : negated conditional &rarr; KILLED<br/>
+2. creditCount : replaced long return with 0 for com/specshield/ledgerline/domain/recon/BankStatement::creditCount &rarr; KILLED<br/>
+3. lambda$creditCount$0 : replaced boolean return with true for com/specshield/ledgerline/domain/recon/BankStatement::lambda$creditCount$0 &rarr; KILLED<br/>
+
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class='killed'>        return lines.stream().filter(l -&#62; l.direction() == Direction.CREDIT).count();</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@5468c593_49'/>
+49
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@5468c593_49'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>    }</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@5468c593_50'/>
+50
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@5468c593_50'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''></span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@5468c593_51'/>
+51
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@5468c593_51'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>    public long debitCount() {</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@5468c593_52'/>
+52
+</td>
+<td class='killed'>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@5468c593_52'>3</a>
+<span>
+1. lambda$debitCount$0 : replaced boolean return with true for com/specshield/ledgerline/domain/recon/BankStatement::lambda$debitCount$0 &rarr; KILLED<br/>
+2. debitCount : replaced long return with 0 for com/specshield/ledgerline/domain/recon/BankStatement::debitCount &rarr; KILLED<br/>
+3. lambda$debitCount$0 : negated conditional &rarr; KILLED<br/>
+
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class='killed'>        return lines.stream().filter(l -&#62; l.direction() == Direction.DEBIT).count();</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@5468c593_53'/>
+53
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@5468c593_53'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>    }</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@5468c593_54'/>
+54
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@5468c593_54'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''></span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@5468c593_55'/>
+55
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@5468c593_55'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>    static long creditsMinor(List&#60;BankStatementLine&#62; lines) {</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@5468c593_56'/>
+56
+</td>
+<td class='killed'>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@5468c593_56'>1</a>
+<span>
+1. creditsMinor : replaced long return with 0 for com/specshield/ledgerline/domain/recon/BankStatement::creditsMinor &rarr; KILLED<br/>
+
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class='killed'>        return sum(lines, Direction.CREDIT);</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@5468c593_57'/>
+57
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@5468c593_57'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>    }</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@5468c593_58'/>
+58
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@5468c593_58'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''></span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@5468c593_59'/>
+59
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@5468c593_59'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>    static long debitsMinor(List&#60;BankStatementLine&#62; lines) {</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@5468c593_60'/>
+60
+</td>
+<td class='killed'>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@5468c593_60'>1</a>
+<span>
+1. debitsMinor : replaced long return with 0 for com/specshield/ledgerline/domain/recon/BankStatement::debitsMinor &rarr; KILLED<br/>
+
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class='killed'>        return sum(lines, Direction.DEBIT);</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@5468c593_61'/>
+61
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@5468c593_61'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>    }</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@5468c593_62'/>
+62
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@5468c593_62'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''></span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@5468c593_63'/>
+63
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@5468c593_63'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>    private static long sum(List&#60;BankStatementLine&#62; lines, Direction direction) {</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@5468c593_64'/>
+64
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@5468c593_64'></a>
+<span>
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class=''>        long total = 0;</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@5468c593_65'/>
+65
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@5468c593_65'></a>
+<span>
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class=''>        for (BankStatementLine line : lines) {</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@5468c593_66'/>
+66
+</td>
+<td class='killed'>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@5468c593_66'>1</a>
+<span>
+1. sum : negated conditional &rarr; KILLED<br/>
+
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class='killed'>            if (line.direction() == direction) {</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@5468c593_67'/>
+67
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@5468c593_67'></a>
+<span>
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class=''>                total = Math.addExact(total, line.amountMinor());</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@5468c593_68'/>
+68
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@5468c593_68'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>            }</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@5468c593_69'/>
+69
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@5468c593_69'></a>
+<span>
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class=''>        }</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@5468c593_70'/>
+70
+</td>
+<td class='killed'>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@5468c593_70'>1</a>
+<span>
+1. sum : replaced long return with 0 for com/specshield/ledgerline/domain/recon/BankStatement::sum &rarr; KILLED<br/>
+
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class='killed'>        return total;</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@5468c593_71'/>
+71
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@5468c593_71'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>    }</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@5468c593_72'/>
+72
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@5468c593_72'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>}</span></pre></td></tr>
+
+
+
+<tr><td></td><td></td><td><h2>Mutations</h2></td></tr>
+
+<tr>
+<td><a href='#org.pitest.mutationtest.report.html.SourceFile@5468c593_33'>33</a></td> 
+<td></td>
+<td>
+
+<a name='grouporg.pitest.mutationtest.report.html.SourceFile@5468c593_33'/> 
+
+<p class='KILLED'><span class='pop'>1.<span><b>1</b><br/><b>Location : </b>&#60;init&#62;<br/><b>Killed by : </b>com.specshield.ledgerline.domain.recon.BankStatementTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.BankStatementTest]/[method:identity()]</span></span> negated conditional &rarr; KILLED</span>
+</div> 
+</td>
+</tr>
+<tr>
+<td><a href='#org.pitest.mutationtest.report.html.SourceFile@5468c593_40'>40</a></td> 
+<td></td>
+<td>
+
+<a name='grouporg.pitest.mutationtest.report.html.SourceFile@5468c593_40'/> 
+
+<p class='KILLED'><span class='pop'>1.<span><b>1</b><br/><b>Location : </b>creditsMinor<br/><b>Killed by : </b>com.specshield.ledgerline.domain.recon.BankStatementTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.BankStatementTest]/[method:identity()]</span></span> replaced long return with 0 for com/specshield/ledgerline/domain/recon/BankStatement::creditsMinor &rarr; KILLED</span>
+</div> 
+</td>
+</tr>
+<tr>
+<td><a href='#org.pitest.mutationtest.report.html.SourceFile@5468c593_44'>44</a></td> 
+<td></td>
+<td>
+
+<a name='grouporg.pitest.mutationtest.report.html.SourceFile@5468c593_44'/> 
+
+<p class='KILLED'><span class='pop'>1.<span><b>1</b><br/><b>Location : </b>debitsMinor<br/><b>Killed by : </b>com.specshield.ledgerline.domain.recon.BankStatementTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.BankStatementTest]/[method:identity()]</span></span> replaced long return with 0 for com/specshield/ledgerline/domain/recon/BankStatement::debitsMinor &rarr; KILLED</span>
+</div> 
+</td>
+</tr>
+<tr>
+<td><a href='#org.pitest.mutationtest.report.html.SourceFile@5468c593_48'>48</a></td> 
+<td></td>
+<td>
+
+<a name='grouporg.pitest.mutationtest.report.html.SourceFile@5468c593_48'/> 
+
+<p class='KILLED'><span class='pop'>1.<span><b>1</b><br/><b>Location : </b>lambda$creditCount$0<br/><b>Killed by : </b>com.specshield.ledgerline.domain.recon.Bai2ParserTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.Bai2ParserTest]/[method:parsesFixture()]</span></span> negated conditional &rarr; KILLED</span>
+</div> <p class='KILLED'><span class='pop'>2.<span><b>2</b><br/><b>Location : </b>creditCount<br/><b>Killed by : </b>com.specshield.ledgerline.domain.recon.BankStatementTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.BankStatementTest]/[method:identity()]</span></span> replaced long return with 0 for com/specshield/ledgerline/domain/recon/BankStatement::creditCount &rarr; KILLED</span>
+</div> <p class='KILLED'><span class='pop'>3.<span><b>3</b><br/><b>Location : </b>lambda$creditCount$0<br/><b>Killed by : </b>com.specshield.ledgerline.domain.recon.BankStatementTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.BankStatementTest]/[method:identity()]</span></span> replaced boolean return with true for com/specshield/ledgerline/domain/recon/BankStatement::lambda$creditCount$0 &rarr; KILLED</span>
+</div> 
+</td>
+</tr>
+<tr>
+<td><a href='#org.pitest.mutationtest.report.html.SourceFile@5468c593_52'>52</a></td> 
+<td></td>
+<td>
+
+<a name='grouporg.pitest.mutationtest.report.html.SourceFile@5468c593_52'/> 
+
+<p class='KILLED'><span class='pop'>1.<span><b>1</b><br/><b>Location : </b>lambda$debitCount$0<br/><b>Killed by : </b>com.specshield.ledgerline.domain.recon.BankStatementTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.BankStatementTest]/[method:identity()]</span></span> replaced boolean return with true for com/specshield/ledgerline/domain/recon/BankStatement::lambda$debitCount$0 &rarr; KILLED</span>
+</div> <p class='KILLED'><span class='pop'>2.<span><b>2</b><br/><b>Location : </b>debitCount<br/><b>Killed by : </b>com.specshield.ledgerline.domain.recon.BankStatementTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.BankStatementTest]/[method:identity()]</span></span> replaced long return with 0 for com/specshield/ledgerline/domain/recon/BankStatement::debitCount &rarr; KILLED</span>
+</div> <p class='KILLED'><span class='pop'>3.<span><b>3</b><br/><b>Location : </b>lambda$debitCount$0<br/><b>Killed by : </b>com.specshield.ledgerline.domain.recon.Bai2ParserTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.Bai2ParserTest]/[method:parsesFixture()]</span></span> negated conditional &rarr; KILLED</span>
+</div> 
+</td>
+</tr>
+<tr>
+<td><a href='#org.pitest.mutationtest.report.html.SourceFile@5468c593_56'>56</a></td> 
+<td></td>
+<td>
+
+<a name='grouporg.pitest.mutationtest.report.html.SourceFile@5468c593_56'/> 
+
+<p class='KILLED'><span class='pop'>1.<span><b>1</b><br/><b>Location : </b>creditsMinor<br/><b>Killed by : </b>com.specshield.ledgerline.domain.recon.BankStatementTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.BankStatementTest]/[method:identity()]</span></span> replaced long return with 0 for com/specshield/ledgerline/domain/recon/BankStatement::creditsMinor &rarr; KILLED</span>
+</div> 
+</td>
+</tr>
+<tr>
+<td><a href='#org.pitest.mutationtest.report.html.SourceFile@5468c593_60'>60</a></td> 
+<td></td>
+<td>
+
+<a name='grouporg.pitest.mutationtest.report.html.SourceFile@5468c593_60'/> 
+
+<p class='KILLED'><span class='pop'>1.<span><b>1</b><br/><b>Location : </b>debitsMinor<br/><b>Killed by : </b>com.specshield.ledgerline.domain.recon.BankStatementTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.BankStatementTest]/[method:identity()]</span></span> replaced long return with 0 for com/specshield/ledgerline/domain/recon/BankStatement::debitsMinor &rarr; KILLED</span>
+</div> 
+</td>
+</tr>
+<tr>
+<td><a href='#org.pitest.mutationtest.report.html.SourceFile@5468c593_66'>66</a></td> 
+<td></td>
+<td>
+
+<a name='grouporg.pitest.mutationtest.report.html.SourceFile@5468c593_66'/> 
+
+<p class='KILLED'><span class='pop'>1.<span><b>1</b><br/><b>Location : </b>sum<br/><b>Killed by : </b>com.specshield.ledgerline.domain.recon.BankStatementTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.BankStatementTest]/[method:identity()]</span></span> negated conditional &rarr; KILLED</span>
+</div> 
+</td>
+</tr>
+<tr>
+<td><a href='#org.pitest.mutationtest.report.html.SourceFile@5468c593_70'>70</a></td> 
+<td></td>
+<td>
+
+<a name='grouporg.pitest.mutationtest.report.html.SourceFile@5468c593_70'/> 
+
+<p class='KILLED'><span class='pop'>1.<span><b>1</b><br/><b>Location : </b>sum<br/><b>Killed by : </b>com.specshield.ledgerline.domain.recon.BankStatementTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.BankStatementTest]/[method:identity()]</span></span> replaced long return with 0 for com/specshield/ledgerline/domain/recon/BankStatement::sum &rarr; KILLED</span>
+</div> 
+</td>
+</tr>
+
+</table>
+
+
+<h2>Active mutators</h2>
+<ul>
+<li class='mutator'>CONDITIONALS_BOUNDARY</li>
+<li class='mutator'>EMPTY_RETURNS</li>
+<li class='mutator'>FALSE_RETURNS</li>
+<li class='mutator'>INCREMENTS</li>
+<li class='mutator'>INVERT_NEGS</li>
+<li class='mutator'>MATH</li>
+<li class='mutator'>NEGATE_CONDITIONALS</li>
+<li class='mutator'>NULL_RETURNS</li>
+<li class='mutator'>PRIMITIVE_RETURNS</li>
+<li class='mutator'>TRUE_RETURNS</li>
+<li class='mutator'>VOID_METHOD_CALLS</li>
+
+</ul>
+
+<h2>Tests examined</h2>
+<ul>
+<li>com.specshield.ledgerline.domain.recon.BankStatementTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.BankStatementTest]/[method:identity()] (0 ms)</li><li>com.specshield.ledgerline.domain.recon.Bai2WriterTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.Bai2WriterTest]/[method:emptyDay()] (0 ms)</li><li>com.specshield.ledgerline.application.BankStatementIngestServiceTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.application.BankStatementIngestServiceTest]/[method:duplicate()] (6 ms)</li><li>com.specshield.ledgerline.domain.recon.Bai2ParserTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.Bai2ParserTest]/[method:parsesFixture()] (0 ms)</li><li>com.specshield.ledgerline.domain.recon.Bai2WriterTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.Bai2WriterTest]/[method:slashAfterText()] (0 ms)</li><li>com.specshield.ledgerline.domain.recon.Bai2WriterTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.Bai2WriterTest]/[method:byteExactRoundTrip()] (1 ms)</li><li>com.specshield.ledgerline.domain.recon.Bai2WriterTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.Bai2WriterTest]/[method:physicalRecordLength()] (2 ms)</li><li>com.specshield.ledgerline.bank.SyntheticBankStatementGeneratorTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.bank.SyntheticBankStatementGeneratorTest]/[method:correction()] (0 ms)</li><li>com.specshield.ledgerline.bank.SyntheticBankStatementGeneratorTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.bank.SyntheticBankStatementGeneratorTest]/[method:bai2()] (2 ms)</li><li>com.specshield.ledgerline.application.BankStatementIngestServiceTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.application.BankStatementIngestServiceTest]/[method:tamperedBai2()] (6 ms)</li><li>com.specshield.ledgerline.application.BankStatementIngestServiceTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.application.BankStatementIngestServiceTest]/[method:correctionAlone()] (5 ms)</li><li>com.specshield.ledgerline.application.BankStatementIngestServiceTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.application.BankStatementIngestServiceTest]/[method:bai2()] (15 ms)</li><li>com.specshield.ledgerline.application.BankStatementIngestServiceTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.application.BankStatementIngestServiceTest]/[method:correctionSupersedes()] (90 ms)</li><li>com.specshield.ledgerline.domain.recon.BankStatementTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.BankStatementTest]/[method:lineValidation()] (1 ms)</li><li>com.specshield.ledgerline.bank.SyntheticBankStatementGeneratorTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.bank.SyntheticBankStatementGeneratorTest]/[method:csv()] (3 ms)</li><li>com.specshield.ledgerline.domain.recon.BankCsvTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.BankCsvTest]/[method:parsesFixture()] (0 ms)</li><li>com.specshield.ledgerline.domain.recon.BankCsvTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.BankCsvTest]/[method:roundTrip()] (0 ms)</li><li>com.specshield.ledgerline.domain.recon.BankCsvTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.BankCsvTest]/[method:singleRow()] (0 ms)</li><li>com.specshield.ledgerline.domain.recon.BankCsvTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.BankCsvTest]/[method:quotedDescription()] (0 ms)</li><li>com.specshield.ledgerline.domain.recon.Bai2ParserTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.Bai2ParserTest]/[method:tolerant()] (1 ms)</li><li>com.specshield.ledgerline.domain.recon.Bai2ParserTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.Bai2ParserTest]/[method:continuationsAndCommas()] (1 ms)</li><li>com.specshield.ledgerline.domain.recon.Bai2ParserTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.Bai2ParserTest]/[method:fundsTypes()] (2 ms)</li><li>com.specshield.ledgerline.application.BankStatementIngestServiceTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.application.BankStatementIngestServiceTest]/[method:csv()] (7 ms)</li><li>com.specshield.ledgerline.domain.recon.BankCsvTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.BankCsvTest]/[method:agreesWithBai2()] (2 ms)</li><li>com.specshield.ledgerline.application.BankStatementIngestServiceTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.application.BankStatementIngestServiceTest]/[method:csvRejected()] (17 ms)</li><li>com.specshield.ledgerline.domain.recon.Bai2ParserTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.Bai2ParserTest]/[method:balanceIdentity()] (0 ms)</li><li>com.specshield.ledgerline.domain.recon.Bai2ParserTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.Bai2ParserTest]/[method:summary400()] (0 ms)</li><li>com.specshield.ledgerline.domain.recon.Bai2ParserTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.Bai2ParserTest]/[method:count99()] (0 ms)</li><li>com.specshield.ledgerline.domain.recon.Bai2ParserTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.Bai2ParserTest]/[method:total98()] (0 ms)</li><li>com.specshield.ledgerline.domain.recon.Bai2ParserTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.Bai2ParserTest]/[method:total99()] (0 ms)</li><li>com.specshield.ledgerline.domain.recon.Bai2ParserTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.Bai2ParserTest]/[method:count49()] (0 ms)</li><li>com.specshield.ledgerline.domain.recon.Bai2ParserTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.Bai2ParserTest]/[method:count98()] (0 ms)</li><li>com.specshield.ledgerline.domain.recon.Bai2ParserTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.Bai2ParserTest]/[method:summary100()] (2 ms)</li><li>com.specshield.ledgerline.domain.recon.Bai2ParserTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.Bai2ParserTest]/[method:total49()] (2 ms)</li><li>com.specshield.ledgerline.domain.recon.Bai2ParserTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.Bai2ParserTest]/[method:malformed()] (5 ms)</li>
+</ul>
+
+<br/>
+
+Report generated by <a href='https://pitest.org'>PIT</a> 1.30.2 <a href='https://github.com/sponsors/hcoles'>support</a>
+
+</body>
+</html>

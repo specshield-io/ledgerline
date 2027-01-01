@@ -1,0 +1,871 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta http-equiv="Content-Type" content="text/html;charset=UTF-8">
+    <link rel="stylesheet" type="text/css" href="../style.css">
+</head>
+<body>
+
+
+<h1>BreakType.java</h1>
+
+<table class="src">
+
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@5f70824_1'/>
+1
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@5f70824_1'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>package com.specshield.ledgerline.domain.recon;</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@5f70824_2'/>
+2
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@5f70824_2'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''></span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@5f70824_3'/>
+3
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@5f70824_3'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>/**</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@5f70824_4'/>
+4
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@5f70824_4'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''> * The 18 break types with layer, default severity, owner and SLA in business days (ADR 0007, D9). A SpecShield demo</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@5f70824_5'/>
+5
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@5f70824_5'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''> * policy, not an industry standard. {@code PAYOUT_IN_TRANSIT} has no SLA of its own: it is due by its expected-by date.</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@5f70824_6'/>
+6
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@5f70824_6'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''> */</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@5f70824_7'/>
+7
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@5f70824_7'></a>
+<span>
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class=''>public enum BreakType {</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@5f70824_8'/>
+8
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@5f70824_8'></a>
+<span>
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class=''>    MISSING_IN_LEDGER(BreakLayer.L1, Severity.SEV2, OwnerTeam.ENGINEERING, 1),</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@5f70824_9'/>
+9
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@5f70824_9'></a>
+<span>
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class=''>    MISSING_AT_PROCESSOR(BreakLayer.L1, Severity.SEV2, OwnerTeam.PAYMENTS_OPS, 2),</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@5f70824_10'/>
+10
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@5f70824_10'></a>
+<span>
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class=''>    AMOUNT_MISMATCH(BreakLayer.L1, Severity.SEV2, OwnerTeam.ENGINEERING, 2),</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@5f70824_11'/>
+11
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@5f70824_11'></a>
+<span>
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class=''>    FEE_MISMATCH(BreakLayer.L1, Severity.SEV3, OwnerTeam.ACCOUNTING, 5),</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@5f70824_12'/>
+12
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@5f70824_12'></a>
+<span>
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class=''>    REFUND_NOT_BOOKED(BreakLayer.L1, Severity.SEV2, OwnerTeam.ACCOUNTING, 2),</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@5f70824_13'/>
+13
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@5f70824_13'></a>
+<span>
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class=''>    DISPUTE_NOT_BOOKED(BreakLayer.L1, Severity.SEV2, OwnerTeam.RISK, 1),</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@5f70824_14'/>
+14
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@5f70824_14'></a>
+<span>
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class=''>    PAYOUT_REVERSAL_NOT_BOOKED(BreakLayer.L1, Severity.SEV1, OwnerTeam.PAYMENTS_OPS, 1),</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@5f70824_15'/>
+15
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@5f70824_15'></a>
+<span>
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class=''>    DUPLICATE_SETTLEMENT_LINE(BreakLayer.L1, Severity.SEV3, OwnerTeam.PAYMENTS_OPS, 5),</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@5f70824_16'/>
+16
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@5f70824_16'></a>
+<span>
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class=''>    PAYOUT_NETTING_DIFFERENCE(BreakLayer.L2, Severity.SEV2, OwnerTeam.PAYMENTS_OPS, 2),</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@5f70824_17'/>
+17
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@5f70824_17'></a>
+<span>
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class=''>    PAYOUT_IN_TRANSIT(BreakLayer.L2, Severity.SEV4, OwnerTeam.PAYMENTS_OPS, null),</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@5f70824_18'/>
+18
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@5f70824_18'></a>
+<span>
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class=''>    PAYOUT_OVERDUE(BreakLayer.L2, Severity.SEV2, OwnerTeam.PAYMENTS_OPS, 1),</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@5f70824_19'/>
+19
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@5f70824_19'></a>
+<span>
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class=''>    PAYOUT_AMOUNT_MISMATCH(BreakLayer.L2, Severity.SEV2, OwnerTeam.PAYMENTS_OPS, 2),</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@5f70824_20'/>
+20
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@5f70824_20'></a>
+<span>
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class=''>    AMBIGUOUS_MATCH(BreakLayer.L2, Severity.SEV3, OwnerTeam.PAYMENTS_OPS, 2),</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@5f70824_21'/>
+21
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@5f70824_21'></a>
+<span>
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class=''>    UNEXPECTED_BANK_CREDIT(BreakLayer.L2, Severity.SEV3, OwnerTeam.PAYMENTS_OPS, 2),</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@5f70824_22'/>
+22
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@5f70824_22'></a>
+<span>
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class=''>    UNEXPECTED_BANK_DEBIT(BreakLayer.L2, Severity.SEV2, OwnerTeam.PAYMENTS_OPS, 1),</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@5f70824_23'/>
+23
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@5f70824_23'></a>
+<span>
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class=''>    CLEARING_NOT_EXPLAINED(BreakLayer.L3, Severity.SEV1, OwnerTeam.ENGINEERING, 1),</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@5f70824_24'/>
+24
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@5f70824_24'></a>
+<span>
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class=''>    CASH_VARIANCE(BreakLayer.L3, Severity.SEV1, OwnerTeam.ACCOUNTING, 1),</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@5f70824_25'/>
+25
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@5f70824_25'></a>
+<span>
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class=''>    SUSPENSE_AGED(BreakLayer.L3, Severity.SEV2, OwnerTeam.ACCOUNTING, 2);</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@5f70824_26'/>
+26
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@5f70824_26'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''></span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@5f70824_27'/>
+27
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@5f70824_27'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>    private final BreakLayer layer;</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@5f70824_28'/>
+28
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@5f70824_28'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>    private final Severity defaultSeverity;</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@5f70824_29'/>
+29
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@5f70824_29'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>    private final OwnerTeam owner;</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@5f70824_30'/>
+30
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@5f70824_30'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>    private final Integer slaBusinessDays;</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@5f70824_31'/>
+31
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@5f70824_31'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''></span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@5f70824_32'/>
+32
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@5f70824_32'></a>
+<span>
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class=''>    BreakType(BreakLayer layer, Severity defaultSeverity, OwnerTeam owner, Integer slaBusinessDays) {</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@5f70824_33'/>
+33
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@5f70824_33'></a>
+<span>
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class=''>        this.layer = layer;</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@5f70824_34'/>
+34
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@5f70824_34'></a>
+<span>
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class=''>        this.defaultSeverity = defaultSeverity;</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@5f70824_35'/>
+35
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@5f70824_35'></a>
+<span>
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class=''>        this.owner = owner;</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@5f70824_36'/>
+36
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@5f70824_36'></a>
+<span>
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class=''>        this.slaBusinessDays = slaBusinessDays;</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@5f70824_37'/>
+37
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@5f70824_37'></a>
+<span>
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class=''>    }</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@5f70824_38'/>
+38
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@5f70824_38'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''></span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@5f70824_39'/>
+39
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@5f70824_39'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>    public BreakLayer layer() {</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@5f70824_40'/>
+40
+</td>
+<td class='killed'>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@5f70824_40'>1</a>
+<span>
+1. layer : replaced return value with null for com/specshield/ledgerline/domain/recon/BreakType::layer &rarr; KILLED<br/>
+
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class='killed'>        return layer;</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@5f70824_41'/>
+41
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@5f70824_41'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>    }</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@5f70824_42'/>
+42
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@5f70824_42'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''></span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@5f70824_43'/>
+43
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@5f70824_43'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>    public Severity defaultSeverity() {</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@5f70824_44'/>
+44
+</td>
+<td class='killed'>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@5f70824_44'>1</a>
+<span>
+1. defaultSeverity : replaced return value with null for com/specshield/ledgerline/domain/recon/BreakType::defaultSeverity &rarr; KILLED<br/>
+
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class='killed'>        return defaultSeverity;</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@5f70824_45'/>
+45
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@5f70824_45'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>    }</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@5f70824_46'/>
+46
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@5f70824_46'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''></span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@5f70824_47'/>
+47
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@5f70824_47'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>    public OwnerTeam owner() {</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@5f70824_48'/>
+48
+</td>
+<td class='killed'>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@5f70824_48'>1</a>
+<span>
+1. owner : replaced return value with null for com/specshield/ledgerline/domain/recon/BreakType::owner &rarr; KILLED<br/>
+
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class='killed'>        return owner;</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@5f70824_49'/>
+49
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@5f70824_49'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>    }</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@5f70824_50'/>
+50
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@5f70824_50'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''></span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@5f70824_51'/>
+51
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@5f70824_51'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>    /** Business days from opening to the SLA, or null for {@code PAYOUT_IN_TRANSIT} (due by its expected-by date). */</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@5f70824_52'/>
+52
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@5f70824_52'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>    public Integer slaBusinessDays() {</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@5f70824_53'/>
+53
+</td>
+<td class='killed'>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@5f70824_53'>1</a>
+<span>
+1. slaBusinessDays : replaced Integer return value with 0 for com/specshield/ledgerline/domain/recon/BreakType::slaBusinessDays &rarr; KILLED<br/>
+
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class='killed'>        return slaBusinessDays;</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@5f70824_54'/>
+54
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@5f70824_54'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>    }</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@5f70824_55'/>
+55
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@5f70824_55'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>}</span></pre></td></tr>
+
+
+
+<tr><td></td><td></td><td><h2>Mutations</h2></td></tr>
+
+<tr>
+<td><a href='#org.pitest.mutationtest.report.html.SourceFile@5f70824_40'>40</a></td> 
+<td></td>
+<td>
+
+<a name='grouporg.pitest.mutationtest.report.html.SourceFile@5f70824_40'/> 
+
+<p class='KILLED'><span class='pop'>1.<span><b>1</b><br/><b>Location : </b>layer<br/><b>Killed by : </b>com.specshield.ledgerline.domain.recon.ReconMatcherTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.ReconMatcherTest]/[nested-class:Records]/[method:taxonomy()]</span></span> replaced return value with null for com/specshield/ledgerline/domain/recon/BreakType::layer &rarr; KILLED</span>
+</div> 
+</td>
+</tr>
+<tr>
+<td><a href='#org.pitest.mutationtest.report.html.SourceFile@5f70824_44'>44</a></td> 
+<td></td>
+<td>
+
+<a name='grouporg.pitest.mutationtest.report.html.SourceFile@5f70824_44'/> 
+
+<p class='KILLED'><span class='pop'>1.<span><b>1</b><br/><b>Location : </b>defaultSeverity<br/><b>Killed by : </b>com.specshield.ledgerline.domain.recon.ReconMatcherTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.ReconMatcherTest]/[nested-class:Records]/[method:taxonomy()]</span></span> replaced return value with null for com/specshield/ledgerline/domain/recon/BreakType::defaultSeverity &rarr; KILLED</span>
+</div> 
+</td>
+</tr>
+<tr>
+<td><a href='#org.pitest.mutationtest.report.html.SourceFile@5f70824_48'>48</a></td> 
+<td></td>
+<td>
+
+<a name='grouporg.pitest.mutationtest.report.html.SourceFile@5f70824_48'/> 
+
+<p class='KILLED'><span class='pop'>1.<span><b>1</b><br/><b>Location : </b>owner<br/><b>Killed by : </b>com.specshield.ledgerline.domain.recon.ReconMatcherTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.ReconMatcherTest]/[nested-class:Records]/[method:taxonomy()]</span></span> replaced return value with null for com/specshield/ledgerline/domain/recon/BreakType::owner &rarr; KILLED</span>
+</div> 
+</td>
+</tr>
+<tr>
+<td><a href='#org.pitest.mutationtest.report.html.SourceFile@5f70824_53'>53</a></td> 
+<td></td>
+<td>
+
+<a name='grouporg.pitest.mutationtest.report.html.SourceFile@5f70824_53'/> 
+
+<p class='KILLED'><span class='pop'>1.<span><b>1</b><br/><b>Location : </b>slaBusinessDays<br/><b>Killed by : </b>com.specshield.ledgerline.domain.recon.ReconMatcherTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.ReconMatcherTest]/[nested-class:Records]/[method:taxonomy()]</span></span> replaced Integer return value with 0 for com/specshield/ledgerline/domain/recon/BreakType::slaBusinessDays &rarr; KILLED</span>
+</div> 
+</td>
+</tr>
+
+</table>
+
+
+<h2>Active mutators</h2>
+<ul>
+<li class='mutator'>CONDITIONALS_BOUNDARY</li>
+<li class='mutator'>EMPTY_RETURNS</li>
+<li class='mutator'>FALSE_RETURNS</li>
+<li class='mutator'>INCREMENTS</li>
+<li class='mutator'>INVERT_NEGS</li>
+<li class='mutator'>MATH</li>
+<li class='mutator'>NEGATE_CONDITIONALS</li>
+<li class='mutator'>NULL_RETURNS</li>
+<li class='mutator'>PRIMITIVE_RETURNS</li>
+<li class='mutator'>TRUE_RETURNS</li>
+<li class='mutator'>VOID_METHOD_CALLS</li>
+
+</ul>
+
+<h2>Tests examined</h2>
+<ul>
+<li>com.specshield.ledgerline.domain.recon.ReconMatcherTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.ReconMatcherTest]/[nested-class:Records]/[method:taxonomy()] (1 ms)</li><li>com.specshield.ledgerline.application.ReconReportServiceTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.application.ReconReportServiceTest]/[method:helpers()] (1 ms)</li><li>com.specshield.ledgerline.application.ReconQueryServiceTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.application.ReconQueryServiceTest]/[method:breakViews()] (1 ms)</li><li>com.specshield.ledgerline.application.ReconL3Test.[engine:junit-jupiter]/[class:com.specshield.ledgerline.application.ReconL3Test]/[method:breaksFor()] (7 ms)</li><li>com.specshield.ledgerline.application.BreakQueueServiceTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.application.BreakQueueServiceTest]/[method:assign()] (2 ms)</li><li>com.specshield.ledgerline.application.BreakQueueServiceTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.application.BreakQueueServiceTest]/[method:fourEyes()] (7 ms)</li><li>com.specshield.ledgerline.application.BreakQueueServiceTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.application.BreakQueueServiceTest]/[method:reject()] (5 ms)</li><li>com.specshield.ledgerline.application.BreakQueueServiceTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.application.BreakQueueServiceTest]/[method:guards()] (10 ms)</li><li>com.specshield.ledgerline.application.BreakQueueServiceTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.application.BreakQueueServiceTest]/[method:claim()] (5 ms)</li><li>com.specshield.ledgerline.application.ReconStatsTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.application.ReconStatsTest]/[method:compute()] (2 ms)</li><li>com.specshield.ledgerline.application.BreakQueueServiceTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.application.BreakQueueServiceTest]/[method:pending()] (9 ms)</li><li>com.specshield.ledgerline.application.BreakQueueServiceTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.application.BreakQueueServiceTest]/[method:adjustmentRefused()] (8 ms)</li><li>com.specshield.ledgerline.application.BreakQueueServiceTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.application.BreakQueueServiceTest]/[method:changedMeanwhile()] (5 ms)</li><li>com.specshield.ledgerline.domain.recon.ReconMatcherTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.ReconMatcherTest]/[nested-class:BankLayer]/[method:holiday()] (0 ms)</li><li>com.specshield.ledgerline.domain.recon.ReconMatcherTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.ReconMatcherTest]/[nested-class:LedgerLayer]/[method:payoutReversal()] (0 ms)</li><li>com.specshield.ledgerline.domain.recon.ReconMatcherTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.ReconMatcherTest]/[nested-class:Integrity]/[method:netting()] (0 ms)</li><li>com.specshield.ledgerline.application.BreakQueueServiceTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.application.BreakQueueServiceTest]/[method:missingInLedger()] (4 ms)</li><li>com.specshield.ledgerline.domain.recon.ReconMatcherTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.ReconMatcherTest]/[nested-class:LedgerLayer]/[method:feeMismatch()] (1 ms)</li><li>com.specshield.ledgerline.application.BreakQueueServiceTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.application.BreakQueueServiceTest]/[method:feeAdjustment()] (12 ms)</li><li>com.specshield.ledgerline.domain.recon.ReconMatcherTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.ReconMatcherTest]/[nested-class:BankLayer]/[method:payoutAmountMismatch()] (0 ms)</li><li>com.specshield.ledgerline.domain.recon.ReconMatcherTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.ReconMatcherTest]/[nested-class:LedgerLayer]/[method:refundNotBooked()] (0 ms)</li><li>com.specshield.ledgerline.domain.recon.ReconMatcherTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.ReconMatcherTest]/[nested-class:BankLayer]/[method:severalReferencesOneExact()] (1 ms)</li><li>com.specshield.ledgerline.domain.recon.ReconMatcherTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.ReconMatcherTest]/[nested-class:LedgerLayer]/[method:missingInLedger()] (0 ms)</li><li>com.specshield.ledgerline.application.ReconQueryServiceTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.application.ReconQueryServiceTest]/[method:breakDetail()] (7 ms)</li><li>com.specshield.ledgerline.domain.recon.ReconMatcherTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.ReconMatcherTest]/[nested-class:BankLayer]/[method:unexpectedCredit()] (0 ms)</li><li>com.specshield.ledgerline.domain.recon.ReconMatcherTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.ReconMatcherTest]/[nested-class:BankLayer]/[method:inTransitThenOverdue()] (2 ms)</li><li>com.specshield.ledgerline.application.BreakQueueServiceTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.application.BreakQueueServiceTest]/[method:reversalAndBankFee()] (10 ms)</li><li>com.specshield.ledgerline.domain.recon.ReconMatcherTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.ReconMatcherTest]/[nested-class:BankLayer]/[method:unexpectedDebit()] (1 ms)</li><li>com.specshield.ledgerline.domain.recon.ReconMatcherTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.ReconMatcherTest]/[nested-class:LedgerLayer]/[method:earliestCandidateWins()] (1 ms)</li><li>com.specshield.ledgerline.domain.recon.ReconMatcherTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.ReconMatcherTest]/[nested-class:SeverityAndOrder]/[method:sev1()] (0 ms)</li><li>com.specshield.ledgerline.domain.recon.ReconMatcherTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.ReconMatcherTest]/[nested-class:LedgerLayer]/[method:dispute()] (1 ms)</li><li>com.specshield.ledgerline.domain.recon.ReconMatcherTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.ReconMatcherTest]/[nested-class:SeverityAndOrder]/[method:order()] (2 ms)</li><li>com.specshield.ledgerline.domain.recon.ReconMatcherTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.ReconMatcherTest]/[nested-class:LedgerLayer]/[method:missingAtProcessor()] (0 ms)</li><li>com.specshield.ledgerline.domain.recon.ReconMatcherTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.ReconMatcherTest]/[nested-class:LedgerLayer]/[method:amountMismatch()] (3 ms)</li><li>com.specshield.ledgerline.domain.recon.ReconMatcherTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.ReconMatcherTest]/[nested-class:LedgerLayer]/[method:refundOfAnotherAmount()] (3 ms)</li><li>com.specshield.ledgerline.domain.recon.ReconMatcherTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.ReconMatcherTest]/[nested-class:BankLayer]/[method:severalReferencesNoneExact()] (0 ms)</li><li>com.specshield.ledgerline.domain.recon.ReconMatcherTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.ReconMatcherTest]/[nested-class:Integrity]/[method:duplicate()] (3 ms)</li><li>com.specshield.ledgerline.application.BreakQueueServiceTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.application.BreakQueueServiceTest]/[method:matchRefused()] (23 ms)</li><li>com.specshield.ledgerline.application.BreakQueueServiceTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.application.BreakQueueServiceTest]/[method:matchManually()] (9 ms)</li><li>com.specshield.ledgerline.application.ReconRunServiceTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.application.ReconRunServiceTest]/[method:refreshL3()] (7 ms)</li><li>com.specshield.ledgerline.domain.recon.ReconMatcherTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.ReconMatcherTest]/[nested-class:BankLayer]/[method:amountAndWindowBounds()] (1 ms)</li><li>com.specshield.ledgerline.application.ReconReportServiceTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.application.ReconReportServiceTest]/[method:csv()] (10 ms)</li><li>com.specshield.ledgerline.application.BreakQueueServiceTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.application.BreakQueueServiceTest]/[method:refundAndDispute()] (16 ms)</li><li>com.specshield.ledgerline.domain.recon.ReconMatcherTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.ReconMatcherTest]/[nested-class:BankLayer]/[method:ambiguous()] (4 ms)</li><li>com.specshield.ledgerline.application.ReconRunServiceTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.application.ReconRunServiceTest]/[method:rerunSkipsRepeatedLines()] (6 ms)</li><li>com.specshield.ledgerline.application.ReconQueryServiceTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.application.ReconQueryServiceTest]/[method:detail()] (21 ms)</li><li>com.specshield.ledgerline.application.BreakQueueServiceTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.application.BreakQueueServiceTest]/[method:writeOff()] (63 ms)</li><li>com.specshield.ledgerline.application.ReconRunServiceTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.application.ReconRunServiceTest]/[method:rerunKeepsEarlierMatches()] (7 ms)</li><li>com.specshield.ledgerline.application.ReconReportServiceTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.application.ReconReportServiceTest]/[method:build()] (17 ms)</li><li>com.specshield.ledgerline.application.ReconRunServiceTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.application.ReconRunServiceTest]/[method:rerun()] (16 ms)</li><li>com.specshield.ledgerline.application.ReconReportServiceTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.application.ReconReportServiceTest]/[method:markdown()] (13 ms)</li><li>com.specshield.ledgerline.application.ReconReportServiceTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.application.ReconReportServiceTest]/[method:review()] (55 ms)</li><li>com.specshield.ledgerline.application.ReconRunServiceTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.application.ReconRunServiceTest]/[method:execute()] (107 ms)</li><li>com.specshield.ledgerline.application.ReconL3Test.[engine:junit-jupiter]/[class:com.specshield.ledgerline.application.ReconL3Test]/[method:slaDueAt()] (1 ms)</li>
+</ul>
+
+<br/>
+
+Report generated by <a href='https://pitest.org'>PIT</a> 1.30.2 <a href='https://github.com/sponsors/hcoles'>support</a>
+
+</body>
+</html>

@@ -1,0 +1,1155 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta http-equiv="Content-Type" content="text/html;charset=UTF-8">
+    <link rel="stylesheet" type="text/css" href="../style.css">
+</head>
+<body>
+
+
+<h1>DeterministicIds.java</h1>
+
+<table class="src">
+
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@12a5e102_1'/>
+1
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@12a5e102_1'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>package com.specshield.ledgerline.domain.recon;</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@12a5e102_2'/>
+2
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@12a5e102_2'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''></span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@12a5e102_3'/>
+3
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@12a5e102_3'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>import java.nio.charset.StandardCharsets;</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@12a5e102_4'/>
+4
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@12a5e102_4'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>import java.security.MessageDigest;</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@12a5e102_5'/>
+5
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@12a5e102_5'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>import java.security.NoSuchAlgorithmException;</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@12a5e102_6'/>
+6
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@12a5e102_6'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>import java.util.HexFormat;</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@12a5e102_7'/>
+7
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@12a5e102_7'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>import java.util.UUID;</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@12a5e102_8'/>
+8
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@12a5e102_8'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''></span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@12a5e102_9'/>
+9
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@12a5e102_9'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>/**</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@12a5e102_10'/>
+10
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@12a5e102_10'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''> * Synthetic ids for a scenario dataset, derived from SHA-256 of {@code processorAccountId:kind:n}, so the same account</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@12a5e102_11'/>
+11
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@12a5e102_11'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''> * always gets the same ids and two accounts never share one.</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@12a5e102_12'/>
+12
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@12a5e102_12'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''> */</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@12a5e102_13'/>
+13
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@12a5e102_13'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>public final class DeterministicIds {</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@12a5e102_14'/>
+14
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@12a5e102_14'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''></span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@12a5e102_15'/>
+15
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@12a5e102_15'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>    private static final long SEVEN_DIGITS = 10_000_000L;</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@12a5e102_16'/>
+16
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@12a5e102_16'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''></span></pre></td></tr>
+
+<tr>
+<td class='uncovered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@12a5e102_17'/>
+17
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@12a5e102_17'></a>
+<span>
+</span>
+</span>
+</td>
+<td class='uncovered'><pre><span  class=''>    private DeterministicIds() {}</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@12a5e102_18'/>
+18
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@12a5e102_18'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''></span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@12a5e102_19'/>
+19
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@12a5e102_19'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>    static byte[] digest(String processorAccountId, String kind, int n) {</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@12a5e102_20'/>
+20
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@12a5e102_20'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>        try {</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@12a5e102_21'/>
+21
+</td>
+<td class='killed'>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@12a5e102_21'>1</a>
+<span>
+1. digest : replaced return value with null for com/specshield/ledgerline/domain/recon/DeterministicIds::digest &rarr; KILLED<br/>
+
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class='killed'>            return MessageDigest.getInstance(&#34;SHA-256&#34;)</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@12a5e102_22'/>
+22
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@12a5e102_22'></a>
+<span>
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class=''>                    .digest((processorAccountId + &#34;:&#34; + kind + &#34;:&#34; + n).getBytes(StandardCharsets.UTF_8));</span></pre></td></tr>
+
+<tr>
+<td class='uncovered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@12a5e102_23'/>
+23
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@12a5e102_23'></a>
+<span>
+</span>
+</span>
+</td>
+<td class='uncovered'><pre><span  class=''>        } catch (NoSuchAlgorithmException e) {</span></pre></td></tr>
+
+<tr>
+<td class='uncovered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@12a5e102_24'/>
+24
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@12a5e102_24'></a>
+<span>
+</span>
+</span>
+</td>
+<td class='uncovered'><pre><span  class=''>            throw new IllegalStateException(&#34;SHA-256 is required of every Java platform&#34;, e);</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@12a5e102_25'/>
+25
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@12a5e102_25'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>        }</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@12a5e102_26'/>
+26
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@12a5e102_26'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>    }</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@12a5e102_27'/>
+27
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@12a5e102_27'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''></span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@12a5e102_28'/>
+28
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@12a5e102_28'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>    private static String hex24(String acct, String kind, int n) {</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@12a5e102_29'/>
+29
+</td>
+<td class='killed'>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@12a5e102_29'>1</a>
+<span>
+1. hex24 : replaced return value with &#34;&#34; for com/specshield/ledgerline/domain/recon/DeterministicIds::hex24 &rarr; KILLED<br/>
+
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class='killed'>        return HexFormat.of().formatHex(digest(acct, kind, n)).substring(0, 24);</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@12a5e102_30'/>
+30
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@12a5e102_30'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>    }</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@12a5e102_31'/>
+31
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@12a5e102_31'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''></span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@12a5e102_32'/>
+32
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@12a5e102_32'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>    /** Seven decimal digits from the digest&#39;s first eight bytes. */</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@12a5e102_33'/>
+33
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@12a5e102_33'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>    private static String digits7(String acct, String kind, int n) {</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@12a5e102_34'/>
+34
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@12a5e102_34'></a>
+<span>
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class=''>        byte[] d = digest(acct, kind, n);</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@12a5e102_35'/>
+35
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@12a5e102_35'></a>
+<span>
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class=''>        long value = 0;</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@12a5e102_36'/>
+36
+</td>
+<td class='survived'>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@12a5e102_36'>2</a>
+<span>
+1. digits7 : changed conditional boundary &rarr; SURVIVED<br/>
+2. digits7 : negated conditional &rarr; KILLED<br/>
+
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class='survived'>        for (int i = 0; i &#60; 8; i++) {</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@12a5e102_37'/>
+37
+</td>
+<td class='killed'>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@12a5e102_37'>3</a>
+<span>
+1. digits7 : Replaced Shift Left with Shift Right &rarr; KILLED<br/>
+2. digits7 : Replaced bitwise AND with OR &rarr; KILLED<br/>
+3. digits7 : Replaced bitwise OR with AND &rarr; KILLED<br/>
+
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class='killed'>            value = (value &#60;&#60; 8) | (d[i] &#38; 0xff);</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@12a5e102_38'/>
+38
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@12a5e102_38'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>        }</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@12a5e102_39'/>
+39
+</td>
+<td class='killed'>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@12a5e102_39'>1</a>
+<span>
+1. digits7 : replaced return value with &#34;&#34; for com/specshield/ledgerline/domain/recon/DeterministicIds::digits7 &rarr; KILLED<br/>
+
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class='killed'>        return String.format(&#34;%07d&#34;, Math.floorMod(value, SEVEN_DIGITS));</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@12a5e102_40'/>
+40
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@12a5e102_40'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>    }</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@12a5e102_41'/>
+41
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@12a5e102_41'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''></span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@12a5e102_42'/>
+42
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@12a5e102_42'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>    public static UUID orderId(String acct, int n) {</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@12a5e102_43'/>
+43
+</td>
+<td class='killed'>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@12a5e102_43'>1</a>
+<span>
+1. orderId : replaced return value with null for com/specshield/ledgerline/domain/recon/DeterministicIds::orderId &rarr; KILLED<br/>
+
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class='killed'>        return UUID.nameUUIDFromBytes((acct + &#34;:order:&#34; + n).getBytes(StandardCharsets.UTF_8));</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@12a5e102_44'/>
+44
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@12a5e102_44'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>    }</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@12a5e102_45'/>
+45
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@12a5e102_45'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''></span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@12a5e102_46'/>
+46
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@12a5e102_46'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>    public static String paymentId(String acct, int n) {</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@12a5e102_47'/>
+47
+</td>
+<td class='killed'>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@12a5e102_47'>1</a>
+<span>
+1. paymentId : replaced return value with &#34;&#34; for com/specshield/ledgerline/domain/recon/DeterministicIds::paymentId &rarr; KILLED<br/>
+
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class='killed'>        return &#34;mp_&#34; + hex24(acct, &#34;payment&#34;, n);</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@12a5e102_48'/>
+48
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@12a5e102_48'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>    }</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@12a5e102_49'/>
+49
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@12a5e102_49'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''></span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@12a5e102_50'/>
+50
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@12a5e102_50'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>    /** {@code kind} tells the balance transactions of one order apart: charge, refund, dispute, reversal. */</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@12a5e102_51'/>
+51
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@12a5e102_51'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>    public static String balanceTransactionId(String acct, String kind, int n) {</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@12a5e102_52'/>
+52
+</td>
+<td class='killed'>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@12a5e102_52'>1</a>
+<span>
+1. balanceTransactionId : replaced return value with &#34;&#34; for com/specshield/ledgerline/domain/recon/DeterministicIds::balanceTransactionId &rarr; KILLED<br/>
+
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class='killed'>        return &#34;txn_&#34; + hex24(acct, &#34;txn-&#34; + kind, n);</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@12a5e102_53'/>
+53
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@12a5e102_53'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>    }</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@12a5e102_54'/>
+54
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@12a5e102_54'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''></span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@12a5e102_55'/>
+55
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@12a5e102_55'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>    public static String payoutId(String acct, int n) {</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@12a5e102_56'/>
+56
+</td>
+<td class='killed'>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@12a5e102_56'>1</a>
+<span>
+1. payoutId : replaced return value with &#34;&#34; for com/specshield/ledgerline/domain/recon/DeterministicIds::payoutId &rarr; KILLED<br/>
+
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class='killed'>        return &#34;po_&#34; + hex24(acct, &#34;payout&#34;, n);</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@12a5e102_57'/>
+57
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@12a5e102_57'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>    }</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@12a5e102_58'/>
+58
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@12a5e102_58'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''></span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@12a5e102_59'/>
+59
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@12a5e102_59'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>    /** 15 digits: {@code 00000001} and seven more. */</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@12a5e102_60'/>
+60
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@12a5e102_60'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>    public static String traceId(String acct, int n) {</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@12a5e102_61'/>
+61
+</td>
+<td class='killed'>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@12a5e102_61'>1</a>
+<span>
+1. traceId : replaced return value with &#34;&#34; for com/specshield/ledgerline/domain/recon/DeterministicIds::traceId &rarr; KILLED<br/>
+
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class='killed'>        return &#34;00000001&#34; + digits7(acct, &#34;trace&#34;, n);</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@12a5e102_62'/>
+62
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@12a5e102_62'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>    }</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@12a5e102_63'/>
+63
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@12a5e102_63'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''></span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@12a5e102_64'/>
+64
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@12a5e102_64'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>    /** {@code P} and seven digits. */</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@12a5e102_65'/>
+65
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@12a5e102_65'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>    public static String bankRef(String acct, int n) {</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@12a5e102_66'/>
+66
+</td>
+<td class='killed'>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@12a5e102_66'>1</a>
+<span>
+1. bankRef : replaced return value with &#34;&#34; for com/specshield/ledgerline/domain/recon/DeterministicIds::bankRef &rarr; KILLED<br/>
+
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class='killed'>        return &#34;P&#34; + digits7(acct, &#34;bankref&#34;, n);</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@12a5e102_67'/>
+67
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@12a5e102_67'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>    }</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@12a5e102_68'/>
+68
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@12a5e102_68'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>}</span></pre></td></tr>
+
+
+
+<tr><td></td><td></td><td><h2>Mutations</h2></td></tr>
+
+<tr>
+<td><a href='#org.pitest.mutationtest.report.html.SourceFile@12a5e102_21'>21</a></td> 
+<td></td>
+<td>
+
+<a name='grouporg.pitest.mutationtest.report.html.SourceFile@12a5e102_21'/> 
+
+<p class='KILLED'><span class='pop'>1.<span><b>1</b><br/><b>Location : </b>digest<br/><b>Killed by : </b>com.specshield.ledgerline.domain.recon.ScenarioDatasetsTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.ScenarioDatasetsTest]/[method:ids()]</span></span> replaced return value with null for com/specshield/ledgerline/domain/recon/DeterministicIds::digest &rarr; KILLED</span>
+</div> 
+</td>
+</tr>
+<tr>
+<td><a href='#org.pitest.mutationtest.report.html.SourceFile@12a5e102_29'>29</a></td> 
+<td></td>
+<td>
+
+<a name='grouporg.pitest.mutationtest.report.html.SourceFile@12a5e102_29'/> 
+
+<p class='KILLED'><span class='pop'>1.<span><b>1</b><br/><b>Location : </b>hex24<br/><b>Killed by : </b>com.specshield.ledgerline.domain.recon.ScenarioDatasetsTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.ScenarioDatasetsTest]/[method:ids()]</span></span> replaced return value with &#34;&#34; for com/specshield/ledgerline/domain/recon/DeterministicIds::hex24 &rarr; KILLED</span>
+</div> 
+</td>
+</tr>
+<tr>
+<td><a href='#org.pitest.mutationtest.report.html.SourceFile@12a5e102_36'>36</a></td> 
+<td></td>
+<td>
+
+<a name='grouporg.pitest.mutationtest.report.html.SourceFile@12a5e102_36'/> 
+
+<p class='SURVIVED'><span class='pop'>1.<span><b>1</b><br/><b>Location : </b>digits7<br/><b>Killed by : </b>none</span></span> changed conditional boundary &rarr; SURVIVED</span>
+<a title="Click to view covering tests" class="view-covered-by-tests" onClick="document.getElementById('MutationIdentifier-[location=Location-[clazz=com.specshield.ledgerline.domain.recon.DeterministicIds,-method=digits7,-methodDesc=(Ljava/lang/String;Ljava/lang/String;I)Ljava/lang/String;],-indexes=[20],-mutator=org.pitest.mutationtest.engine.gregor.mutators.ConditionalsBoundaryMutator]').style.display=(document.getElementById('MutationIdentifier-[location=Location-[clazz=com.specshield.ledgerline.domain.recon.DeterministicIds,-method=digits7,-methodDesc=(Ljava/lang/String;Ljava/lang/String;I)Ljava/lang/String;],-indexes=[20],-mutator=org.pitest.mutationtest.engine.gregor.mutators.ConditionalsBoundaryMutator]').style.display == 'block')?'none':'block';">Covering tests</a>
+<div class="covered-tests" id="MutationIdentifier-[location=Location-[clazz=com.specshield.ledgerline.domain.recon.DeterministicIds,-method=digits7,-methodDesc=(Ljava/lang/String;Ljava/lang/String;I)Ljava/lang/String;],-indexes=[20],-mutator=org.pitest.mutationtest.engine.gregor.mutators.ConditionalsBoundaryMutator]" style="display:none;">Covered by tests:
+<ul>
+<li>com.specshield.ledgerline.domain.recon.ScenarioDatasetsTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.ScenarioDatasetsTest]/[method:ids()]</li> <li>com.specshield.ledgerline.domain.recon.ScenarioDatasetsTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.ScenarioDatasetsTest]/[test-template:deterministic(com.specshield.ledgerline.domain.recon.ReconScenario)]/[test-template-invocation:#12]</li> <li>com.specshield.ledgerline.domain.recon.ScenarioDatasetsTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.ScenarioDatasetsTest]/[test-template:deterministic(com.specshield.ledgerline.domain.recon.ReconScenario)]/[test-template-invocation:#3]</li> <li>com.specshield.ledgerline.domain.recon.ScenarioDatasetsTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.ScenarioDatasetsTest]/[test-template:deterministic(com.specshield.ledgerline.domain.recon.ReconScenario)]/[test-template-invocation:#5]</li> <li>com.specshield.ledgerline.domain.recon.ScenarioDatasetsTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.ScenarioDatasetsTest]/[test-template:deterministic(com.specshield.ledgerline.domain.recon.ReconScenario)]/[test-template-invocation:#7]</li> <li>com.specshield.ledgerline.domain.recon.ScenarioDatasetsTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.ScenarioDatasetsTest]/[test-template:deterministic(com.specshield.ledgerline.domain.recon.ReconScenario)]/[test-template-invocation:#10]</li> <li>com.specshield.ledgerline.domain.recon.ScenarioDatasetsTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.ScenarioDatasetsTest]/[test-template:deterministic(com.specshield.ledgerline.domain.recon.ReconScenario)]/[test-template-invocation:#1]</li> <li>com.specshield.ledgerline.domain.recon.ScenarioDatasetsTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.ScenarioDatasetsTest]/[test-template:deterministic(com.specshield.ledgerline.domain.recon.ReconScenario)]/[test-template-invocation:#2]</li> <li>com.specshield.ledgerline.domain.recon.ScenarioDatasetsTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.ScenarioDatasetsTest]/[test-template:deterministic(com.specshield.ledgerline.domain.recon.ReconScenario)]/[test-template-invocation:#4]</li> <li>com.specshield.ledgerline.domain.recon.ScenarioDatasetsTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.ScenarioDatasetsTest]/[test-template:deterministic(com.specshield.ledgerline.domain.recon.ReconScenario)]/[test-template-invocation:#6]</li> <li>com.specshield.ledgerline.domain.recon.ScenarioDatasetsTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.ScenarioDatasetsTest]/[test-template:deterministic(com.specshield.ledgerline.domain.recon.ReconScenario)]/[test-template-invocation:#9]</li> <li>com.specshield.ledgerline.domain.recon.ScenarioDatasetsTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.ScenarioDatasetsTest]/[test-template:deterministic(com.specshield.ledgerline.domain.recon.ReconScenario)]/[test-template-invocation:#11]</li> <li>com.specshield.ledgerline.domain.recon.ScenarioDatasetsTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.ScenarioDatasetsTest]/[test-template:deterministic(com.specshield.ledgerline.domain.recon.ReconScenario)]/[test-template-invocation:#8]</li> <li>com.specshield.ledgerline.domain.recon.ScenarioDatasetsTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.ScenarioDatasetsTest]/[method:resend()]</li> <li>com.specshield.ledgerline.domain.recon.ScenarioDatasetsTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.ScenarioDatasetsTest]/[method:payoutFailed()]</li> <li>com.specshield.ledgerline.application.ReconDatasetSeederTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.application.ReconDatasetSeederTest]/[method:unsupported()]</li> <li>com.specshield.ledgerline.domain.recon.ScenarioDatasetsTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.ScenarioDatasetsTest]/[test-template:deterministic(com.specshield.ledgerline.domain.recon.ReconScenario)]/[test-template-invocation:#13]</li> <li>com.specshield.ledgerline.domain.recon.ScenarioDatasetsTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.ScenarioDatasetsTest]/[method:holiday()]</li> <li>com.specshield.ledgerline.application.ReconScenarioServiceTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.application.ReconScenarioServiceTest]/[method:preparationFails()]</li> <li>com.specshield.ledgerline.domain.recon.ScenarioDatasetsTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.ScenarioDatasetsTest]/[method:deltas()]</li> <li>com.specshield.ledgerline.application.ReconScenarioServiceTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.application.ReconScenarioServiceTest]/[method:format()]</li> <li>com.specshield.ledgerline.domain.recon.ScenarioDatasetsTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.ScenarioDatasetsTest]/[method:bankLines()]</li> <li>com.specshield.ledgerline.domain.recon.ScenarioDatasetsTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.ScenarioDatasetsTest]/[method:baseDay()]</li> <li>com.specshield.ledgerline.application.ReconScenarioServiceTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.application.ReconScenarioServiceTest]/[method:executeFails()]</li> <li>com.specshield.ledgerline.application.ReconScenarioServiceTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.application.ReconScenarioServiceTest]/[method:resend()]</li> <li>com.specshield.ledgerline.domain.recon.ScenarioDatasetsTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.ScenarioDatasetsTest]/[method:badDay()]</li> <li>com.specshield.ledgerline.application.ReconScenarioServiceTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.application.ReconScenarioServiceTest]/[method:advanceRefused()]</li> <li>com.specshield.ledgerline.application.ReconScenarioServiceTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.application.ReconScenarioServiceTest]/[method:start()]</li> <li>com.specshield.ledgerline.application.ReconScenarioServiceTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.application.ReconScenarioServiceTest]/[method:advance()]</li> <li>com.specshield.ledgerline.application.ReconQueryServiceTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.application.ReconQueryServiceTest]/[method:detail()]</li> <li>com.specshield.ledgerline.application.ReconDatasetSeederTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.application.ReconDatasetSeederTest]/[method:seed()]</li> 
+</ul>
+</div></div> <p class='KILLED'><span class='pop'>2.<span><b>2</b><br/><b>Location : </b>digits7<br/><b>Killed by : </b>com.specshield.ledgerline.domain.recon.ScenarioDatasetsTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.ScenarioDatasetsTest]/[method:ids()]</span></span> negated conditional &rarr; KILLED</span>
+</div> 
+</td>
+</tr>
+<tr>
+<td><a href='#org.pitest.mutationtest.report.html.SourceFile@12a5e102_37'>37</a></td> 
+<td></td>
+<td>
+
+<a name='grouporg.pitest.mutationtest.report.html.SourceFile@12a5e102_37'/> 
+
+<p class='KILLED'><span class='pop'>1.<span><b>1</b><br/><b>Location : </b>digits7<br/><b>Killed by : </b>com.specshield.ledgerline.domain.recon.ScenarioDatasetsTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.ScenarioDatasetsTest]/[method:ids()]</span></span> Replaced Shift Left with Shift Right &rarr; KILLED</span>
+</div> <p class='KILLED'><span class='pop'>2.<span><b>2</b><br/><b>Location : </b>digits7<br/><b>Killed by : </b>com.specshield.ledgerline.domain.recon.ScenarioDatasetsTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.ScenarioDatasetsTest]/[method:ids()]</span></span> Replaced bitwise AND with OR &rarr; KILLED</span>
+</div> <p class='KILLED'><span class='pop'>3.<span><b>3</b><br/><b>Location : </b>digits7<br/><b>Killed by : </b>com.specshield.ledgerline.domain.recon.ScenarioDatasetsTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.ScenarioDatasetsTest]/[method:ids()]</span></span> Replaced bitwise OR with AND &rarr; KILLED</span>
+</div> 
+</td>
+</tr>
+<tr>
+<td><a href='#org.pitest.mutationtest.report.html.SourceFile@12a5e102_39'>39</a></td> 
+<td></td>
+<td>
+
+<a name='grouporg.pitest.mutationtest.report.html.SourceFile@12a5e102_39'/> 
+
+<p class='KILLED'><span class='pop'>1.<span><b>1</b><br/><b>Location : </b>digits7<br/><b>Killed by : </b>com.specshield.ledgerline.domain.recon.ScenarioDatasetsTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.ScenarioDatasetsTest]/[method:ids()]</span></span> replaced return value with &#34;&#34; for com/specshield/ledgerline/domain/recon/DeterministicIds::digits7 &rarr; KILLED</span>
+</div> 
+</td>
+</tr>
+<tr>
+<td><a href='#org.pitest.mutationtest.report.html.SourceFile@12a5e102_43'>43</a></td> 
+<td></td>
+<td>
+
+<a name='grouporg.pitest.mutationtest.report.html.SourceFile@12a5e102_43'/> 
+
+<p class='KILLED'><span class='pop'>1.<span><b>1</b><br/><b>Location : </b>orderId<br/><b>Killed by : </b>com.specshield.ledgerline.domain.recon.ScenarioDatasetsTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.ScenarioDatasetsTest]/[method:ids()]</span></span> replaced return value with null for com/specshield/ledgerline/domain/recon/DeterministicIds::orderId &rarr; KILLED</span>
+</div> 
+</td>
+</tr>
+<tr>
+<td><a href='#org.pitest.mutationtest.report.html.SourceFile@12a5e102_47'>47</a></td> 
+<td></td>
+<td>
+
+<a name='grouporg.pitest.mutationtest.report.html.SourceFile@12a5e102_47'/> 
+
+<p class='KILLED'><span class='pop'>1.<span><b>1</b><br/><b>Location : </b>paymentId<br/><b>Killed by : </b>com.specshield.ledgerline.domain.recon.ScenarioDatasetsTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.ScenarioDatasetsTest]/[method:ids()]</span></span> replaced return value with &#34;&#34; for com/specshield/ledgerline/domain/recon/DeterministicIds::paymentId &rarr; KILLED</span>
+</div> 
+</td>
+</tr>
+<tr>
+<td><a href='#org.pitest.mutationtest.report.html.SourceFile@12a5e102_52'>52</a></td> 
+<td></td>
+<td>
+
+<a name='grouporg.pitest.mutationtest.report.html.SourceFile@12a5e102_52'/> 
+
+<p class='KILLED'><span class='pop'>1.<span><b>1</b><br/><b>Location : </b>balanceTransactionId<br/><b>Killed by : </b>com.specshield.ledgerline.domain.recon.ScenarioDatasetsTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.ScenarioDatasetsTest]/[method:ids()]</span></span> replaced return value with &#34;&#34; for com/specshield/ledgerline/domain/recon/DeterministicIds::balanceTransactionId &rarr; KILLED</span>
+</div> 
+</td>
+</tr>
+<tr>
+<td><a href='#org.pitest.mutationtest.report.html.SourceFile@12a5e102_56'>56</a></td> 
+<td></td>
+<td>
+
+<a name='grouporg.pitest.mutationtest.report.html.SourceFile@12a5e102_56'/> 
+
+<p class='KILLED'><span class='pop'>1.<span><b>1</b><br/><b>Location : </b>payoutId<br/><b>Killed by : </b>com.specshield.ledgerline.domain.recon.ScenarioDatasetsTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.ScenarioDatasetsTest]/[method:ids()]</span></span> replaced return value with &#34;&#34; for com/specshield/ledgerline/domain/recon/DeterministicIds::payoutId &rarr; KILLED</span>
+</div> 
+</td>
+</tr>
+<tr>
+<td><a href='#org.pitest.mutationtest.report.html.SourceFile@12a5e102_61'>61</a></td> 
+<td></td>
+<td>
+
+<a name='grouporg.pitest.mutationtest.report.html.SourceFile@12a5e102_61'/> 
+
+<p class='KILLED'><span class='pop'>1.<span><b>1</b><br/><b>Location : </b>traceId<br/><b>Killed by : </b>com.specshield.ledgerline.domain.recon.ScenarioDatasetsTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.ScenarioDatasetsTest]/[method:ids()]</span></span> replaced return value with &#34;&#34; for com/specshield/ledgerline/domain/recon/DeterministicIds::traceId &rarr; KILLED</span>
+</div> 
+</td>
+</tr>
+<tr>
+<td><a href='#org.pitest.mutationtest.report.html.SourceFile@12a5e102_66'>66</a></td> 
+<td></td>
+<td>
+
+<a name='grouporg.pitest.mutationtest.report.html.SourceFile@12a5e102_66'/> 
+
+<p class='KILLED'><span class='pop'>1.<span><b>1</b><br/><b>Location : </b>bankRef<br/><b>Killed by : </b>com.specshield.ledgerline.domain.recon.ScenarioDatasetsTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.ScenarioDatasetsTest]/[method:ids()]</span></span> replaced return value with &#34;&#34; for com/specshield/ledgerline/domain/recon/DeterministicIds::bankRef &rarr; KILLED</span>
+</div> 
+</td>
+</tr>
+
+</table>
+
+
+<h2>Active mutators</h2>
+<ul>
+<li class='mutator'>CONDITIONALS_BOUNDARY</li>
+<li class='mutator'>EMPTY_RETURNS</li>
+<li class='mutator'>FALSE_RETURNS</li>
+<li class='mutator'>INCREMENTS</li>
+<li class='mutator'>INVERT_NEGS</li>
+<li class='mutator'>MATH</li>
+<li class='mutator'>NEGATE_CONDITIONALS</li>
+<li class='mutator'>NULL_RETURNS</li>
+<li class='mutator'>PRIMITIVE_RETURNS</li>
+<li class='mutator'>TRUE_RETURNS</li>
+<li class='mutator'>VOID_METHOD_CALLS</li>
+
+</ul>
+
+<h2>Tests examined</h2>
+<ul>
+<li>com.specshield.ledgerline.domain.recon.ScenarioDatasetsTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.ScenarioDatasetsTest]/[method:ids()] (3 ms)</li><li>com.specshield.ledgerline.domain.recon.ScenarioDatasetsTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.ScenarioDatasetsTest]/[test-template:deterministic(com.specshield.ledgerline.domain.recon.ReconScenario)]/[test-template-invocation:#12] (3 ms)</li><li>com.specshield.ledgerline.domain.recon.ScenarioDatasetsTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.ScenarioDatasetsTest]/[test-template:deterministic(com.specshield.ledgerline.domain.recon.ReconScenario)]/[test-template-invocation:#3] (4 ms)</li><li>com.specshield.ledgerline.domain.recon.ScenarioDatasetsTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.ScenarioDatasetsTest]/[test-template:deterministic(com.specshield.ledgerline.domain.recon.ReconScenario)]/[test-template-invocation:#5] (4 ms)</li><li>com.specshield.ledgerline.domain.recon.ScenarioDatasetsTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.ScenarioDatasetsTest]/[test-template:deterministic(com.specshield.ledgerline.domain.recon.ReconScenario)]/[test-template-invocation:#7] (4 ms)</li><li>com.specshield.ledgerline.domain.recon.ScenarioDatasetsTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.ScenarioDatasetsTest]/[test-template:deterministic(com.specshield.ledgerline.domain.recon.ReconScenario)]/[test-template-invocation:#10] (4 ms)</li><li>com.specshield.ledgerline.domain.recon.ScenarioDatasetsTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.ScenarioDatasetsTest]/[test-template:deterministic(com.specshield.ledgerline.domain.recon.ReconScenario)]/[test-template-invocation:#1] (5 ms)</li><li>com.specshield.ledgerline.domain.recon.ScenarioDatasetsTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.ScenarioDatasetsTest]/[test-template:deterministic(com.specshield.ledgerline.domain.recon.ReconScenario)]/[test-template-invocation:#2] (4 ms)</li><li>com.specshield.ledgerline.domain.recon.ScenarioDatasetsTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.ScenarioDatasetsTest]/[test-template:deterministic(com.specshield.ledgerline.domain.recon.ReconScenario)]/[test-template-invocation:#4] (4 ms)</li><li>com.specshield.ledgerline.domain.recon.ScenarioDatasetsTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.ScenarioDatasetsTest]/[test-template:deterministic(com.specshield.ledgerline.domain.recon.ReconScenario)]/[test-template-invocation:#6] (4 ms)</li><li>com.specshield.ledgerline.domain.recon.ScenarioDatasetsTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.ScenarioDatasetsTest]/[test-template:deterministic(com.specshield.ledgerline.domain.recon.ReconScenario)]/[test-template-invocation:#9] (4 ms)</li><li>com.specshield.ledgerline.domain.recon.ScenarioDatasetsTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.ScenarioDatasetsTest]/[test-template:deterministic(com.specshield.ledgerline.domain.recon.ReconScenario)]/[test-template-invocation:#11] (4 ms)</li><li>com.specshield.ledgerline.domain.recon.ScenarioDatasetsTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.ScenarioDatasetsTest]/[test-template:deterministic(com.specshield.ledgerline.domain.recon.ReconScenario)]/[test-template-invocation:#8] (4 ms)</li><li>com.specshield.ledgerline.domain.recon.ScenarioDatasetsTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.ScenarioDatasetsTest]/[method:resend()] (1 ms)</li><li>com.specshield.ledgerline.domain.recon.ScenarioDatasetsTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.ScenarioDatasetsTest]/[method:payoutFailed()] (2 ms)</li><li>com.specshield.ledgerline.application.ReconDatasetSeederTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.application.ReconDatasetSeederTest]/[method:unsupported()] (7 ms)</li><li>com.specshield.ledgerline.domain.recon.ScenarioDatasetsTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.ScenarioDatasetsTest]/[test-template:deterministic(com.specshield.ledgerline.domain.recon.ReconScenario)]/[test-template-invocation:#13] (4 ms)</li><li>com.specshield.ledgerline.domain.recon.ScenarioDatasetsTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.ScenarioDatasetsTest]/[method:holiday()] (1 ms)</li><li>com.specshield.ledgerline.application.ReconScenarioServiceTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.application.ReconScenarioServiceTest]/[method:preparationFails()] (4 ms)</li><li>com.specshield.ledgerline.domain.recon.ScenarioDatasetsTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.ScenarioDatasetsTest]/[method:deltas()] (9 ms)</li><li>com.specshield.ledgerline.application.ReconScenarioServiceTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.application.ReconScenarioServiceTest]/[method:format()] (7 ms)</li><li>com.specshield.ledgerline.domain.recon.ScenarioDatasetsTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.ScenarioDatasetsTest]/[method:bankLines()] (5 ms)</li><li>com.specshield.ledgerline.domain.recon.ScenarioDatasetsTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.ScenarioDatasetsTest]/[method:baseDay()] (3 ms)</li><li>com.specshield.ledgerline.application.ReconScenarioServiceTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.application.ReconScenarioServiceTest]/[method:executeFails()] (7 ms)</li><li>com.specshield.ledgerline.application.ReconScenarioServiceTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.application.ReconScenarioServiceTest]/[method:resend()] (6 ms)</li><li>com.specshield.ledgerline.domain.recon.ScenarioDatasetsTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.ScenarioDatasetsTest]/[method:badDay()] (24 ms)</li><li>com.specshield.ledgerline.application.ReconScenarioServiceTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.application.ReconScenarioServiceTest]/[method:advanceRefused()] (15 ms)</li><li>com.specshield.ledgerline.application.ReconScenarioServiceTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.application.ReconScenarioServiceTest]/[method:start()] (22 ms)</li><li>com.specshield.ledgerline.application.ReconScenarioServiceTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.application.ReconScenarioServiceTest]/[method:advance()] (15 ms)</li><li>com.specshield.ledgerline.application.ReconQueryServiceTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.application.ReconQueryServiceTest]/[method:detail()] (21 ms)</li><li>com.specshield.ledgerline.application.ReconDatasetSeederTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.application.ReconDatasetSeederTest]/[method:seed()] (57 ms)</li>
+</ul>
+
+<br/>
+
+Report generated by <a href='https://pitest.org'>PIT</a> 1.30.2 <a href='https://github.com/sponsors/hcoles'>support</a>
+
+</body>
+</html>

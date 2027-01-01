@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>JournalEntry.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">ledgerline-api</a> &gt; <a href="index.source.html" class="el_package">com.specshield.ledgerline.domain.ledger</a> &gt; <span class="el_source">JournalEntry.java</span></div><h1>JournalEntry.java</h1><pre class="source lang-java linenums">package com.specshield.ledgerline.domain.ledger;
+
+import com.specshield.ledgerline.domain.Money;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.List;
+import java.util.Objects;
+import java.util.UUID;
+
+/**
+ * A balanced journal entry (ADR 0007, D4). It is immutable: a correction is a new {@link EntryType#REVERSAL} entry,
+ * never an edit. {@code orderId}, {@code paymentId}, {@code payoutId} and {@code reversesEntryId} are optional; every
+ * other field is required.
+ *
+ * &lt;p&gt;The database checks the same balance rule again at commit (trigger {@code journal_lines_balanced}).
+ */
+public record JournalEntry(
+        UUID id,
+        EntryType type,
+        String sourceType,
+        String sourceId,
+        String processorAccountId,
+        UUID orderId,
+        String paymentId,
+        String payoutId,
+        UUID reversesEntryId,
+        String description,
+        Instant effectiveAt,
+        List&lt;JournalLine&gt; lines) {
+
+<span class="fc" id="L31">    public JournalEntry {</span>
+<span class="fc" id="L32">        Objects.requireNonNull(id, &quot;id&quot;);</span>
+<span class="fc" id="L33">        Objects.requireNonNull(type, &quot;type&quot;);</span>
+<span class="fc" id="L34">        Objects.requireNonNull(sourceType, &quot;sourceType&quot;);</span>
+<span class="fc" id="L35">        Objects.requireNonNull(sourceId, &quot;sourceId&quot;);</span>
+<span class="fc" id="L36">        Objects.requireNonNull(processorAccountId, &quot;processorAccountId&quot;);</span>
+<span class="fc" id="L37">        Objects.requireNonNull(description, &quot;description&quot;);</span>
+<span class="fc" id="L38">        Objects.requireNonNull(effectiveAt, &quot;effectiveAt&quot;);</span>
+<span class="fc" id="L39">        Objects.requireNonNull(lines, &quot;lines&quot;);</span>
+<span class="fc" id="L40">        lines = List.copyOf(lines);</span>
+<span class="fc bfc" id="L41" title="All 2 branches covered.">        if (lines.size() &lt; 2) {</span>
+<span class="fc" id="L42">            throw new UnbalancedEntryException(&quot;journal entry &quot; + id + &quot; needs at least 2 lines, has &quot; + lines.size());</span>
+        }
+<span class="fc" id="L44">        String currency = lines.getFirst().amount().currency();</span>
+<span class="fc" id="L45">        long debits = 0;</span>
+<span class="fc" id="L46">        long credits = 0;</span>
+<span class="fc bfc" id="L47" title="All 2 branches covered.">        for (JournalLine line : lines) {</span>
+<span class="pc bpc" id="L48" title="1 of 2 branches missed.">            if (!currency.equals(line.amount().currency())) {</span>
+<span class="nc" id="L49">                throw new UnbalancedEntryException(&quot;journal entry &quot; + id + &quot; mixes currencies&quot;);</span>
+            }
+<span class="fc bfc" id="L51" title="All 2 branches covered.">            if (line.side() == Side.DEBIT) {</span>
+<span class="fc" id="L52">                debits = Math.addExact(debits, line.amount().amountMinor());</span>
+            } else {
+<span class="fc" id="L54">                credits = Math.addExact(credits, line.amount().amountMinor());</span>
+            }
+<span class="fc" id="L56">        }</span>
+<span class="fc bfc" id="L57" title="All 2 branches covered.">        if (debits != credits) {</span>
+<span class="fc" id="L58">            throw new UnbalancedEntryException(</span>
+                    &quot;journal entry &quot; + id + &quot; is unbalanced: debits &quot; + debits + &quot; != credits &quot; + credits);
+        }
+<span class="fc" id="L61">        effectiveAt = effectiveAt.truncatedTo(ChronoUnit.MICROS);</span>
+<span class="fc" id="L62">    }</span>
+
+    /** The sum of the debit lines, which equals the sum of the credit lines. */
+    public Money total() {
+<span class="fc" id="L66">        return lines.stream()</span>
+<span class="fc bfc" id="L67" title="All 2 branches covered.">                .filter(line -&gt; line.side() == Side.DEBIT)</span>
+<span class="fc" id="L68">                .map(JournalLine::amount)</span>
+<span class="fc" id="L69">                .reduce(Money.zero(), Money::plus);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

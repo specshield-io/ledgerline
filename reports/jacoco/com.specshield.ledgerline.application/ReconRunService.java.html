@@ -1,0 +1,566 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ReconRunService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">ledgerline-api</a> &gt; <a href="index.source.html" class="el_package">com.specshield.ledgerline.application</a> &gt; <span class="el_source">ReconRunService.java</span></div><h1>ReconRunService.java</h1><pre class="source lang-java linenums">package com.specshield.ledgerline.application;
+
+import com.specshield.ledgerline.application.BankStatementStore.StoredBankStatement;
+import com.specshield.ledgerline.application.BreakStore.BreakFilter;
+import com.specshield.ledgerline.application.BreakStore.NewBreak;
+import com.specshield.ledgerline.application.BreakStore.StoredBreak;
+import com.specshield.ledgerline.application.ReconRunStore.ReconRun;
+import com.specshield.ledgerline.application.ReconRunStore.RunStatus;
+import com.specshield.ledgerline.application.SettlementStore.StoredSettlementFile;
+import com.specshield.ledgerline.domain.Money;
+import com.specshield.ledgerline.domain.OrderIds;
+import com.specshield.ledgerline.domain.ledger.EntrySource;
+import com.specshield.ledgerline.domain.ledger.EntryType;
+import com.specshield.ledgerline.domain.ledger.InvariantCode;
+import com.specshield.ledgerline.domain.ledger.InvariantResult;
+import com.specshield.ledgerline.domain.ledger.InvariantStatus;
+import com.specshield.ledgerline.domain.ledger.JournalEntry;
+import com.specshield.ledgerline.domain.ledger.PostingRules;
+import com.specshield.ledgerline.domain.recon.BankStatementLine;
+import com.specshield.ledgerline.domain.recon.BreakDraft;
+import com.specshield.ledgerline.domain.recon.BreakLayer;
+import com.specshield.ledgerline.domain.recon.BreakStatus;
+import com.specshield.ledgerline.domain.recon.BreakType;
+import com.specshield.ledgerline.domain.recon.BusinessCalendar;
+import com.specshield.ledgerline.domain.recon.LedgerItem;
+import com.specshield.ledgerline.domain.recon.MatchResult;
+import com.specshield.ledgerline.domain.recon.MatchRule;
+import com.specshield.ledgerline.domain.recon.PostingRequest;
+import com.specshield.ledgerline.domain.recon.ReconInput;
+import com.specshield.ledgerline.domain.recon.ReconMatcher;
+import com.specshield.ledgerline.domain.recon.ReconOutcome;
+import com.specshield.ledgerline.domain.recon.ReconPolicy;
+import com.specshield.ledgerline.domain.recon.ReportingCategory;
+import com.specshield.ledgerline.domain.recon.ResolutionCode;
+import com.specshield.ledgerline.domain.recon.SettlementLine;
+import com.specshield.ledgerline.domain.recon.SettlementPayout;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.EnumSet;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import java.util.function.Supplier;
+import java.util.stream.Collectors;
+import net.javacrumbs.shedlock.core.ClockProvider;
+import net.javacrumbs.shedlock.core.LockConfiguration;
+import net.javacrumbs.shedlock.core.LockingTaskExecutor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
+
+/**
+ * Runs three-way reconciliation for one processor account and business date (ADR 0007, D8 to D13): the pure
+ * {@link ReconMatcher} over the stored files and the journal, its matches, postings and breaks, then the L3 balance
+ * proof. Runs of one account are serialised by the ShedLock lock {@code recon-run-&lt;account&gt;}; a run that finds it taken
+ * is rejected with {@link ReconRunInProgressException}. Lock times use ShedLock's own clock, as in {@code DemoReset}.
+ */
+@Service
+public class ReconRunService {
+
+    static final String ACTOR = &quot;recon&quot;;
+    static final String LOCK_PREFIX = &quot;recon-run-&quot;;
+<span class="fc" id="L73">    static final Duration LOCK_AT_MOST = Duration.ofMinutes(2);</span>
+    static final int FAILURE_DETAIL_MAX = 500;
+    static final String SOURCE_BANK_LINE = &quot;BANK_LINE&quot;;
+    static final String RUN_STARTED = &quot;RECON_RUN_STARTED&quot;;
+    static final String RUN_COMPLETED = &quot;RECON_RUN_COMPLETED&quot;;
+    static final String RUN_FAILED = &quot;RECON_RUN_FAILED&quot;;
+    static final String BREAK_AUTO_CLEARED = &quot;RECON_BREAK_AUTO_CLEARED&quot;;
+
+    /** Matches that tie a payout to the bank; their payouts and bank lines are done for the rest of the run. */
+<span class="fc" id="L82">    static final Set&lt;MatchRule&gt; BANK_RULES = EnumSet.of(MatchRule.R2, MatchRule.R4, MatchRule.MANUAL);</span>
+
+    private final ReconRunStore runs;
+    private final BreakStore breaks;
+    private final SettlementStore settlements;
+    private final BankStatementStore statements;
+    private final JournalStore journal;
+    private final LedgerService ledger;
+    private final LedgerInvariantService invariants;
+    private final LockingTaskExecutor locks;
+    private final TransactionTemplate tx;
+    private final ReconAudit audit;
+    private final BusinessCalendar calendar;
+    private final ReconProperties properties;
+    private final OrderIds ids;
+    private final Clock clock;
+
+    public ReconRunService(
+            ReconRunStore runs,
+            BreakStore breaks,
+            SettlementStore settlements,
+            BankStatementStore statements,
+            JournalStore journal,
+            LedgerService ledger,
+            LedgerInvariantService invariants,
+            LockingTaskExecutor locks,
+            PlatformTransactionManager transactions,
+            ReconAudit audit,
+            BusinessCalendar calendar,
+            ReconProperties properties,
+            OrderIds ids,
+<span class="fc" id="L113">            Clock clock) {</span>
+<span class="fc" id="L114">        this.runs = runs;</span>
+<span class="fc" id="L115">        this.breaks = breaks;</span>
+<span class="fc" id="L116">        this.settlements = settlements;</span>
+<span class="fc" id="L117">        this.statements = statements;</span>
+<span class="fc" id="L118">        this.journal = journal;</span>
+<span class="fc" id="L119">        this.ledger = ledger;</span>
+<span class="fc" id="L120">        this.invariants = invariants;</span>
+<span class="fc" id="L121">        this.locks = locks;</span>
+<span class="fc" id="L122">        this.tx = new TransactionTemplate(transactions);</span>
+<span class="fc" id="L123">        this.audit = audit;</span>
+<span class="fc" id="L124">        this.calendar = calendar;</span>
+<span class="fc" id="L125">        this.properties = properties;</span>
+<span class="fc" id="L126">        this.ids = ids;</span>
+<span class="fc" id="L127">        this.clock = clock;</span>
+<span class="fc" id="L128">    }</span>
+
+    /**
+     * Records a RUNNING run.
+     *
+     * @param triggeredBy the audit actor: {@code recon}, {@code recon:&lt;slug&gt;} or {@code operator:&lt;username&gt;}
+     */
+    @Transactional
+    public UUID createRun(String processorAccountId, LocalDate businessDate, String scenario, String triggeredBy) {
+<span class="fc bfc" id="L137" title="All 2 branches covered.">        if (!triggeredBy.equals(ACTOR)</span>
+<span class="fc bfc" id="L138" title="All 2 branches covered.">                &amp;&amp; !triggeredBy.startsWith(ACTOR + &quot;:&quot;)</span>
+<span class="fc bfc" id="L139" title="All 2 branches covered.">                &amp;&amp; !triggeredBy.startsWith(&quot;operator:&quot;)) {</span>
+<span class="fc" id="L140">            throw new IllegalArgumentException(&quot;triggeredBy must be recon, recon:&lt;slug&gt; or operator:&lt;username&gt;&quot;);</span>
+        }
+<span class="fc" id="L142">        UUID id = ids.next();</span>
+<span class="fc" id="L143">        Instant now = clock.instant();</span>
+<span class="fc" id="L144">        runs.createRun(new ReconRun(</span>
+                id,
+                scenario,
+                processorAccountId,
+                businessDate,
+                RunStatus.RUNNING,
+                now,
+                null,
+                triggeredBy,
+                null,
+                null,
+<span class="fc" id="L155">                Map.of(),</span>
+                null));
+<span class="fc" id="L157">        Map&lt;String, Object&gt; detail = runDetail(id, processorAccountId);</span>
+<span class="fc" id="L158">        detail.put(&quot;businessDate&quot;, businessDate.toString());</span>
+<span class="fc bfc" id="L159" title="All 2 branches covered.">        if (scenario != null) {</span>
+<span class="fc" id="L160">            detail.put(&quot;scenario&quot;, scenario);</span>
+        }
+<span class="fc" id="L162">        audit.append(RUN_STARTED, triggeredBy, detail);</span>
+<span class="fc" id="L163">        return id;</span>
+    }
+
+    /**
+     * Reconciles the run's files against the journal in one transaction, under the account's lock. On any failure the
+     * transaction rolls back, the run is marked FAILED (detail at most 500 characters) and the exception is rethrown.
+     *
+     * @param settlementFileId the MockPay file, or null; without it L1 has no lines
+     * @param bankStatementId the bank statement, or null; without it L2 is skipped
+     * @throws ReconRunInProgressException if another run of the account holds the lock (this run is then FAILED)
+     */
+    public void execute(UUID runId, UUID settlementFileId, UUID bankStatementId) {
+<span class="fc" id="L175">        ReconRun run = runs.findRun(runId).orElseThrow(() -&gt; new ReconRunNotFoundException(runId));</span>
+<span class="fc bfc" id="L176" title="All 2 branches covered.">        if (run.status() != RunStatus.RUNNING) {</span>
+<span class="fc" id="L177">            throw new IllegalStateException(&quot;run &quot; + runId + &quot; is &quot; + run.status() + &quot;, not RUNNING&quot;);</span>
+        }
+        try {
+<span class="fc" id="L180">            locked(run.processorAccountId(), () -&gt; {</span>
+<span class="fc" id="L181">                tx.executeWithoutResult(status -&gt; reconcile(run, settlementFileId, bankStatementId));</span>
+<span class="fc" id="L182">                return null;</span>
+            });
+<span class="fc" id="L184">        } catch (RuntimeException e) {</span>
+<span class="fc" id="L185">            fail(run, e);</span>
+<span class="fc" id="L186">            throw e;</span>
+<span class="fc" id="L187">        }</span>
+<span class="fc" id="L188">    }</span>
+
+    /**
+     * Re-runs the bank passes (R2, R4, leftovers) and L3 of a completed run against a later statement, under the
+     * account's lock. Payouts and bank lines matched before stay matched; an in-transit payout that now matches is
+     * AUTO_CLEARED as MATCHED_LATE, one past its window becomes PAYOUT_OVERDUE, and an L3 break whose invariant ties
+     * again is AUTO_CLEARED. A failure rolls back and leaves the run as it was.
+     *
+     * @throws ReconRunInProgressException if another run of the account holds the lock
+     */
+    public void rerunBankLayer(UUID runId, UUID newStatementId) {
+<span class="fc" id="L199">        ReconRun run = runs.findRun(runId).orElseThrow(() -&gt; new ReconRunNotFoundException(runId));</span>
+<span class="fc bfc" id="L200" title="All 2 branches covered.">        if (run.status() != RunStatus.COMPLETED) {</span>
+<span class="fc" id="L201">            throw new IllegalStateException(&quot;run &quot; + runId + &quot; is &quot; + run.status() + &quot;, not COMPLETED&quot;);</span>
+        }
+<span class="fc" id="L203">        locked(run.processorAccountId(), () -&gt; {</span>
+<span class="fc" id="L204">            tx.executeWithoutResult(status -&gt; rerun(run, newStatementId));</span>
+<span class="fc" id="L205">            return null;</span>
+        });
+<span class="fc" id="L207">    }</span>
+
+    // ---- the work, inside the lock and the transaction -------------------------------------------------------
+
+    private void reconcile(ReconRun run, UUID settlementFileId, UUID bankStatementId) {
+<span class="fc" id="L212">        String account = run.processorAccountId();</span>
+<span class="fc" id="L213">        Optional&lt;StoredSettlementFile&gt; file = settlementFile(account, settlementFileId);</span>
+<span class="fc" id="L214">        Optional&lt;StoredBankStatement&gt; statement = statement(account, bankStatementId);</span>
+<span class="fc bfc" id="L215" title="All 2 branches covered.">        List&lt;SettlementLine&gt; lines = settlementFileId == null ? List.of() : settlements.linesForFile(settlementFileId);</span>
+<span class="fc" id="L216">        List&lt;SettlementPayout&gt; payouts = payoutsIn(account, lines);</span>
+<span class="fc bfc" id="L217" title="All 2 branches covered.">        List&lt;BankStatementLine&gt; bankLines = bankStatementId == null ? List.of() : statements.lines(bankStatementId);</span>
+<span class="fc" id="L218">        List&lt;LedgerItem&gt; items = LedgerItems.from(journal.findByProcessorAccount(account));</span>
+
+<span class="fc" id="L220">        ReconOutcome outcome = ReconMatcher.match(new ReconInput(</span>
+                account,
+<span class="fc" id="L222">                run.businessDate(),</span>
+<span class="fc" id="L223">                statement.map(StoredBankStatement::asOfDate).orElse(null),</span>
+                items,
+                lines,
+                payouts,
+                bankLines,
+<span class="fc" id="L228">                Set.of(),</span>
+<span class="fc" id="L229">                Set.of(),</span>
+                calendar,
+<span class="fc" id="L231">                policy()));</span>
+
+<span class="fc" id="L233">        Instant now = clock.instant();</span>
+<span class="fc" id="L234">        runs.insertMatches(run.id(), outcome.matches(), ACTOR, now);</span>
+<span class="fc" id="L235">        post(account, outcome.postings());</span>
+<span class="fc" id="L236">        breaks.insertBreaks(run.id(), toNew(outcome.breaks(), now), ACTOR, now);</span>
+
+<span class="fc" id="L238">        List&lt;InvariantResult&gt; results = invariants.evaluate(account);</span>
+<span class="fc" id="L239">        breaks.insertBreaks(</span>
+<span class="fc" id="L240">                run.id(), toNew(ReconL3.breaksFor(results, properties.sev1ThresholdMinor()), now), ACTOR, now);</span>
+
+<span class="fc" id="L242">        Map&lt;String, Long&gt; stats = stats(run.id(), items, lines, payouts, bankLines, results, file, statement);</span>
+<span class="fc" id="L243">        runs.complete(run.id(), stats, settlementFileId, bankStatementId, now);</span>
+<span class="fc" id="L244">        completed(run, stats, false);</span>
+<span class="fc" id="L245">    }</span>
+
+    private void rerun(ReconRun run, UUID newStatementId) {
+<span class="fc" id="L248">        String account = run.processorAccountId();</span>
+<span class="fc" id="L249">        StoredBankStatement statement = statement(account, newStatementId).orElseThrow();</span>
+<span class="fc" id="L250">        Optional&lt;StoredSettlementFile&gt; file = settlementFile(account, run.settlementFileId());</span>
+        List&lt;SettlementLine&gt; lines =
+<span class="pc bpc" id="L252" title="1 of 2 branches missed.">                run.settlementFileId() == null ? List.of() : settlements.linesForFile(run.settlementFileId());</span>
+<span class="fc" id="L253">        List&lt;SettlementPayout&gt; payouts = payoutsIn(account, lines);</span>
+<span class="fc" id="L254">        List&lt;BankStatementLine&gt; bankLines = statements.lines(newStatementId);</span>
+<span class="fc" id="L255">        List&lt;LedgerItem&gt; items = LedgerItems.from(journal.findByProcessorAccount(account));</span>
+<span class="fc" id="L256">        List&lt;MatchResult&gt; before = runs.findMatches(run.id());</span>
+<span class="fc" id="L257">        Set&lt;Long&gt; consumed = before.stream()</span>
+<span class="fc" id="L258">                .map(MatchResult::bankLineId)</span>
+<span class="fc" id="L259">                .filter(Objects::nonNull)</span>
+<span class="fc" id="L260">                .collect(Collectors.toCollection(HashSet::new));</span>
+<span class="fc" id="L261">        consumed.addAll(repeatedLines(run.bankStatementId(), bankLines));</span>
+
+<span class="fc" id="L263">        ReconOutcome outcome = ReconMatcher.matchBankLayer(new ReconInput(</span>
+                account,
+<span class="fc" id="L265">                run.businessDate(),</span>
+<span class="fc" id="L266">                statement.asOfDate(),</span>
+                items,
+                lines,
+                payouts,
+                bankLines,
+<span class="fc" id="L271">                bankMatchedPayouts(before),</span>
+                consumed,
+                calendar,
+<span class="fc" id="L274">                policy()));</span>
+
+<span class="fc" id="L276">        Instant now = clock.instant();</span>
+<span class="fc" id="L277">        runs.insertMatches(run.id(), outcome.matches(), ACTOR, now);</span>
+<span class="fc" id="L278">        post(account, outcome.postings());</span>
+
+<span class="fc" id="L280">        Set&lt;String&gt; nowMatched = bankMatchedPayouts(outcome.matches());</span>
+<span class="fc bfc" id="L281" title="All 2 branches covered.">        for (String payoutId : nowMatched) {</span>
+<span class="fc bfc" id="L282" title="All 2 branches covered.">            for (StoredBreak b : breaks.findOpenL2ByPayout(payoutId)) {</span>
+<span class="fc bfc" id="L283" title="All 4 branches covered.">                if (b.type() == BreakType.PAYOUT_IN_TRANSIT || b.type() == BreakType.PAYOUT_OVERDUE) {</span>
+<span class="fc" id="L284">                    autoClear(</span>
+                            run,
+                            b,
+                            ResolutionCode.MATCHED_LATE,
+<span class="fc" id="L288">                            &quot;matched on the statement of &quot; + statement.asOfDate(),</span>
+                            now);
+                }
+<span class="fc" id="L291">            }</span>
+<span class="fc" id="L292">        }</span>
+<span class="fc bfc" id="L293" title="All 2 branches covered.">        for (StoredBreak b : breaks.findByRun(</span>
+<span class="fc" id="L294">                run.id(), new BreakFilter(BreakStatus.IN_TRANSIT, BreakType.PAYOUT_IN_TRANSIT, null))) {</span>
+<span class="fc bfc" id="L295" title="All 2 branches covered.">            if (!nowMatched.contains(b.payoutId())</span>
+<span class="pc bpc" id="L296" title="1 of 2 branches missed.">                    &amp;&amp; b.expectedBy() != null</span>
+<span class="fc bfc" id="L297" title="All 2 branches covered.">                    &amp;&amp; b.expectedBy().isBefore(statement.asOfDate())) {</span>
+<span class="fc" id="L298">                breaks.escalateToOverdue(</span>
+<span class="fc" id="L299">                        b.id(),</span>
+<span class="fc" id="L300">                        ReconL3.slaDueAt(</span>
+<span class="fc" id="L301">                                BreakType.PAYOUT_OVERDUE, null, LocalDate.ofInstant(now, ZoneOffset.UTC), calendar),</span>
+                        ACTOR,
+<span class="fc" id="L303">                        &quot;not at the bank by &quot; + b.expectedBy() + &quot;; statement of &quot; + statement.asOfDate(),</span>
+                        now);
+            }
+<span class="fc" id="L306">        }</span>
+<span class="fc" id="L307">        List&lt;BreakDraft&gt; fresh = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L308" title="All 2 branches covered.">        for (BreakDraft d : outcome.breaks()) {</span>
+<span class="pc bpc" id="L309" title="1 of 4 branches missed.">            if (d.payoutId() == null || breaks.findOpenL2ByPayout(d.payoutId()).isEmpty()) {</span>
+<span class="fc" id="L310">                fresh.add(d);</span>
+            }
+<span class="fc" id="L312">        }</span>
+<span class="fc" id="L313">        breaks.insertBreaks(run.id(), toNew(fresh, now), ACTOR, now);</span>
+
+<span class="fc" id="L315">        List&lt;InvariantResult&gt; results = invariants.evaluate(account);</span>
+<span class="fc" id="L316">        settleL3(run, results, &quot;on the statement of &quot; + statement.asOfDate(), now);</span>
+
+<span class="fc" id="L318">        Map&lt;String, Long&gt; stats =</span>
+<span class="fc" id="L319">                stats(run.id(), items, lines, payouts, bankLines, results, file, Optional.of(statement));</span>
+<span class="fc" id="L320">        runs.complete(run.id(), stats, run.settlementFileId(), newStatementId, now);</span>
+<span class="fc" id="L321">        completed(run, stats, true);</span>
+<span class="fc" id="L322">    }</span>
+
+    /**
+     * Re-proves a completed run's L3 after its breaks changed (an operator resolution and its posting), in the
+     * caller's transaction: L3 breaks whose invariant ties again are AUTO_CLEARED, new failures open a break, and the
+     * stats are recomputed. The run's status and files are unchanged.
+     */
+    @Transactional
+    public void refreshL3(UUID runId) {
+<span class="fc" id="L331">        ReconRun run = runs.findRun(runId).orElseThrow(() -&gt; new ReconRunNotFoundException(runId));</span>
+<span class="fc" id="L332">        String account = run.processorAccountId();</span>
+<span class="fc" id="L333">        Instant now = clock.instant();</span>
+<span class="fc" id="L334">        List&lt;InvariantResult&gt; results = invariants.evaluate(account);</span>
+<span class="fc" id="L335">        settleL3(run, results, &quot;after a break resolution&quot;, now);</span>
+        List&lt;SettlementLine&gt; lines =
+<span class="pc bpc" id="L337" title="1 of 2 branches missed.">                run.settlementFileId() == null ? List.of() : settlements.linesForFile(run.settlementFileId());</span>
+        List&lt;BankStatementLine&gt; bankLines =
+<span class="pc bpc" id="L339" title="1 of 2 branches missed.">                run.bankStatementId() == null ? List.of() : statements.lines(run.bankStatementId());</span>
+<span class="fc" id="L340">        runs.mergeStats(</span>
+                runId,
+<span class="fc" id="L342">                stats(</span>
+                        runId,
+<span class="fc" id="L344">                        LedgerItems.from(journal.findByProcessorAccount(account)),</span>
+                        lines,
+<span class="fc" id="L346">                        payoutsIn(account, lines),</span>
+                        bankLines,
+                        results,
+<span class="fc" id="L349">                        settlementFile(account, run.settlementFileId()),</span>
+<span class="fc" id="L350">                        statement(account, run.bankStatementId())));</span>
+<span class="fc" id="L351">    }</span>
+
+    /** L3 breaks whose invariant passes now are AUTO_CLEARED; a failure without an open L3 break opens one. */
+    private void settleL3(ReconRun run, List&lt;InvariantResult&gt; results, String context, Instant now) {
+<span class="fc" id="L355">        Map&lt;InvariantCode, InvariantStatus&gt; statusByCode =</span>
+<span class="fc" id="L356">                results.stream().collect(Collectors.toMap(InvariantResult::code, InvariantResult::status));</span>
+<span class="fc" id="L357">        Set&lt;String&gt; stillOpen = new HashSet&lt;&gt;();</span>
+<span class="fc bfc" id="L358" title="All 2 branches covered.">        for (StoredBreak b : breaks.findByRun(run.id(), new BreakFilter(null, null, BreakLayer.L3))) {</span>
+<span class="fc bfc" id="L359" title="All 2 branches covered.">            if (!b.status().isOpen()) {</span>
+<span class="fc" id="L360">                continue;</span>
+            }
+<span class="fc" id="L362">            Optional&lt;InvariantCode&gt; code = ReconL3.invariantOf(b.suggestedAction());</span>
+<span class="fc bfc" id="L363" title="All 4 branches covered.">            if (code.isPresent() &amp;&amp; statusByCode.get(code.get()) == InvariantStatus.PASS) {</span>
+<span class="fc" id="L364">                autoClear(run, b, null, code.get().id() + &quot; ties &quot; + context, now);</span>
+            } else {
+<span class="fc" id="L366">                stillOpen.add(b.suggestedAction());</span>
+            }
+<span class="fc" id="L368">        }</span>
+<span class="fc" id="L369">        List&lt;BreakDraft&gt; l3 = ReconL3.breaksFor(results, properties.sev1ThresholdMinor()).stream()</span>
+<span class="fc bfc" id="L370" title="All 2 branches covered.">                .filter(d -&gt; !stillOpen.contains(d.suggestedAction()))</span>
+<span class="fc" id="L371">                .toList();</span>
+<span class="fc" id="L372">        breaks.insertBreaks(run.id(), toNew(l3, now), ACTOR, now);</span>
+<span class="fc" id="L373">    }</span>
+
+    /** How many of a scenario's bank days the run has received, kept in its stats. */
+    public static final String BANK_DAYS_DELIVERED = &quot;bankDaysDelivered&quot;;
+
+    @Transactional
+    public void recordBankDaysDelivered(UUID runId, int delivered) {
+<span class="fc" id="L380">        runs.mergeStats(runId, Map.of(BANK_DAYS_DELIVERED, (long) delivered));</span>
+<span class="fc" id="L381">    }</span>
+
+    /**
+     * Records a run as FAILED when its preparation (seeding, generating or ingesting files) fails before
+     * {@link #execute} could; the detail is at most 500 characters.
+     */
+    public void markFailed(UUID runId, RuntimeException cause) {
+<span class="nc" id="L388">        fail(runs.findRun(runId).orElseThrow(() -&gt; new ReconRunNotFoundException(runId)), cause);</span>
+<span class="nc" id="L389">    }</span>
+
+    // ---- helpers ----------------------------------------------------------------------------------------------
+
+    /**
+     * Lines of the new statement that repeat a line of the run's previous statement (same bank reference, type code,
+     * amount and value date). A corrected or resent statement reports the same transactions again; they were
+     * reconciled with the previous statement and are not matched or broken a second time.
+     */
+    private Set&lt;Long&gt; repeatedLines(UUID previousStatementId, List&lt;BankStatementLine&gt; lines) {
+<span class="fc bfc" id="L399" title="All 2 branches covered.">        if (previousStatementId == null) {</span>
+<span class="fc" id="L400">            return Set.of();</span>
+        }
+<span class="fc" id="L402">        Set&lt;String&gt; seen = statements.lines(previousStatementId).stream()</span>
+<span class="fc" id="L403">                .map(ReconRunService::lineKey)</span>
+<span class="fc" id="L404">                .collect(Collectors.toSet());</span>
+<span class="fc" id="L405">        return lines.stream()</span>
+<span class="fc" id="L406">                .filter(l -&gt; seen.contains(lineKey(l)))</span>
+<span class="fc" id="L407">                .map(BankStatementLine::id)</span>
+<span class="fc" id="L408">                .collect(Collectors.toSet());</span>
+    }
+
+    static String lineKey(BankStatementLine line) {
+<span class="fc" id="L412">        return line.bankRef() + &quot;|&quot; + line.typeCode() + &quot;|&quot; + line.amountMinor() + &quot;|&quot; + line.valueDate();</span>
+    }
+
+    private &lt;T&gt; T locked(String processorAccountId, Supplier&lt;T&gt; work) {
+<span class="fc" id="L416">        LockConfiguration lock = new LockConfiguration(</span>
+<span class="fc" id="L417">                ClockProvider.now(), LOCK_PREFIX + processorAccountId, LOCK_AT_MOST, Duration.ZERO);</span>
+        LockingTaskExecutor.TaskResult&lt;T&gt; result;
+        try {
+<span class="fc" id="L420">            result = locks.executeWithLock(work::get, lock);</span>
+<span class="fc" id="L421">        } catch (RuntimeException | Error e) {</span>
+<span class="fc" id="L422">            throw e;</span>
+<span class="nc" id="L423">        } catch (Throwable e) {</span>
+<span class="nc" id="L424">            throw new IllegalStateException(&quot;reconciliation run failed&quot;, e);</span>
+<span class="fc" id="L425">        }</span>
+<span class="fc bfc" id="L426" title="All 2 branches covered.">        if (!result.wasExecuted()) {</span>
+<span class="fc" id="L427">            throw new ReconRunInProgressException(processorAccountId);</span>
+        }
+<span class="fc" id="L429">        return result.getResult();</span>
+    }
+
+    private void fail(ReconRun run, RuntimeException cause) {
+<span class="fc bfc" id="L433" title="All 2 branches covered.">        String message = cause.getMessage() == null ? cause.getClass().getSimpleName() : cause.getMessage();</span>
+<span class="fc bfc" id="L434" title="All 2 branches covered.">        String detail = message.length() &gt; FAILURE_DETAIL_MAX ? message.substring(0, FAILURE_DETAIL_MAX) : message;</span>
+<span class="fc" id="L435">        tx.executeWithoutResult(status -&gt; {</span>
+<span class="fc" id="L436">            runs.fail(run.id(), detail, clock.instant());</span>
+<span class="fc" id="L437">            Map&lt;String, Object&gt; audited = runDetail(run.id(), run.processorAccountId());</span>
+<span class="fc" id="L438">            audited.put(&quot;failureDetail&quot;, detail);</span>
+<span class="fc" id="L439">            audit.append(RUN_FAILED, ACTOR, audited);</span>
+<span class="fc" id="L440">        });</span>
+<span class="fc" id="L441">    }</span>
+
+    private void completed(ReconRun run, Map&lt;String, Long&gt; stats, boolean bankRerun) {
+<span class="fc" id="L444">        Map&lt;String, Object&gt; detail = runDetail(run.id(), run.processorAccountId());</span>
+<span class="fc" id="L445">        detail.put(&quot;bankRerun&quot;, bankRerun);</span>
+<span class="fc" id="L446">        detail.put(&quot;openBreaks&quot;, stats.get(&quot;openBreaks&quot;));</span>
+<span class="fc" id="L447">        detail.put(&quot;autoMatchRateCountBps&quot;, stats.get(&quot;autoMatchRateCountBps&quot;));</span>
+<span class="fc" id="L448">        audit.append(RUN_COMPLETED, ACTOR, detail);</span>
+<span class="fc" id="L449">    }</span>
+
+    private void autoClear(ReconRun run, StoredBreak b, ResolutionCode code, String note, Instant now) {
+<span class="fc" id="L452">        breaks.autoClear(b.id(), code, ACTOR, note, now);</span>
+<span class="fc" id="L453">        Map&lt;String, Object&gt; detail = runDetail(run.id(), run.processorAccountId());</span>
+<span class="fc" id="L454">        detail.put(&quot;breakId&quot;, b.id());</span>
+<span class="fc" id="L455">        detail.put(&quot;breakType&quot;, b.type().name());</span>
+<span class="fc bfc" id="L456" title="All 2 branches covered.">        if (code != null) {</span>
+<span class="fc" id="L457">            detail.put(&quot;resolutionCode&quot;, code.name());</span>
+        }
+<span class="fc" id="L459">        audit.append(BREAK_AUTO_CLEARED, ACTOR, detail);</span>
+<span class="fc" id="L460">    }</span>
+
+    private static Map&lt;String, Object&gt; runDetail(UUID runId, String processorAccountId) {
+<span class="fc" id="L463">        Map&lt;String, Object&gt; detail = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L464">        detail.put(&quot;runId&quot;, runId.toString());</span>
+<span class="fc" id="L465">        detail.put(&quot;processorAccountId&quot;, processorAccountId);</span>
+<span class="fc" id="L466">        return detail;</span>
+    }
+
+    private ReconPolicy policy() {
+<span class="fc" id="L470">        return new ReconPolicy(</span>
+<span class="fc" id="L471">                properties.arrivalWindowBusinessDays(),</span>
+<span class="fc" id="L472">                properties.sev1ThresholdMinor(),</span>
+<span class="fc" id="L473">                properties.processorCutoffUtc());</span>
+    }
+
+    private Optional&lt;StoredSettlementFile&gt; settlementFile(String account, UUID fileId) {
+<span class="fc bfc" id="L477" title="All 2 branches covered.">        if (fileId == null) {</span>
+<span class="fc" id="L478">            return Optional.empty();</span>
+        }
+<span class="fc" id="L480">        StoredSettlementFile file = settlements</span>
+<span class="fc" id="L481">                .findFile(fileId)</span>
+<span class="fc" id="L482">                .orElseThrow(() -&gt; new IllegalArgumentException(&quot;settlement file &quot; + fileId + &quot; not found&quot;));</span>
+<span class="fc bfc" id="L483" title="All 2 branches covered.">        if (!file.processorAccountId().equals(account)) {</span>
+<span class="fc" id="L484">            throw new IllegalArgumentException(</span>
+<span class="fc" id="L485">                    &quot;settlement file &quot; + fileId + &quot; belongs to &quot; + file.processorAccountId());</span>
+        }
+<span class="fc" id="L487">        return Optional.of(file);</span>
+    }
+
+    private Optional&lt;StoredBankStatement&gt; statement(String account, UUID statementId) {
+<span class="fc bfc" id="L491" title="All 2 branches covered.">        if (statementId == null) {</span>
+<span class="fc" id="L492">            return Optional.empty();</span>
+        }
+<span class="fc" id="L494">        StoredBankStatement statement = statements</span>
+<span class="fc" id="L495">                .findStatement(statementId)</span>
+<span class="fc" id="L496">                .orElseThrow(() -&gt; new IllegalArgumentException(&quot;bank statement &quot; + statementId + &quot; not found&quot;));</span>
+<span class="fc bfc" id="L497" title="All 2 branches covered.">        if (!statement.processorAccountId().equals(account)) {</span>
+<span class="fc" id="L498">            throw new IllegalArgumentException(</span>
+<span class="fc" id="L499">                    &quot;bank statement &quot; + statementId + &quot; belongs to &quot; + statement.processorAccountId());</span>
+        }
+<span class="fc" id="L501">        return Optional.of(statement);</span>
+    }
+
+    /** The account's payouts that have a payout row in these lines. */
+    private List&lt;SettlementPayout&gt; payoutsIn(String account, List&lt;SettlementLine&gt; lines) {
+<span class="fc" id="L506">        Set&lt;String&gt; inFile = lines.stream()</span>
+<span class="pc bpc" id="L507" title="1 of 4 branches missed.">                .filter(l -&gt; l.category() == ReportingCategory.PAYOUT &amp;&amp; l.payoutId() != null)</span>
+<span class="fc" id="L508">                .map(SettlementLine::payoutId)</span>
+<span class="fc" id="L509">                .collect(Collectors.toSet());</span>
+<span class="fc" id="L510">        return settlements.payoutsForAccount(account).stream()</span>
+<span class="fc" id="L511">                .filter(p -&gt; inFile.contains(p.payoutId()))</span>
+<span class="fc" id="L512">                .toList();</span>
+    }
+
+    private static Set&lt;String&gt; bankMatchedPayouts(List&lt;MatchResult&gt; matches) {
+<span class="fc" id="L516">        return matches.stream()</span>
+<span class="pc bpc" id="L517" title="1 of 4 branches missed.">                .filter(m -&gt; BANK_RULES.contains(m.rule()) &amp;&amp; m.payoutId() != null)</span>
+<span class="fc" id="L518">                .map(MatchResult::payoutId)</span>
+<span class="fc" id="L519">                .collect(Collectors.toSet());</span>
+    }
+
+    /** BANK_DEPOSIT and UNIDENTIFIED_RECEIPT entries, idempotent on the bank line (source BANK_LINE). */
+    private void post(String account, List&lt;PostingRequest&gt; postings) {
+<span class="fc bfc" id="L524" title="All 2 branches covered.">        for (PostingRequest p : postings) {</span>
+<span class="fc" id="L525">            EntrySource source = new EntrySource(</span>
+<span class="fc" id="L526">                    ledger.newEntryId(),</span>
+                    SOURCE_BANK_LINE,
+<span class="fc" id="L528">                    String.valueOf(p.bankLineId()),</span>
+                    account,
+<span class="fc" id="L530">                    p.valueDate().atStartOfDay(ZoneOffset.UTC).toInstant());</span>
+<span class="fc bfc" id="L531" title="All 2 branches covered.">            JournalEntry entry = p.type() == EntryType.BANK_DEPOSIT</span>
+<span class="fc" id="L532">                    ? PostingRules.bankDeposit(source, p.payoutId(), Money.usd(p.amountMinor()))</span>
+<span class="fc" id="L533">                    : PostingRules.unidentifiedReceipt(source, Money.usd(p.amountMinor()));</span>
+<span class="fc" id="L534">            ledger.post(entry, ACTOR);</span>
+<span class="fc" id="L535">        }</span>
+<span class="fc" id="L536">    }</span>
+
+    private List&lt;NewBreak&gt; toNew(List&lt;BreakDraft&gt; drafts, Instant now) {
+<span class="fc" id="L539">        LocalDate today = LocalDate.ofInstant(now, ZoneOffset.UTC);</span>
+<span class="fc" id="L540">        return drafts.stream()</span>
+<span class="fc" id="L541">                .map(d -&gt; new NewBreak(d, ReconL3.slaDueAt(d.type(), d.expectedBy(), today, calendar)))</span>
+<span class="fc" id="L542">                .toList();</span>
+    }
+
+    private Map&lt;String, Long&gt; stats(
+            UUID runId,
+            List&lt;LedgerItem&gt; items,
+            List&lt;SettlementLine&gt; lines,
+            List&lt;SettlementPayout&gt; payouts,
+            List&lt;BankStatementLine&gt; bankLines,
+            List&lt;InvariantResult&gt; results,
+            Optional&lt;StoredSettlementFile&gt; file,
+            Optional&lt;StoredBankStatement&gt; statement) {
+<span class="fc" id="L554">        return ReconStats.compute(new ReconStats.Inputs(</span>
+<span class="fc" id="L555">                items.size(),</span>
+                lines,
+                payouts,
+<span class="fc" id="L558">                bankLines.size(),</span>
+<span class="fc" id="L559">                runs.findMatches(runId),</span>
+<span class="fc" id="L560">                breaks.findByRun(runId, BreakFilter.ANY),</span>
+                results,
+<span class="fc" id="L562">                file.map(StoredSettlementFile::receivedAt).orElse(null),</span>
+<span class="fc" id="L563">                statement.map(StoredBankStatement::receivedAt).orElse(null)));</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

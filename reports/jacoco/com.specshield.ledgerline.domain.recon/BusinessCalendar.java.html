@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>BusinessCalendar.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">ledgerline-api</a> &gt; <a href="index.source.html" class="el_package">com.specshield.ledgerline.domain.recon</a> &gt; <span class="el_source">BusinessCalendar.java</span></div><h1>BusinessCalendar.java</h1><pre class="source lang-java linenums">package com.specshield.ledgerline.domain.recon;
+
+import java.time.DayOfWeek;
+import java.time.LocalDate;
+import java.util.Objects;
+import java.util.Set;
+
+/**
+ * Business days for the synthetic bank (ADR 0007, D5): Monday to Friday, except the configured holidays. Dates are UTC
+ * calendar dates.
+ */
+public record BusinessCalendar(Set&lt;LocalDate&gt; holidays) {
+
+<span class="fc" id="L14">    public BusinessCalendar {</span>
+<span class="fc bfc" id="L15" title="All 2 branches covered.">        holidays = holidays == null ? Set.of() : Set.copyOf(holidays);</span>
+<span class="fc" id="L16">    }</span>
+
+    public boolean isBusinessDay(LocalDate date) {
+<span class="fc" id="L19">        DayOfWeek day = date.getDayOfWeek();</span>
+<span class="fc bfc" id="L20" title="All 6 branches covered.">        return day != DayOfWeek.SATURDAY &amp;&amp; day != DayOfWeek.SUNDAY &amp;&amp; !holidays.contains(date);</span>
+    }
+
+    /** The first business day strictly after {@code date}. */
+    public LocalDate nextBusinessDay(LocalDate date) {
+<span class="fc" id="L25">        LocalDate next = date.plusDays(1);</span>
+<span class="fc bfc" id="L26" title="All 2 branches covered.">        while (!isBusinessDay(next)) {</span>
+<span class="fc" id="L27">            next = next.plusDays(1);</span>
+        }
+<span class="fc" id="L29">        return next;</span>
+    }
+
+    /** The last business day strictly before {@code date}. */
+    public LocalDate previousBusinessDay(LocalDate date) {
+<span class="fc" id="L34">        LocalDate previous = date.minusDays(1);</span>
+<span class="fc bfc" id="L35" title="All 2 branches covered.">        while (!isBusinessDay(previous)) {</span>
+<span class="fc" id="L36">            previous = previous.minusDays(1);</span>
+        }
+<span class="fc" id="L38">        return previous;</span>
+    }
+
+    /** {@code n} business days after {@code date} (before it when {@code n} is negative); {@code date} itself for 0. */
+    public LocalDate plusBusinessDays(LocalDate date, int n) {
+<span class="fc" id="L43">        Objects.requireNonNull(date, &quot;date&quot;);</span>
+<span class="fc" id="L44">        LocalDate result = date;</span>
+<span class="fc bfc" id="L45" title="All 2 branches covered.">        for (int remaining = n; remaining &gt; 0; remaining--) {</span>
+<span class="fc" id="L46">            result = nextBusinessDay(result);</span>
+        }
+<span class="fc bfc" id="L48" title="All 2 branches covered.">        for (int remaining = n; remaining &lt; 0; remaining++) {</span>
+<span class="fc" id="L49">            result = previousBusinessDay(result);</span>
+        }
+<span class="fc" id="L51">        return result;</span>
+    }
+
+    /**
+     * The number of business days {@code d} with {@code a &lt; d &lt;= b}; negative when {@code b} is before {@code a}. A
+     * payout expected on Monday that arrives on Wednesday is 2 business days late.
+     */
+    public int businessDaysBetween(LocalDate a, LocalDate b) {
+<span class="fc bfc" id="L59" title="All 2 branches covered.">        if (b.isBefore(a)) {</span>
+<span class="fc" id="L60">            return -businessDaysBetween(b, a);</span>
+        }
+<span class="fc" id="L62">        int count = 0;</span>
+<span class="fc bfc" id="L63" title="All 2 branches covered.">        for (LocalDate d = a.plusDays(1); !d.isAfter(b); d = d.plusDays(1)) {</span>
+<span class="fc bfc" id="L64" title="All 2 branches covered.">            if (isBusinessDay(d)) {</span>
+<span class="fc" id="L65">                count++;</span>
+            }
+        }
+<span class="fc" id="L68">        return count;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

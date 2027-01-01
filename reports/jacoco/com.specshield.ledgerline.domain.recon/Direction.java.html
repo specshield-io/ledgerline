@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Direction.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">ledgerline-api</a> &gt; <a href="index.source.html" class="el_package">com.specshield.ledgerline.domain.recon</a> &gt; <span class="el_source">Direction.java</span></div><h1>Direction.java</h1><pre class="source lang-java linenums">package com.specshield.ledgerline.domain.recon;
+
+/** The direction of a bank statement line. {@link #code()} is the value stored in {@code bank_statement_lines}. */
+<span class="fc" id="L4">public enum Direction {</span>
+<span class="fc" id="L5">    CREDIT(&quot;C&quot;),</span>
+<span class="fc" id="L6">    DEBIT(&quot;D&quot;);</span>
+
+    private final String code;
+
+<span class="fc" id="L10">    Direction(String code) {</span>
+<span class="fc" id="L11">        this.code = code;</span>
+<span class="fc" id="L12">    }</span>
+
+    public String code() {
+<span class="fc" id="L15">        return code;</span>
+    }
+
+    /** @throws IllegalArgumentException for anything other than {@code &quot;C&quot;} or {@code &quot;D&quot;} */
+    public static Direction fromCode(String code) {
+<span class="fc bfc" id="L20" title="All 2 branches covered.">        for (Direction direction : values()) {</span>
+<span class="fc bfc" id="L21" title="All 2 branches covered.">            if (direction.code.equals(code)) {</span>
+<span class="fc" id="L22">                return direction;</span>
+            }
+        }
+<span class="fc" id="L25">        throw new IllegalArgumentException(&quot;unknown direction: &quot; + code);</span>
+    }
+
+    /**
+     * The direction a BAI2 detail type code implies: 100 to 399 are credits, 400 to 699 are debits.
+     *
+     * @throws IllegalArgumentException for any other code, which cannot appear on a 16 record
+     */
+    public static Direction ofTypeCode(String typeCode) {
+<span class="fc bfc" id="L34" title="All 4 branches covered.">        if (typeCode == null || !typeCode.matches(&quot;[0-9]{3}&quot;)) {</span>
+<span class="fc" id="L35">            throw new IllegalArgumentException(&quot;type code must be 3 digits, was &quot; + typeCode);</span>
+        }
+<span class="fc" id="L37">        int code = Integer.parseInt(typeCode);</span>
+<span class="fc bfc" id="L38" title="All 4 branches covered.">        if (code &gt;= 100 &amp;&amp; code &lt;= 399) {</span>
+<span class="fc" id="L39">            return CREDIT;</span>
+        }
+<span class="fc bfc" id="L41" title="All 4 branches covered.">        if (code &gt;= 400 &amp;&amp; code &lt;= 699) {</span>
+<span class="fc" id="L42">            return DEBIT;</span>
+        }
+<span class="fc" id="L44">        throw new IllegalArgumentException(&quot;type code &quot; + typeCode + &quot; is not a credit or debit detail code&quot;);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

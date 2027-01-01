@@ -1,0 +1,818 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta http-equiv="Content-Type" content="text/html;charset=UTF-8">
+    <link rel="stylesheet" type="text/css" href="../style.css">
+</head>
+<body>
+
+
+<h1>SettlementLine.java</h1>
+
+<table class="src">
+
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@4f625c7d_1'/>
+1
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@4f625c7d_1'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>package com.specshield.ledgerline.domain.recon;</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@4f625c7d_2'/>
+2
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@4f625c7d_2'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''></span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@4f625c7d_3'/>
+3
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@4f625c7d_3'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>import java.time.Instant;</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@4f625c7d_4'/>
+4
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@4f625c7d_4'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>import java.time.LocalDate;</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@4f625c7d_5'/>
+5
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@4f625c7d_5'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>import java.time.temporal.ChronoUnit;</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@4f625c7d_6'/>
+6
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@4f625c7d_6'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>import java.util.Objects;</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@4f625c7d_7'/>
+7
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@4f625c7d_7'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>import java.util.UUID;</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@4f625c7d_8'/>
+8
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@4f625c7d_8'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''></span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@4f625c7d_9'/>
+9
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@4f625c7d_9'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>/**</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@4f625c7d_10'/>
+10
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@4f625c7d_10'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''> * One row of MockPay&#39;s itemized settlement file (ADR 0007, D6a). Amounts are signed cents with {@code net = gross -</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@4f625c7d_11'/>
+11
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@4f625c7d_11'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''> * fee}. A row with no {@code payoutId} is unsettled: it sits in MockPay&#39;s ending balance.</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@4f625c7d_12'/>
+12
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@4f625c7d_12'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''> *</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@4f625c7d_13'/>
+13
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@4f625c7d_13'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''> * @param id the database id once stored, otherwise null</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@4f625c7d_14'/>
+14
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@4f625c7d_14'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''> * @param lineNo the 1-based data row in the file</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@4f625c7d_15'/>
+15
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@4f625c7d_15'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''> * @param payoutEffectiveAt when the payout this row belongs to takes effect, null if unsettled</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@4f625c7d_16'/>
+16
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@4f625c7d_16'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''> * @param relatedPayoutId on a payout_reversal row, the payout that failed</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@4f625c7d_17'/>
+17
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@4f625c7d_17'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''> */</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@4f625c7d_18'/>
+18
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@4f625c7d_18'></a>
+<span>
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class=''>public record SettlementLine(</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@4f625c7d_19'/>
+19
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@4f625c7d_19'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>        Long id,</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@4f625c7d_20'/>
+20
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@4f625c7d_20'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>        int lineNo,</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@4f625c7d_21'/>
+21
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@4f625c7d_21'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>        String balanceTransactionId,</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@4f625c7d_22'/>
+22
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@4f625c7d_22'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>        String payoutId,</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@4f625c7d_23'/>
+23
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@4f625c7d_23'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>        Instant payoutEffectiveAt,</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@4f625c7d_24'/>
+24
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@4f625c7d_24'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>        ReportingCategory category,</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@4f625c7d_25'/>
+25
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@4f625c7d_25'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>        String paymentId,</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@4f625c7d_26'/>
+26
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@4f625c7d_26'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>        UUID orderId,</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@4f625c7d_27'/>
+27
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@4f625c7d_27'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>        long grossMinor,</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@4f625c7d_28'/>
+28
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@4f625c7d_28'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>        long feeMinor,</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@4f625c7d_29'/>
+29
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@4f625c7d_29'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>        long netMinor,</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@4f625c7d_30'/>
+30
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@4f625c7d_30'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>        Instant createdAt,</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@4f625c7d_31'/>
+31
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@4f625c7d_31'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>        LocalDate availableOn,</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@4f625c7d_32'/>
+32
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@4f625c7d_32'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>        String description,</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@4f625c7d_33'/>
+33
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@4f625c7d_33'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>        String traceId,</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@4f625c7d_34'/>
+34
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@4f625c7d_34'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>        String relatedPayoutId) {</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@4f625c7d_35'/>
+35
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@4f625c7d_35'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''></span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@4f625c7d_36'/>
+36
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@4f625c7d_36'></a>
+<span>
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class=''>    public SettlementLine {</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@4f625c7d_37'/>
+37
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@4f625c7d_37'></a>
+<span>
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class=''>        Objects.requireNonNull(balanceTransactionId, &#34;balanceTransactionId&#34;);</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@4f625c7d_38'/>
+38
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@4f625c7d_38'></a>
+<span>
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class=''>        Objects.requireNonNull(category, &#34;category&#34;);</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@4f625c7d_39'/>
+39
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@4f625c7d_39'></a>
+<span>
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class=''>        Objects.requireNonNull(createdAt, &#34;createdAt&#34;);</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@4f625c7d_40'/>
+40
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@4f625c7d_40'></a>
+<span>
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class=''>        Objects.requireNonNull(availableOn, &#34;availableOn&#34;);</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@4f625c7d_41'/>
+41
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@4f625c7d_41'></a>
+<span>
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class=''>        Objects.requireNonNull(description, &#34;description&#34;);</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@4f625c7d_42'/>
+42
+</td>
+<td class='killed'>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@4f625c7d_42'>2</a>
+<span>
+1. &#60;init&#62; : changed conditional boundary &rarr; KILLED<br/>
+2. &#60;init&#62; : negated conditional &rarr; KILLED<br/>
+
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class='killed'>        if (lineNo &#60; 1) {</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@4f625c7d_43'/>
+43
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@4f625c7d_43'></a>
+<span>
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class=''>            throw new IllegalArgumentException(&#34;lineNo must be at least 1, was &#34; + lineNo);</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@4f625c7d_44'/>
+44
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@4f625c7d_44'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>        }</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@4f625c7d_45'/>
+45
+</td>
+<td class='killed'>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@4f625c7d_45'>1</a>
+<span>
+1. &#60;init&#62; : negated conditional &rarr; KILLED<br/>
+
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class='killed'>        if (netMinor != Math.subtractExact(grossMinor, feeMinor)) {</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@4f625c7d_46'/>
+46
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@4f625c7d_46'></a>
+<span>
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class=''>            throw new IllegalArgumentException(</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@4f625c7d_47'/>
+47
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@4f625c7d_47'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>                    &#34;net &#34; + netMinor + &#34; must equal gross &#34; + grossMinor + &#34; - fee &#34; + feeMinor);</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@4f625c7d_48'/>
+48
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@4f625c7d_48'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>        }</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@4f625c7d_49'/>
+49
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@4f625c7d_49'></a>
+<span>
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class=''>        createdAt = createdAt.truncatedTo(ChronoUnit.MICROS);</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@4f625c7d_50'/>
+50
+</td>
+<td class='killed'>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@4f625c7d_50'>1</a>
+<span>
+1. &#60;init&#62; : negated conditional &rarr; KILLED<br/>
+
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class='killed'>        payoutEffectiveAt = payoutEffectiveAt == null ? null : payoutEffectiveAt.truncatedTo(ChronoUnit.MICROS);</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@4f625c7d_51'/>
+51
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@4f625c7d_51'></a>
+<span>
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class=''>    }</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@4f625c7d_52'/>
+52
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@4f625c7d_52'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>}</span></pre></td></tr>
+
+
+
+<tr><td></td><td></td><td><h2>Mutations</h2></td></tr>
+
+<tr>
+<td><a href='#org.pitest.mutationtest.report.html.SourceFile@4f625c7d_42'>42</a></td> 
+<td></td>
+<td>
+
+<a name='grouporg.pitest.mutationtest.report.html.SourceFile@4f625c7d_42'/> 
+
+<p class='KILLED'><span class='pop'>1.<span><b>1</b><br/><b>Location : </b>&#60;init&#62;<br/><b>Killed by : </b>com.specshield.ledgerline.domain.recon.MockPaySettlementCsvTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.MockPaySettlementCsvTest]/[method:lineValidation()]</span></span> changed conditional boundary &rarr; KILLED</span>
+</div> <p class='KILLED'><span class='pop'>2.<span><b>2</b><br/><b>Location : </b>&#60;init&#62;<br/><b>Killed by : </b>com.specshield.ledgerline.domain.recon.MockPaySettlementCsvTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.MockPaySettlementCsvTest]/[method:lineValidation()]</span></span> negated conditional &rarr; KILLED</span>
+</div> 
+</td>
+</tr>
+<tr>
+<td><a href='#org.pitest.mutationtest.report.html.SourceFile@4f625c7d_45'>45</a></td> 
+<td></td>
+<td>
+
+<a name='grouporg.pitest.mutationtest.report.html.SourceFile@4f625c7d_45'/> 
+
+<p class='KILLED'><span class='pop'>1.<span><b>1</b><br/><b>Location : </b>&#60;init&#62;<br/><b>Killed by : </b>com.specshield.ledgerline.domain.recon.MockPaySettlementCsvTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.MockPaySettlementCsvTest]/[method:lineValidation()]</span></span> negated conditional &rarr; KILLED</span>
+</div> 
+</td>
+</tr>
+<tr>
+<td><a href='#org.pitest.mutationtest.report.html.SourceFile@4f625c7d_50'>50</a></td> 
+<td></td>
+<td>
+
+<a name='grouporg.pitest.mutationtest.report.html.SourceFile@4f625c7d_50'/> 
+
+<p class='KILLED'><span class='pop'>1.<span><b>1</b><br/><b>Location : </b>&#60;init&#62;<br/><b>Killed by : </b>com.specshield.ledgerline.domain.recon.SettlementPayoutTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.SettlementPayoutTest]/[method:effectiveFallsBackToCreated()]</span></span> negated conditional &rarr; KILLED</span>
+</div> 
+</td>
+</tr>
+
+</table>
+
+
+<h2>Active mutators</h2>
+<ul>
+<li class='mutator'>CONDITIONALS_BOUNDARY</li>
+<li class='mutator'>EMPTY_RETURNS</li>
+<li class='mutator'>FALSE_RETURNS</li>
+<li class='mutator'>INCREMENTS</li>
+<li class='mutator'>INVERT_NEGS</li>
+<li class='mutator'>MATH</li>
+<li class='mutator'>NEGATE_CONDITIONALS</li>
+<li class='mutator'>NULL_RETURNS</li>
+<li class='mutator'>PRIMITIVE_RETURNS</li>
+<li class='mutator'>TRUE_RETURNS</li>
+<li class='mutator'>VOID_METHOD_CALLS</li>
+
+</ul>
+
+<h2>Tests examined</h2>
+<ul>
+<li>com.specshield.ledgerline.domain.recon.MockPaySettlementCsvTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.MockPaySettlementCsvTest]/[method:lineValidation()] (1 ms)</li><li>com.specshield.ledgerline.mockpay.MockPaySettlementFileGeneratorTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.mockpay.MockPaySettlementFileGeneratorTest]/[method:invalid()] (2 ms)</li><li>com.specshield.ledgerline.domain.recon.SettlementPayoutTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.SettlementPayoutTest]/[method:onlyReversalsFail()] (0 ms)</li><li>com.specshield.ledgerline.domain.recon.SettlementPayoutTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.SettlementPayoutTest]/[method:effectiveFallsBackToCreated()] (0 ms)</li><li>com.specshield.ledgerline.domain.recon.SettlementPayoutTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.SettlementPayoutTest]/[method:reversalFails()] (1 ms)</li><li>com.specshield.ledgerline.domain.recon.SettlementPayoutTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.SettlementPayoutTest]/[method:deriveFromFixture()] (0 ms)</li><li>com.specshield.ledgerline.domain.recon.SettlementPayoutTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.SettlementPayoutTest]/[method:invalid()] (2 ms)</li><li>com.specshield.ledgerline.domain.recon.MockPaySettlementCsvTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.MockPaySettlementCsvTest]/[method:fixtureIsWriterOutput()] (1 ms)</li><li>com.specshield.ledgerline.mockpay.MockPaySettlementFileGeneratorTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.mockpay.MockPaySettlementFileGeneratorTest]/[method:matchesFixtures()] (0 ms)</li><li>com.specshield.ledgerline.domain.recon.ReconMatcherTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.ReconMatcherTest]/[nested-class:SeverityAndOrder]/[method:expectedBy()] (0 ms)</li><li>com.specshield.ledgerline.domain.recon.MockPaySettlementCsvTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.MockPaySettlementCsvTest]/[method:unknownHeader()] (2 ms)</li><li>com.specshield.ledgerline.domain.recon.MockPaySettlementCsvTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.MockPaySettlementCsvTest]/[method:brokenIdentity()] (1 ms)</li><li>com.specshield.ledgerline.domain.recon.MockPaySettlementCsvTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.MockPaySettlementCsvTest]/[method:roundTrip()] (1 ms)</li><li>com.specshield.ledgerline.domain.recon.MockPaySettlementCsvTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.MockPaySettlementCsvTest]/[method:badRows()] (3 ms)</li><li>com.specshield.ledgerline.domain.recon.MockPaySettlementCsvTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.MockPaySettlementCsvTest]/[method:quotingAndEmptyFields()] (0 ms)</li><li>com.specshield.ledgerline.domain.recon.MockPaySettlementCsvTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.MockPaySettlementCsvTest]/[method:badBalanceRows()] (8 ms)</li><li>com.specshield.ledgerline.mockpay.MockPaySettlementFileGeneratorTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.mockpay.MockPaySettlementFileGeneratorTest]/[method:duplicates()] (0 ms)</li><li>com.specshield.ledgerline.mockpay.MockPaySettlementFileGeneratorTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.mockpay.MockPaySettlementFileGeneratorTest]/[method:override()] (0 ms)</li><li>com.specshield.ledgerline.application.ReconStatsTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.application.ReconStatsTest]/[method:compute()] (2 ms)</li><li>com.specshield.ledgerline.application.SettlementIngestServiceTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.application.SettlementIngestServiceTest]/[method:duplicate()] (7 ms)</li><li>com.specshield.ledgerline.domain.recon.ReconMatcherTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.ReconMatcherTest]/[nested-class:BankLayer]/[method:bankLayerAlone()] (0 ms)</li><li>com.specshield.ledgerline.mockpay.MockPaySettlementFileGeneratorTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.mockpay.MockPaySettlementFileGeneratorTest]/[method:orderingAndUnsettled()] (1 ms)</li><li>com.specshield.ledgerline.mockpay.MockPaySettlementFileGeneratorTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.mockpay.MockPaySettlementFileGeneratorTest]/[method:example()] (0 ms)</li><li>com.specshield.ledgerline.mockpay.MockPaySettlementFileGeneratorTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.mockpay.MockPaySettlementFileGeneratorTest]/[method:reversal()] (0 ms)</li><li>com.specshield.ledgerline.domain.recon.ReconMatcherTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.ReconMatcherTest]/[nested-class:BankLayer]/[method:noStatement()] (0 ms)</li><li>com.specshield.ledgerline.application.SettlementIngestServiceTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.application.SettlementIngestServiceTest]/[method:brokenBalance()] (6 ms)</li><li>com.specshield.ledgerline.application.ReconRunServiceTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.application.ReconRunServiceTest]/[method:lockTaken()] (6 ms)</li><li>com.specshield.ledgerline.domain.recon.ReconMatcherTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.ReconMatcherTest]/[nested-class:BankLayer]/[method:holiday()] (0 ms)</li><li>com.specshield.ledgerline.application.ReconRunServiceTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.application.ReconRunServiceTest]/[method:failure()] (5 ms)</li><li>com.specshield.ledgerline.domain.recon.ReconMatcherTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.ReconMatcherTest]/[nested-class:LedgerLayer]/[method:onlyCapturesAndRefundsAreMissingAtProcessor()] (0 ms)</li><li>com.specshield.ledgerline.application.ReconRunServiceTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.application.ReconRunServiceTest]/[method:failureDetails()] (10 ms)</li><li>com.specshield.ledgerline.domain.recon.ReconMatcherTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.ReconMatcherTest]/[nested-class:LedgerLayer]/[method:feeRowsIgnored()] (0 ms)</li><li>com.specshield.ledgerline.domain.recon.ReconMatcherTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.ReconMatcherTest]/[nested-class:BankLayer]/[method:traceId()] (0 ms)</li><li>com.specshield.ledgerline.domain.recon.ReconMatcherTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.ReconMatcherTest]/[nested-class:LedgerLayer]/[method:payoutReversal()] (0 ms)</li><li>com.specshield.ledgerline.domain.recon.ReconMatcherTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.ReconMatcherTest]/[nested-class:Integrity]/[method:netting()] (0 ms)</li><li>com.specshield.ledgerline.application.BreakQueueServiceTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.application.BreakQueueServiceTest]/[method:missingInLedger()] (4 ms)</li><li>com.specshield.ledgerline.application.ReconRunServiceTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.application.ReconRunServiceTest]/[method:wrongFiles()] (8 ms)</li><li>com.specshield.ledgerline.application.SettlementIngestServiceTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.application.SettlementIngestServiceTest]/[method:badPayoutId()] (10 ms)</li><li>com.specshield.ledgerline.domain.recon.ReconMatcherTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.ReconMatcherTest]/[nested-class:LedgerLayer]/[method:feeMismatch()] (1 ms)</li><li>com.specshield.ledgerline.application.SettlementIngestServiceTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.application.SettlementIngestServiceTest]/[method:failedPayout()] (5 ms)</li><li>com.specshield.ledgerline.domain.recon.ReconMatcherTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.ReconMatcherTest]/[nested-class:BankLayer]/[method:payoutAmountMismatch()] (0 ms)</li><li>com.specshield.ledgerline.domain.recon.ReconMatcherTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.ReconMatcherTest]/[nested-class:LedgerLayer]/[method:refundNotBooked()] (0 ms)</li><li>com.specshield.ledgerline.domain.recon.ReconMatcherTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.ReconMatcherTest]/[nested-class:BankLayer]/[method:severalReferencesOneExact()] (1 ms)</li><li>com.specshield.ledgerline.domain.recon.ReconMatcherTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.ReconMatcherTest]/[nested-class:LedgerLayer]/[method:missingInLedger()] (0 ms)</li><li>com.specshield.ledgerline.application.ReconQueryServiceTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.application.ReconQueryServiceTest]/[method:breakDetail()] (7 ms)</li><li>com.specshield.ledgerline.domain.recon.ReconMatcherTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.ReconMatcherTest]/[method:clean()] (4 ms)</li><li>com.specshield.ledgerline.domain.recon.ReconMatcherTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.ReconMatcherTest]/[nested-class:BankLayer]/[method:unexpectedCredit()] (0 ms)</li><li>com.specshield.ledgerline.domain.recon.ReconMatcherTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.ReconMatcherTest]/[nested-class:BankLayer]/[method:inTransitThenOverdue()] (2 ms)</li><li>com.specshield.ledgerline.application.BreakQueueServiceTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.application.BreakQueueServiceTest]/[method:reversalAndBankFee()] (10 ms)</li><li>com.specshield.ledgerline.domain.recon.ReconMatcherTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.ReconMatcherTest]/[nested-class:BankLayer]/[method:unexpectedDebit()] (1 ms)</li><li>com.specshield.ledgerline.domain.recon.ReconMatcherTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.ReconMatcherTest]/[nested-class:LedgerLayer]/[method:earliestCandidateWins()] (1 ms)</li><li>com.specshield.ledgerline.domain.recon.ReconMatcherTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.ReconMatcherTest]/[nested-class:SeverityAndOrder]/[method:sev1()] (0 ms)</li><li>com.specshield.ledgerline.domain.recon.ReconMatcherTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.ReconMatcherTest]/[nested-class:BankLayer]/[method:amountAndWindow()] (0 ms)</li><li>com.specshield.ledgerline.domain.recon.ReconMatcherTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.ReconMatcherTest]/[nested-class:LedgerLayer]/[method:dispute()] (1 ms)</li><li>com.specshield.ledgerline.domain.recon.ReconMatcherTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.ReconMatcherTest]/[nested-class:SeverityAndOrder]/[method:order()] (2 ms)</li><li>com.specshield.ledgerline.domain.recon.ReconMatcherTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.ReconMatcherTest]/[nested-class:LedgerLayer]/[method:missingAtProcessor()] (0 ms)</li><li>com.specshield.ledgerline.domain.recon.ReconMatcherTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.ReconMatcherTest]/[nested-class:LedgerLayer]/[method:amountMismatch()] (3 ms)</li><li>com.specshield.ledgerline.domain.recon.ReconMatcherTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.ReconMatcherTest]/[nested-class:LedgerLayer]/[method:refundOfAnotherAmount()] (3 ms)</li><li>com.specshield.ledgerline.domain.recon.ReconMatcherTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.ReconMatcherTest]/[nested-class:LedgerLayer]/[method:unsettledAfterCutoff()] (12 ms)</li><li>com.specshield.ledgerline.domain.recon.ReconMatcherTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.ReconMatcherTest]/[nested-class:BankLayer]/[method:severalReferencesNoneExact()] (0 ms)</li><li>com.specshield.ledgerline.domain.recon.ReconMatcherTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.ReconMatcherTest]/[nested-class:Integrity]/[method:duplicate()] (3 ms)</li><li>com.specshield.ledgerline.application.ReconRunServiceTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.application.ReconRunServiceTest]/[method:refreshL3()] (7 ms)</li><li>com.specshield.ledgerline.domain.recon.ReconMatcherTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.ReconMatcherTest]/[nested-class:BankLayer]/[method:amountAndWindowBounds()] (1 ms)</li><li>com.specshield.ledgerline.application.ReconReportServiceTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.application.ReconReportServiceTest]/[method:csv()] (10 ms)</li><li>com.specshield.ledgerline.application.BreakQueueServiceTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.application.BreakQueueServiceTest]/[method:refundAndDispute()] (16 ms)</li><li>com.specshield.ledgerline.application.SettlementIngestServiceTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.application.SettlementIngestServiceTest]/[method:otherEntryTypeForPayout()] (11 ms)</li><li>com.specshield.ledgerline.domain.recon.ReconMatcherTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.ReconMatcherTest]/[nested-class:BankLayer]/[method:ambiguous()] (4 ms)</li><li>com.specshield.ledgerline.application.SettlementIngestServiceTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.application.SettlementIngestServiceTest]/[method:ingest()] (12 ms)</li><li>com.specshield.ledgerline.application.SettlementIngestServiceTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.application.SettlementIngestServiceTest]/[method:payoutAlreadyBooked()] (32 ms)</li><li>com.specshield.ledgerline.application.ReconRunServiceTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.application.ReconRunServiceTest]/[method:rerunKeepsEarlierMatches()] (7 ms)</li><li>com.specshield.ledgerline.application.ReconReportServiceTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.application.ReconReportServiceTest]/[method:build()] (17 ms)</li><li>com.specshield.ledgerline.application.ReconRunServiceTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.application.ReconRunServiceTest]/[method:rerun()] (16 ms)</li><li>com.specshield.ledgerline.application.ReconReportServiceTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.application.ReconReportServiceTest]/[method:markdown()] (13 ms)</li><li>com.specshield.ledgerline.application.ReconReportServiceTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.application.ReconReportServiceTest]/[method:review()] (55 ms)</li><li>com.specshield.ledgerline.application.ReconRunServiceTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.application.ReconRunServiceTest]/[method:execute()] (107 ms)</li><li>com.specshield.ledgerline.domain.recon.ReconMatcherPropertyTest.[engine:jqwik]/[class:com.specshield.ledgerline.domain.recon.ReconMatcherPropertyTest]/[property:cleanDaysHaveNoBreaks(java.util.List)] (216 ms)</li>
+</ul>
+
+<br/>
+
+Report generated by <a href='https://pitest.org'>PIT</a> 1.30.2 <a href='https://github.com/sponsors/hcoles'>support</a>
+
+</body>
+</html>

@@ -5,6 +5,8 @@ import com.specshield.ledgerline.domain.Order;
 import com.specshield.ledgerline.domain.OrderIds;
 import com.specshield.ledgerline.domain.OrderStatus;
 import com.specshield.ledgerline.domain.OrderStore;
+import com.specshield.ledgerline.domain.ledger.EntrySource;
+import com.specshield.ledgerline.domain.ledger.PostingRules;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -12,14 +14,16 @@ import java.time.temporal.ChronoUnit;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
  * The public demo's synthetic data: 25 orders across every status ({@code demo-1001} to {@code demo-1025}).
- * Deterministic apart from ids and timestamps, so a reset always produces the same picture. Callers serialise runs
- * with a lock ({@code demo.DemoReset}); this class only guarantees that each run is one transaction.
+ * Deterministic apart from ids and timestamps, so a reset always produces the same picture. Every paid order also
+ * gets its journal entries (a capture, and a refund when part or all of it was refunded), source DEMO_SEED. Callers
+ * serialise runs with a lock ({@code demo.DemoReset}); this class only guarantees that each run is one transaction.
  */
 @Service
 public class DemoDataService {
@@ -28,10 +32,13 @@ public class DemoDataService {
     public static final int SEEDED_ORDERS = 25;
     static final String SEEDER_ACTOR = &quot;system:demo-seeder&quot;;
 
-    /** One seeded order: status, amount, refunded amount. */
-<span class="fc" id="L32">    record Seed(OrderStatus status, long amountMinor, long refundedMinor) {}</span>
+<span class="fc" id="L35">    private static final Set&lt;OrderStatus&gt; PAID_STATES =</span>
+<span class="fc" id="L36">            Set.of(OrderStatus.PAID, OrderStatus.PARTIALLY_REFUNDED, OrderStatus.REFUNDED);</span>
 
-<span class="fc" id="L34">    static final List&lt;Seed&gt; SEEDS = List.of(</span>
+    /** One seeded order: status, amount, refunded amount. */
+<span class="fc" id="L39">    record Seed(OrderStatus status, long amountMinor, long refundedMinor) {}</span>
+
+<span class="fc" id="L41">    static final List&lt;Seed&gt; SEEDS = List.of(</span>
             new Seed(OrderStatus.CREATED, 1_299, 0),
             new Seed(OrderStatus.PAID, 4_599, 0),
             new Seed(OrderStatus.PAID, 2_350, 0),
@@ -62,80 +69,110 @@ public class DemoDataService {
     private final OrderStore orders;
     private final AuditTrail audit;
     private final OrderIds ids;
+    private final LedgerService ledger;
     private final Clock clock;
     private final JsonMapper json;
 
     public DemoDataService(
-<span class="fc" id="L69">            DemoDataStore store, OrderStore orders, AuditTrail audit, OrderIds ids, Clock clock, JsonMapper json) {</span>
-<span class="fc" id="L70">        this.store = store;</span>
-<span class="fc" id="L71">        this.orders = orders;</span>
-<span class="fc" id="L72">        this.audit = audit;</span>
-<span class="fc" id="L73">        this.ids = ids;</span>
-<span class="fc" id="L74">        this.clock = clock;</span>
-<span class="fc" id="L75">        this.json = json;</span>
-<span class="fc" id="L76">    }</span>
+            DemoDataStore store,
+            OrderStore orders,
+            AuditTrail audit,
+            OrderIds ids,
+            LedgerService ledger,
+            Clock clock,
+<span class="fc" id="L83">            JsonMapper json) {</span>
+<span class="fc" id="L84">        this.store = store;</span>
+<span class="fc" id="L85">        this.orders = orders;</span>
+<span class="fc" id="L86">        this.audit = audit;</span>
+<span class="fc" id="L87">        this.ids = ids;</span>
+<span class="fc" id="L88">        this.ledger = ledger;</span>
+<span class="fc" id="L89">        this.clock = clock;</span>
+<span class="fc" id="L90">        this.json = json;</span>
+<span class="fc" id="L91">    }</span>
 
     /** Wipes the demo tables and seeds them again; records a DEMO_RESET audit row naming {@code actor}. */
     @Transactional
     public int reset(String actor) {
-<span class="fc" id="L81">        store.truncateDemoTables();</span>
-<span class="fc" id="L82">        int seeded = seed();</span>
-<span class="fc" id="L83">        audit.append(new AuditRecord(</span>
+<span class="fc" id="L96">        store.truncateDemoTables();</span>
+<span class="fc" id="L97">        int seeded = seed();</span>
+<span class="fc" id="L98">        audit.append(new AuditRecord(</span>
                 null,
                 null,
                 &quot;DEMO_RESET&quot;,
-<span class="fc" id="L87">                json.writeValueAsString(Map.of(&quot;seededOrders&quot;, seeded)),</span>
+<span class="fc" id="L102">                json.writeValueAsString(Map.of(&quot;seededOrders&quot;, seeded)),</span>
                 actor,
                 null,
-<span class="fc" id="L90">                clock.instant()));</span>
-<span class="fc" id="L91">        return seeded;</span>
+<span class="fc" id="L105">                clock.instant()));</span>
+<span class="fc" id="L106">        return seeded;</span>
     }
 
     /** Seeds only when there are no orders at all. Returns the number of orders seeded (0 or 25). */
     @Transactional
     public int seedIfEmpty() {
-<span class="fc bfc" id="L97" title="All 2 branches covered.">        return store.countOrders() == 0 ? seed() : 0;</span>
+<span class="fc bfc" id="L112" title="All 2 branches covered.">        return store.countOrders() == 0 ? seed() : 0;</span>
     }
 
     private int seed() {
-<span class="fc" id="L101">        Instant now = clock.instant().truncatedTo(ChronoUnit.MICROS);</span>
-<span class="fc bfc" id="L102" title="All 2 branches covered.">        for (int i = 0; i &lt; SEEDS.size(); i++) {</span>
-<span class="fc" id="L103">            Seed seed = SEEDS.get(i);</span>
+<span class="fc" id="L116">        Instant now = clock.instant().truncatedTo(ChronoUnit.MICROS);</span>
+<span class="fc bfc" id="L117" title="All 2 branches covered.">        for (int i = 0; i &lt; SEEDS.size(); i++) {</span>
+<span class="fc" id="L118">            Seed seed = SEEDS.get(i);</span>
             // Spread over the last ~3 days, oldest first, so the list looks like real traffic.
-<span class="fc" id="L105">            Instant created = now.minus(Duration.ofMinutes(173L * (SEEDS.size() - i)));</span>
-<span class="fc" id="L106">            long sequence = sequenceFor(seed.status());</span>
-<span class="fc bfc" id="L107" title="All 4 branches covered.">            Instant updated = sequence == 0 &amp;&amp; seed.status() == OrderStatus.CREATED</span>
-<span class="fc" id="L108">                    ? created</span>
-<span class="fc" id="L109">                    : created.plus(Duration.ofMinutes(4));</span>
-<span class="fc" id="L110">            Order order = orders.insert(new Order(</span>
-<span class="fc" id="L111">                    ids.next(),</span>
+<span class="fc" id="L120">            Instant created = now.minus(Duration.ofMinutes(173L * (SEEDS.size() - i)));</span>
+<span class="fc" id="L121">            long sequence = sequenceFor(seed.status());</span>
+<span class="fc bfc" id="L122" title="All 4 branches covered.">            Instant updated = sequence == 0 &amp;&amp; seed.status() == OrderStatus.CREATED</span>
+<span class="fc" id="L123">                    ? created</span>
+<span class="fc" id="L124">                    : created.plus(Duration.ofMinutes(4));</span>
+<span class="fc" id="L125">            Order order = orders.insert(new Order(</span>
+<span class="fc" id="L126">                    ids.next(),</span>
                     MERCHANT_REF_PREFIX + (1001 + i),
-<span class="fc" id="L113">                    seed.amountMinor(),</span>
+<span class="fc" id="L128">                    seed.amountMinor(),</span>
                     Money.USD,
-<span class="fc" id="L115">                    seed.status(),</span>
-<span class="fc" id="L116">                    seed.refundedMinor(),</span>
+<span class="fc" id="L130">                    seed.status(),</span>
+<span class="fc" id="L131">                    seed.refundedMinor(),</span>
                     sequence,
                     0,
                     created,
                     updated,
-<span class="fc bfc" id="L121" title="All 2 branches covered.">                    sequence == 0 ? null : updated));</span>
-<span class="fc" id="L122">            Map&lt;String, Object&gt; detail = new LinkedHashMap&lt;&gt;();</span>
-<span class="fc" id="L123">            detail.put(&quot;status&quot;, order.status().name());</span>
-<span class="fc" id="L124">            detail.put(&quot;amountMinor&quot;, order.amountMinor());</span>
-<span class="fc" id="L125">            detail.put(&quot;synthetic&quot;, true);</span>
-<span class="fc" id="L126">            audit.append(new AuditRecord(</span>
-<span class="fc" id="L127">                    null, order.id(), &quot;DEMO_SEEDED&quot;, json.writeValueAsString(detail), SEEDER_ACTOR, null, created));</span>
+<span class="fc bfc" id="L136" title="All 2 branches covered.">                    sequence == 0 ? null : updated));</span>
+<span class="fc" id="L137">            Map&lt;String, Object&gt; detail = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L138">            detail.put(&quot;status&quot;, order.status().name());</span>
+<span class="fc" id="L139">            detail.put(&quot;amountMinor&quot;, order.amountMinor());</span>
+<span class="fc" id="L140">            detail.put(&quot;synthetic&quot;, true);</span>
+<span class="fc" id="L141">            audit.append(new AuditRecord(</span>
+<span class="fc" id="L142">                    null, order.id(), &quot;DEMO_SEEDED&quot;, json.writeValueAsString(detail), SEEDER_ACTOR, null, created));</span>
+<span class="fc" id="L143">            postSeedEntries(order);</span>
         }
-<span class="fc" id="L129">        return SEEDS.size();</span>
+<span class="fc" id="L145">        return SEEDS.size();</span>
     }
+
+    /** The capture (and refund) a paid seeded order would have booked through MockPay. */
+    private void postSeedEntries(Order order) {
+<span class="fc bfc" id="L150" title="All 2 branches covered.">        if (!PAID_STATES.contains(order.status())) {</span>
+<span class="fc" id="L151">            return;</span>
+        }
+<span class="fc" id="L153">        String account = ledger.processorAccountId();</span>
+<span class="fc" id="L154">        EntrySource capture = new EntrySource(</span>
+<span class="fc" id="L155">                ledger.newEntryId(), LedgerService.SOURCE_DEMO_SEED, order.id().toString(), account, order.updatedAt());</span>
+<span class="fc" id="L156">        ledger.post(</span>
+<span class="fc" id="L157">                PostingRules.capture(capture, order.id(), null, order.amount(), ledger.feeSchedule()), SEEDER_ACTOR);</span>
+<span class="fc bfc" id="L158" title="All 2 branches covered.">        if (order.refundedMinor() &gt; 0) {</span>
+<span class="fc" id="L159">            EntrySource refund = new EntrySource(</span>
+<span class="fc" id="L160">                    ledger.newEntryId(),</span>
+                    LedgerService.SOURCE_DEMO_SEED,
+<span class="fc" id="L162">                    order.id() + &quot;:refund&quot;,</span>
+                    account,
+<span class="fc" id="L164">                    order.updatedAt());</span>
+<span class="fc" id="L165">            ledger.post(PostingRules.refund(refund, order.id(), null, order.refunded()), SEEDER_ACTOR);</span>
+        }
+<span class="fc" id="L167">    }</span>
 
     /** The provider sequence an order in this status would have reached through MockPay. */
     static long sequenceFor(OrderStatus status) {
-<span class="fc bfc" id="L134" title="All 4 branches covered.">        return switch (status) {</span>
-<span class="fc" id="L135">            case CREATED, CANCELLED -&gt; 0;</span>
-<span class="fc" id="L136">            case PAYMENT_PENDING -&gt; 1;</span>
-<span class="fc" id="L137">            case PAID, PAYMENT_FAILED -&gt; 2;</span>
-<span class="fc" id="L138">            case PARTIALLY_REFUNDED, REFUNDED -&gt; 3;</span>
+<span class="fc bfc" id="L171" title="All 4 branches covered.">        return switch (status) {</span>
+<span class="fc" id="L172">            case CREATED, CANCELLED -&gt; 0;</span>
+<span class="fc" id="L173">            case PAYMENT_PENDING -&gt; 1;</span>
+<span class="fc" id="L174">            case PAID, PAYMENT_FAILED -&gt; 2;</span>
+<span class="fc" id="L175">            case PARTIALLY_REFUNDED, REFUNDED -&gt; 3;</span>
         };
     }
 }

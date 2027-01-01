@@ -1,0 +1,177 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>MockPaySettlementFileGenerator.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">ledgerline-api</a> &gt; <a href="index.source.html" class="el_package">com.specshield.ledgerline.mockpay</a> &gt; <span class="el_source">MockPaySettlementFileGenerator.java</span></div><h1>MockPaySettlementFileGenerator.java</h1><pre class="source lang-java linenums">package com.specshield.ledgerline.mockpay;
+
+import com.specshield.ledgerline.application.ProcessorSettlementSource;
+import com.specshield.ledgerline.domain.recon.BusinessCalendar;
+import com.specshield.ledgerline.domain.recon.MockPaySettlementCsv;
+import com.specshield.ledgerline.domain.recon.PayoutPlan;
+import com.specshield.ledgerline.domain.recon.ProcessorActivity;
+import com.specshield.ledgerline.domain.recon.ReportingCategory;
+import com.specshield.ledgerline.domain.recon.SettlementBalanceSummary;
+import com.specshield.ledgerline.domain.recon.SettlementLine;
+import com.specshield.ledgerline.domain.recon.SettlementPayout;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.stereotype.Component;
+
+/**
+ * Writes MockPay's synthetic daily settlement files (ADR 0007, D6a and D6b) from planned activity: the itemized CSV and
+ * the balance summary. Deterministic, synthetic data only, and off unless {@code ledgerline.recon.enabled}.
+ *
+ * &lt;p&gt;Rows are grouped by payout in the order of the plans (unsettled rows last), and by creation time within a group.
+ * Each group ends with its payout row, whose net is {@code -(sum of the group's net)} unless the plan overrides it. A
+ * duplicated balance transaction is written twice, on consecutive lines, but counted once in the payout row and in the
+ * balance summary, as if MockPay's export had repeated a row.
+ */
+@Component
+@ConditionalOnProperty(name = &quot;ledgerline.recon.enabled&quot;, havingValue = &quot;true&quot;)
+public class MockPaySettlementFileGenerator implements ProcessorSettlementSource {
+
+    static final String PAYOUT_DESCRIPTION = &quot;MOCKPAY PAYOUT&quot;;
+<span class="fc" id="L38">    private static final DateTimeFormatter FILE_DATE = DateTimeFormatter.BASIC_ISO_DATE;</span>
+
+    private final BusinessCalendar calendar;
+
+<span class="fc" id="L42">    public MockPaySettlementFileGenerator(BusinessCalendar calendar) {</span>
+<span class="fc" id="L43">        this.calendar = calendar;</span>
+<span class="fc" id="L44">    }</span>
+
+    public static String itemizedFileName(String processorAccountId, LocalDate businessDate) {
+<span class="fc" id="L47">        return &quot;mockpay_settlement_&quot; + processorAccountId + &quot;_&quot; + FILE_DATE.format(businessDate) + &quot;.csv&quot;;</span>
+    }
+
+    public static String balanceFileName(String processorAccountId, LocalDate businessDate) {
+<span class="fc" id="L51">        return &quot;mockpay_balance_&quot; + processorAccountId + &quot;_&quot; + FILE_DATE.format(businessDate) + &quot;.csv&quot;;</span>
+    }
+
+    /** @throws IllegalArgumentException for a payout row in the activity, or activity naming an unplanned payout */
+    @Override
+    public GeneratedSettlement generate(SettlementRequest request) {
+<span class="fc" id="L57">        Map&lt;String, PayoutPlan&gt; plans = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc bfc" id="L58" title="All 2 branches covered.">        for (PayoutPlan plan : request.payouts()) {</span>
+<span class="fc" id="L59">            SettlementPayout.referenceToken(plan.payoutId());</span>
+<span class="fc bfc" id="L60" title="All 2 branches covered.">            if (plans.putIfAbsent(plan.payoutId(), plan) != null) {</span>
+<span class="fc" id="L61">                throw new IllegalArgumentException(&quot;payout &quot; + plan.payoutId() + &quot; is planned twice&quot;);</span>
+            }
+<span class="fc" id="L63">        }</span>
+<span class="fc bfc" id="L64" title="All 2 branches covered.">        for (ProcessorActivity a : request.activity()) {</span>
+<span class="fc bfc" id="L65" title="All 2 branches covered.">            if (a.category() == ReportingCategory.PAYOUT) {</span>
+<span class="fc" id="L66">                throw new IllegalArgumentException(</span>
+<span class="fc" id="L67">                        &quot;payout rows come from the payout plans, not the activity: &quot; + a.balanceTransactionId());</span>
+            }
+<span class="fc bfc" id="L69" title="All 4 branches covered.">            if (a.payoutId() != null &amp;&amp; !plans.containsKey(a.payoutId())) {</span>
+<span class="fc" id="L70">                throw new IllegalArgumentException(</span>
+<span class="fc" id="L71">                        a.balanceTransactionId() + &quot; names payout &quot; + a.payoutId() + &quot;, which is not planned&quot;);</span>
+            }
+<span class="fc" id="L73">        }</span>
+<span class="fc" id="L74">        List&lt;ProcessorActivity&gt; byCreation = request.activity().stream()</span>
+<span class="fc" id="L75">                .sorted(Comparator.comparing(ProcessorActivity::createdAt))</span>
+<span class="fc" id="L76">                .toList();</span>
+
+<span class="fc" id="L78">        Writer writer = new Writer(request);</span>
+<span class="fc bfc" id="L79" title="All 2 branches covered.">        for (PayoutPlan plan : plans.values()) {</span>
+<span class="fc" id="L80">            long groupNet = writer.group(byCreation, plan);</span>
+<span class="fc bfc" id="L81" title="All 2 branches covered.">            long rowNet = plan.amountOverrideMinor() == null ? Math.negateExact(groupNet) : plan.amountOverrideMinor();</span>
+<span class="fc" id="L82">            writer.payoutRow(plan, rowNet);</span>
+<span class="fc" id="L83">        }</span>
+<span class="fc" id="L84">        writer.group(byCreation, null);</span>
+
+<span class="fc" id="L86">        long starting = request.startingBalanceMinor();</span>
+<span class="fc" id="L87">        long ending = Math.subtractExact(Math.addExact(starting, writer.activity), writer.payouts);</span>
+<span class="fc" id="L88">        SettlementBalanceSummary summary =</span>
+                new SettlementBalanceSummary(starting, writer.activity, writer.payouts, ending);
+<span class="fc" id="L90">        return new GeneratedSettlement(</span>
+<span class="fc" id="L91">                itemizedFileName(request.processorAccountId(), request.businessDate()),</span>
+<span class="fc" id="L92">                MockPaySettlementCsv.writeItemized(writer.lines),</span>
+<span class="fc" id="L93">                MockPaySettlementCsv.writeBalance(summary, request.businessDate(), request.businessDate()));</span>
+    }
+
+    /** Accumulates the lines, numbered from 1, and the balance summary totals. */
+    private final class Writer {
+        private final SettlementRequest request;
+<span class="fc" id="L99">        private final List&lt;SettlementLine&gt; lines = new ArrayList&lt;&gt;();</span>
+        private long activity;
+        private long payouts;
+
+<span class="fc" id="L103">        Writer(SettlementRequest request) {</span>
+<span class="fc" id="L104">            this.request = request;</span>
+<span class="fc" id="L105">        }</span>
+
+        /** Writes the activity of one payout (or the unsettled activity for null) and returns its net, once each. */
+        long group(List&lt;ProcessorActivity&gt; byCreation, PayoutPlan plan) {
+<span class="fc bfc" id="L109" title="All 2 branches covered.">            String payoutId = plan == null ? null : plan.payoutId();</span>
+<span class="fc" id="L110">            long net = 0;</span>
+<span class="fc bfc" id="L111" title="All 2 branches covered.">            for (ProcessorActivity a : byCreation) {</span>
+<span class="fc bfc" id="L112" title="All 2 branches covered.">                if (Objects.equals(a.payoutId(), payoutId)) {</span>
+<span class="fc" id="L113">                    SettlementLine line = activityLine(a, plan);</span>
+<span class="fc" id="L114">                    lines.add(line);</span>
+<span class="fc bfc" id="L115" title="All 2 branches covered.">                    if (request.duplicateBalanceTransactionIds().contains(a.balanceTransactionId())) {</span>
+<span class="fc" id="L116">                        lines.add(activityLine(a, plan));</span>
+                    }
+<span class="fc" id="L118">                    net = Math.addExact(net, line.netMinor());</span>
+                }
+<span class="fc" id="L120">            }</span>
+<span class="fc" id="L121">            activity = Math.addExact(activity, net);</span>
+<span class="fc" id="L122">            return net;</span>
+        }
+
+        /**
+         * @throws IllegalArgumentException unless the row's net is negative (a payout moves money out of the balance)
+         */
+        void payoutRow(PayoutPlan plan, long rowNet) {
+<span class="fc bfc" id="L129" title="All 2 branches covered.">            if (rowNet &gt;= 0) {</span>
+<span class="fc" id="L130">                throw new IllegalArgumentException(</span>
+<span class="fc" id="L131">                        &quot;payout &quot; + plan.payoutId() + &quot; row net must be negative, was &quot; + rowNet);</span>
+            }
+<span class="fc" id="L133">            lines.add(new SettlementLine(</span>
+                    null,
+<span class="fc" id="L135">                    lines.size() + 1,</span>
+<span class="fc" id="L136">                    &quot;txn_&quot; + plan.payoutId().substring(&quot;po_&quot;.length()),</span>
+<span class="fc" id="L137">                    plan.payoutId(),</span>
+<span class="fc" id="L138">                    plan.effectiveAt(),</span>
+                    ReportingCategory.PAYOUT,
+                    null,
+                    null,
+                    rowNet,
+                    0,
+                    rowNet,
+<span class="fc" id="L145">                    plan.effectiveAt(),</span>
+<span class="fc" id="L146">                    LocalDate.ofInstant(plan.effectiveAt(), ZoneOffset.UTC),</span>
+                    PAYOUT_DESCRIPTION,
+<span class="fc" id="L148">                    plan.traceId(),</span>
+                    null));
+<span class="fc" id="L150">            payouts = Math.subtractExact(payouts, rowNet);</span>
+<span class="fc" id="L151">        }</span>
+
+        private SettlementLine activityLine(ProcessorActivity a, PayoutPlan plan) {
+<span class="fc bfc" id="L154" title="All 2 branches covered.">            LocalDate availableOn = plan == null</span>
+<span class="fc" id="L155">                    ? calendar.nextBusinessDay(LocalDate.ofInstant(a.createdAt(), ZoneOffset.UTC))</span>
+<span class="fc" id="L156">                    : LocalDate.ofInstant(plan.effectiveAt(), ZoneOffset.UTC);</span>
+<span class="fc" id="L157">            return new SettlementLine(</span>
+                    null,
+<span class="fc" id="L159">                    lines.size() + 1,</span>
+<span class="fc" id="L160">                    a.balanceTransactionId(),</span>
+<span class="fc" id="L161">                    a.payoutId(),</span>
+<span class="fc bfc" id="L162" title="All 2 branches covered.">                    plan == null ? null : plan.effectiveAt(),</span>
+<span class="fc" id="L163">                    a.category(),</span>
+<span class="fc" id="L164">                    a.paymentId(),</span>
+<span class="fc" id="L165">                    a.orderId(),</span>
+<span class="fc" id="L166">                    a.grossMinor(),</span>
+<span class="fc" id="L167">                    a.feeMinor(),</span>
+<span class="fc" id="L168">                    Math.subtractExact(a.grossMinor(), a.feeMinor()),</span>
+<span class="fc" id="L169">                    a.createdAt(),</span>
+                    availableOn,
+<span class="fc" id="L171">                    a.description(),</span>
+                    null,
+<span class="fc" id="L173">                    a.relatedPayoutId());</span>
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

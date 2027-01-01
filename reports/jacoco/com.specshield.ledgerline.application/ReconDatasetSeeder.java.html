@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ReconDatasetSeeder.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">ledgerline-api</a> &gt; <a href="index.source.html" class="el_package">com.specshield.ledgerline.application</a> &gt; <span class="el_source">ReconDatasetSeeder.java</span></div><h1>ReconDatasetSeeder.java</h1><pre class="source lang-java linenums">package com.specshield.ledgerline.application;
+
+import com.specshield.ledgerline.domain.Money;
+import com.specshield.ledgerline.domain.Order;
+import com.specshield.ledgerline.domain.OrderStore;
+import com.specshield.ledgerline.domain.ledger.EntrySource;
+import com.specshield.ledgerline.domain.ledger.JournalEntry;
+import com.specshield.ledgerline.domain.ledger.PostingRules;
+import com.specshield.ledgerline.domain.recon.LedgerSeed;
+import com.specshield.ledgerline.domain.recon.OrderSeed;
+import com.specshield.ledgerline.domain.recon.ScenarioDataset;
+import java.time.Duration;
+import java.util.HashMap;
+import java.util.Map;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * Seeds a scenario's synthetic business day directly (ADR 0007, D12): its orders through the same {@link OrderStore}
+ * the demo seed uses, MockPay's record of each payment through {@link ProviderLedger} (recorded, then SUCCEEDED, so the
+ * status reconciliation sees agreeing data), and its journal entries through {@link LedgerService}. One transaction.
+ */
+@Service
+public class ReconDatasetSeeder {
+
+    public static final String SOURCE_RECON_SEED = &quot;RECON_SEED&quot;;
+    public static final String SOURCE_PAYOUT_NOTIFICATION = &quot;PAYOUT_NOTIFICATION&quot;;
+    public static final String SOURCE_OPENING_BALANCE = &quot;OPENING_BALANCE&quot;;
+    /** Orders are created this long before MockPay captured them. */
+<span class="fc" id="L30">    static final Duration CREATED_BEFORE_CAPTURE = Duration.ofMinutes(2);</span>
+
+    private final OrderStore orders;
+    private final ProviderLedger provider;
+    private final LedgerService ledger;
+
+<span class="fc" id="L36">    public ReconDatasetSeeder(OrderStore orders, ProviderLedger provider, LedgerService ledger) {</span>
+<span class="fc" id="L37">        this.orders = orders;</span>
+<span class="fc" id="L38">        this.provider = provider;</span>
+<span class="fc" id="L39">        this.ledger = ledger;</span>
+<span class="fc" id="L40">    }</span>
+
+    /** @param slug the scenario, recorded as the journal's created_by {@code recon:&lt;slug&gt;} */
+    @Transactional
+    public void seed(ScenarioDataset dataset, String slug) {
+<span class="fc" id="L45">        String actor = &quot;recon:&quot; + slug;</span>
+<span class="fc" id="L46">        String account = dataset.processorAccountId();</span>
+<span class="fc" id="L47">        Map&lt;Integer, OrderSeed&gt; byNumber = new HashMap&lt;&gt;();</span>
+<span class="fc bfc" id="L48" title="All 2 branches covered.">        for (OrderSeed seed : dataset.orders()) {</span>
+<span class="fc" id="L49">            byNumber.put(seed.n(), seed);</span>
+<span class="fc" id="L50">            long sequence = DemoDataService.sequenceFor(seed.status());</span>
+<span class="fc" id="L51">            orders.insert(new Order(</span>
+<span class="fc" id="L52">                    seed.orderId(),</span>
+<span class="fc" id="L53">                    seed.merchantRef(),</span>
+<span class="fc" id="L54">                    seed.amountMinor(),</span>
+                    Money.USD,
+<span class="fc" id="L56">                    seed.status(),</span>
+<span class="fc" id="L57">                    seed.refundedMinor(),</span>
+                    sequence,
+                    0,
+<span class="fc" id="L60">                    seed.capturedAt().minus(CREATED_BEFORE_CAPTURE),</span>
+<span class="fc" id="L61">                    seed.capturedAt(),</span>
+<span class="fc" id="L62">                    seed.capturedAt()));</span>
+<span class="fc" id="L63">            provider.record(</span>
+<span class="fc" id="L64">                    seed.paymentId(),</span>
+<span class="fc" id="L65">                    seed.orderId(),</span>
+<span class="fc" id="L66">                    seed.amountMinor(),</span>
+                    Money.USD,
+                    sequence,
+<span class="fc" id="L69">                    seed.capturedAt().minus(CREATED_BEFORE_CAPTURE));</span>
+<span class="fc" id="L70">            provider.settleSucceeded(seed.paymentId(), seed.capturedAt());</span>
+<span class="fc" id="L71">        }</span>
+<span class="fc bfc" id="L72" title="All 2 branches covered.">        for (LedgerSeed seed : dataset.ledger()) {</span>
+<span class="fc" id="L73">            ledger.post(entry(account, seed, byNumber.get(seed.orderN())), actor);</span>
+<span class="fc" id="L74">        }</span>
+<span class="fc" id="L75">    }</span>
+
+    private JournalEntry entry(String account, LedgerSeed seed, OrderSeed order) {
+<span class="fc" id="L78">        Money amount = Money.usd(seed.amountMinor());</span>
+<span class="fc bfc" id="L79" title="All 5 branches covered.">        return switch (seed.type()) {</span>
+            case OPENING_BALANCE -&gt;
+<span class="fc" id="L81">                PostingRules.openingBalance(source(SOURCE_OPENING_BALANCE, account, account, seed), amount);</span>
+            case CAPTURE -&gt;
+<span class="fc" id="L83">                PostingRules.capture(</span>
+<span class="fc" id="L84">                        source(SOURCE_RECON_SEED, account + &quot;:capture:&quot; + seed.orderN(), account, seed),</span>
+<span class="fc" id="L85">                        order.orderId(),</span>
+<span class="fc" id="L86">                        order.paymentId(),</span>
+                        amount,
+<span class="fc" id="L88">                        ledger.feeSchedule());</span>
+            case REFUND -&gt;
+<span class="fc" id="L90">                PostingRules.refund(</span>
+<span class="fc" id="L91">                        source(SOURCE_RECON_SEED, account + &quot;:refund:&quot; + seed.orderN(), account, seed),</span>
+<span class="fc" id="L92">                        order.orderId(),</span>
+<span class="fc" id="L93">                        order.paymentId(),</span>
+                        amount);
+            case PAYOUT -&gt;
+<span class="fc" id="L96">                PostingRules.payout(</span>
+<span class="fc" id="L97">                        source(SOURCE_PAYOUT_NOTIFICATION, seed.payoutId(), account, seed), seed.payoutId(), amount);</span>
+<span class="fc" id="L98">            default -&gt; throw new IllegalArgumentException(&quot;scenarios do not seed &quot; + seed.type() + &quot; entries&quot;);</span>
+        };
+    }
+
+    private EntrySource source(String type, String id, String account, LedgerSeed seed) {
+<span class="fc" id="L103">        return new EntrySource(ledger.newEntryId(), type, id, account, seed.effectiveAt());</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

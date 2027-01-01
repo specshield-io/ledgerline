@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>FeeSchedule.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">ledgerline-api</a> &gt; <a href="index.source.html" class="el_package">com.specshield.ledgerline.domain.ledger</a> &gt; <span class="el_source">FeeSchedule.java</span></div><h1>FeeSchedule.java</h1><pre class="source lang-java linenums">package com.specshield.ledgerline.domain.ledger;
+
+import com.specshield.ledgerline.domain.Money;
+
+/**
+ * The synthetic MockPay fee schedule (ADR 0007, D3): a rate in basis points plus a fixed fee per capture, in integer
+ * cents rounded half up. MockPay waives the fee on a micro-payment whose scheduled fee would be at least the gross
+ * amount, so every capture keeps a positive receivable. A SpecShield demo rule, not any processor's pricing.
+ */
+public record FeeSchedule(int feeBps, long feeFixedMinor) {
+
+    /** 290 bps + 30 cents. */
+<span class="fc" id="L13">    public static final FeeSchedule DEFAULT = new FeeSchedule(290, 30);</span>
+
+    private static final long BPS_PER_UNIT = 10_000;
+    private static final long HALF_UP = BPS_PER_UNIT / 2;
+
+<span class="fc" id="L18">    public FeeSchedule {</span>
+<span class="fc bfc" id="L19" title="All 4 branches covered.">        if (feeBps &lt; 0 || feeBps &gt; BPS_PER_UNIT) {</span>
+<span class="fc" id="L20">            throw new IllegalArgumentException(&quot;feeBps must be between 0 and 10000, was &quot; + feeBps);</span>
+        }
+<span class="fc bfc" id="L22" title="All 2 branches covered.">        if (feeFixedMinor &lt; 0) {</span>
+<span class="fc" id="L23">            throw new IllegalArgumentException(&quot;feeFixedMinor must not be negative, was &quot; + feeFixedMinor);</span>
+        }
+<span class="fc" id="L25">    }</span>
+
+    /**
+     * {@code (gross * feeBps + 5000) / 10000 + feeFixedMinor}, or zero (waived) when that is not smaller than the gross
+     * amount.
+     *
+     * @throws ArithmeticException if an intermediate value overflows {@code long}
+     */
+    public Money feeFor(Money gross) {
+<span class="fc" id="L34">        long scaled = Math.addExact(Math.multiplyExact(gross.amountMinor(), (long) feeBps), HALF_UP);</span>
+<span class="fc" id="L35">        long fee = Math.addExact(scaled / BPS_PER_UNIT, feeFixedMinor);</span>
+<span class="fc bfc" id="L36" title="All 2 branches covered.">        return new Money(fee &lt; gross.amountMinor() ? fee : 0, gross.currency());</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

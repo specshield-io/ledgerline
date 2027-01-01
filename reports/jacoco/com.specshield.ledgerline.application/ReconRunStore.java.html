@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ReconRunStore.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">ledgerline-api</a> &gt; <a href="index.source.html" class="el_package">com.specshield.ledgerline.application</a> &gt; <span class="el_source">ReconRunStore.java</span></div><h1>ReconRunStore.java</h1><pre class="source lang-java linenums">package com.specshield.ledgerline.application;
+
+import com.specshield.ledgerline.domain.recon.MatchResult;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.UUID;
+
+/** Port: reconciliation runs and their matches (ADR 0007, D7). Writes join the caller's transaction. */
+public interface ReconRunStore {
+
+<span class="fc" id="L15">    enum RunStatus {</span>
+<span class="fc" id="L16">        RUNNING,</span>
+<span class="fc" id="L17">        COMPLETED,</span>
+<span class="fc" id="L18">        FAILED</span>
+    }
+
+    /**
+     * One run.
+     *
+     * @param stats the {@link ReconStats} keys, empty until the run completes
+     */
+    record ReconRun(
+            UUID id,
+            String scenario,
+            String processorAccountId,
+            LocalDate businessDate,
+            RunStatus status,
+            Instant startedAt,
+            Instant finishedAt,
+            String triggeredBy,
+            UUID settlementFileId,
+            UUID bankStatementId,
+            Map&lt;String, Long&gt; stats,
+            String failureDetail) {
+
+<span class="fc" id="L40">        public ReconRun {</span>
+<span class="fc" id="L41">            Objects.requireNonNull(id, &quot;id&quot;);</span>
+<span class="fc" id="L42">            Objects.requireNonNull(processorAccountId, &quot;processorAccountId&quot;);</span>
+<span class="fc" id="L43">            Objects.requireNonNull(businessDate, &quot;businessDate&quot;);</span>
+<span class="fc" id="L44">            Objects.requireNonNull(status, &quot;status&quot;);</span>
+<span class="pc bpc" id="L45" title="1 of 2 branches missed.">            stats = stats == null ? Map.of() : Map.copyOf(stats);</span>
+<span class="fc" id="L46">        }</span>
+    }
+
+    void createRun(ReconRun run);
+
+    /** Who prepared and reviewed the run's report (ADR 0007, D10); all null until then. */
+<span class="fc" id="L52">    record Signoff(String preparedBy, Instant preparedAt, String reviewedBy, Instant reviewedAt, String reportSha256) {}</span>
+
+    Optional&lt;Signoff&gt; findSignoff(UUID runId);
+
+    /** The report frozen at review, if the run has been reviewed. */
+    Optional&lt;String&gt; reportMarkdown(UUID runId);
+
+    /** Records the preparer of a COMPLETED, unprepared run; false when the run is not in that state. */
+    boolean prepare(UUID runId, String preparedBy, Instant at);
+
+    /**
+     * Records the reviewer and freezes the report with its SHA-256; false unless the run is prepared, not yet reviewed,
+     * and prepared by someone else.
+     */
+    boolean review(UUID runId, String reviewedBy, Instant at, String markdown, String sha256);
+
+    /** Adds or replaces these keys of the run's stats and keeps the others. */
+    void mergeStats(UUID runId, Map&lt;String, Long&gt; stats);
+
+    /**
+     * Marks the run COMPLETED with the files it reconciled, merging {@code stats} into its stats (keys not given are
+     * kept). A bank re-run completes it again.
+     */
+    void complete(UUID runId, Map&lt;String, Long&gt; stats, UUID settlementFileId, UUID bankStatementId, Instant finishedAt);
+
+    void fail(UUID runId, String detail, Instant finishedAt);
+
+    Optional&lt;ReconRun&gt; findRun(UUID runId);
+
+    /** The latest runs, newest first. */
+    List&lt;ReconRun&gt; listRecent(int limit);
+
+    void insertMatches(UUID runId, List&lt;MatchResult&gt; matches, String matchedBy, Instant matchedAt);
+
+    /** The run's matches in the order they were stored. */
+    List&lt;MatchResult&gt; findMatches(UUID runId);
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

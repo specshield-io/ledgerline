@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ProcessorSettlementSource.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">ledgerline-api</a> &gt; <a href="index.source.html" class="el_package">com.specshield.ledgerline.application</a> &gt; <span class="el_source">ProcessorSettlementSource.java</span></div><h1>ProcessorSettlementSource.java</h1><pre class="source lang-java linenums">package com.specshield.ledgerline.application;
+
+import com.specshield.ledgerline.domain.recon.PayoutPlan;
+import com.specshield.ledgerline.domain.recon.ProcessorActivity;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Objects;
+import java.util.Set;
+
+/**
+ * Port: where a processor's daily settlement files come from (ADR 0007, D6a and D6b). The only implementation is the
+ * gated synthetic MockPay generator; there is no real processor behind it.
+ */
+public interface ProcessorSettlementSource {
+
+    GeneratedSettlement generate(SettlementRequest request);
+
+    /**
+     * @param duplicateBalanceTransactionIds activity rows to write twice (a duplicate is a break to detect)
+     */
+    record SettlementRequest(
+            String processorAccountId,
+            LocalDate businessDate,
+            long startingBalanceMinor,
+            List&lt;ProcessorActivity&gt; activity,
+            List&lt;PayoutPlan&gt; payouts,
+            Set&lt;String&gt; duplicateBalanceTransactionIds) {
+
+<span class="fc" id="L29">        public SettlementRequest {</span>
+<span class="fc" id="L30">            Objects.requireNonNull(processorAccountId, &quot;processorAccountId&quot;);</span>
+<span class="fc" id="L31">            Objects.requireNonNull(businessDate, &quot;businessDate&quot;);</span>
+<span class="fc" id="L32">            activity = List.copyOf(activity);</span>
+<span class="fc" id="L33">            payouts = List.copyOf(payouts);</span>
+            duplicateBalanceTransactionIds =
+<span class="pc bpc" id="L35" title="1 of 2 branches missed.">                    duplicateBalanceTransactionIds == null ? Set.of() : Set.copyOf(duplicateBalanceTransactionIds);</span>
+<span class="fc" id="L36">        }</span>
+    }
+
+<span class="fc" id="L39">    record GeneratedSettlement(String itemizedFileName, String itemizedCsv, String balanceCsv) {}</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

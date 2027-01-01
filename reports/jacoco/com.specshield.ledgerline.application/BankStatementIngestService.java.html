@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>BankStatementIngestService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">ledgerline-api</a> &gt; <a href="index.source.html" class="el_package">com.specshield.ledgerline.application</a> &gt; <span class="el_source">BankStatementIngestService.java</span></div><h1>BankStatementIngestService.java</h1><pre class="source lang-java linenums">package com.specshield.ledgerline.application;
+
+import com.specshield.ledgerline.application.BankStatementSource.GeneratedBankStatement;
+import com.specshield.ledgerline.domain.recon.Bai2Parser;
+import com.specshield.ledgerline.domain.recon.Bai2ValidationException;
+import com.specshield.ledgerline.domain.recon.BankCsvFormatException;
+import com.specshield.ledgerline.domain.recon.BankCsvParser;
+import com.specshield.ledgerline.domain.recon.BankFormat;
+import com.specshield.ledgerline.domain.recon.BankStatement;
+import java.time.Clock;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * Ingests bank statements (ADR 0007, D6 and D7): validates the control totals, stores each statement once per content
+ * digest, and lets a BAI2 correction (group status 3) supersede the current statement for the same account and day.
+ * Matching the lines against the ledger is a later step; nothing is posted here.
+ */
+@Service
+public class BankStatementIngestService {
+
+    static final int CORRECTION = 3;
+    /** A CSV statement carries neither account nor date, so they come from {@code synthetic_bank_&lt;ref&gt;_&lt;yyyyMMdd&gt;.csv}. */
+<span class="fc" id="L32">    static final Pattern CSV_NAME = Pattern.compile(&quot;synthetic_bank_([0-9]{6,17})_([0-9]{8})\\.csv&quot;);</span>
+
+    private final BankStatementStore store;
+    private final ReconAudit audit;
+    private final Clock clock;
+
+<span class="fc" id="L38">    public BankStatementIngestService(BankStatementStore store, ReconAudit audit, Clock clock) {</span>
+<span class="fc" id="L39">        this.store = store;</span>
+<span class="fc" id="L40">        this.audit = audit;</span>
+<span class="fc" id="L41">        this.clock = clock;</span>
+<span class="fc" id="L42">    }</span>
+
+    /**
+     * @throws ReconIngestException when the statement cannot be parsed or a control total or balance does not add up;
+     *     nothing is stored then
+     */
+    @Transactional
+    public IngestResult ingest(String processorAccountId, GeneratedBankStatement file) {
+<span class="fc" id="L50">        String sha = ReconAudit.sha256(file.content());</span>
+<span class="fc" id="L51">        Optional&lt;UUID&gt; existing = store.findBySha(sha);</span>
+<span class="fc bfc" id="L52" title="All 2 branches covered.">        if (existing.isPresent()) {</span>
+<span class="fc" id="L53">            audit.append(ReconAudit.FILE_DUPLICATE_IGNORED, SettlementIngestService.detail(file.fileName(), sha));</span>
+<span class="fc" id="L54">            return IngestResult.duplicate(existing.get());</span>
+        }
+<span class="fc" id="L56">        BankStatement statement = parse(file);</span>
+<span class="fc bfc" id="L57" title="All 2 branches covered.">        Optional&lt;UUID&gt; superseded = Integer.valueOf(CORRECTION).equals(statement.groupStatus())</span>
+<span class="fc" id="L58">                ? store.findCurrent(processorAccountId, statement.accountRef(), statement.asOfDate())</span>
+<span class="fc" id="L59">                : Optional.empty();</span>
+<span class="fc" id="L60">        UUID id = store.insert(statement, file.content(), sha, file.fileName(), processorAccountId, clock.instant());</span>
+<span class="fc" id="L61">        superseded.ifPresent(old -&gt; store.markSuperseded(old, id));</span>
+
+<span class="fc" id="L63">        Map&lt;String, Object&gt; detail = SettlementIngestService.detail(file.fileName(), sha);</span>
+<span class="fc" id="L64">        detail.put(&quot;rows&quot;, statement.lines().size());</span>
+<span class="fc" id="L65">        superseded.ifPresent(old -&gt; detail.put(&quot;supersedes&quot;, old.toString()));</span>
+<span class="fc" id="L66">        audit.append(ReconAudit.FILE_INGESTED, detail);</span>
+<span class="fc" id="L67">        return new IngestResult(</span>
+<span class="fc" id="L68">                IngestResult.Outcome.INGESTED, id, statement.lines().size(), 0, superseded.orElse(null));</span>
+    }
+
+    static BankStatement parse(GeneratedBankStatement file) {
+        try {
+<span class="fc bfc" id="L73" title="All 2 branches covered.">            if (file.format() == BankFormat.BAI2) {</span>
+<span class="fc" id="L74">                return Bai2Parser.parse(file.content());</span>
+            }
+<span class="fc" id="L76">            Matcher name = CSV_NAME.matcher(file.fileName());</span>
+<span class="fc bfc" id="L77" title="All 2 branches covered.">            if (!name.matches()) {</span>
+<span class="fc" id="L78">                throw new ReconIngestException(</span>
+<span class="fc" id="L79">                        &quot;CSV statement &quot; + file.fileName() + &quot; is not named synthetic_bank_&lt;account&gt;_&lt;yyyyMMdd&gt;.csv&quot;);</span>
+            }
+<span class="fc" id="L81">            LocalDate asOf = LocalDate.parse(name.group(2), DateTimeFormatter.BASIC_ISO_DATE);</span>
+<span class="fc" id="L82">            return BankCsvParser.parse(file.content(), name.group(1), asOf);</span>
+<span class="fc" id="L83">        } catch (Bai2ValidationException</span>
+                | BankCsvFormatException
+                | IllegalArgumentException
+                | DateTimeParseException e) {
+<span class="fc" id="L87">            throw new ReconIngestException(file.fileName() + &quot;: &quot; + e.getMessage(), e);</span>
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

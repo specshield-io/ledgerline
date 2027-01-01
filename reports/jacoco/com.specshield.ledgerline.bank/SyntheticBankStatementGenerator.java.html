@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>SyntheticBankStatementGenerator.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">ledgerline-api</a> &gt; <a href="index.source.html" class="el_package">com.specshield.ledgerline.bank</a> &gt; <span class="el_source">SyntheticBankStatementGenerator.java</span></div><h1>SyntheticBankStatementGenerator.java</h1><pre class="source lang-java linenums">package com.specshield.ledgerline.bank;
+
+import com.specshield.ledgerline.application.BankStatementSource;
+import com.specshield.ledgerline.domain.recon.Bai2Options;
+import com.specshield.ledgerline.domain.recon.Bai2Writer;
+import com.specshield.ledgerline.domain.recon.BankActivity;
+import com.specshield.ledgerline.domain.recon.BankCsvWriter;
+import com.specshield.ledgerline.domain.recon.BankFormat;
+import com.specshield.ledgerline.domain.recon.BankStatement;
+import com.specshield.ledgerline.domain.recon.BankStatementLine;
+import com.specshield.ledgerline.domain.recon.BusinessCalendar;
+import com.specshield.ledgerline.domain.recon.Direction;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.List;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.stereotype.Component;
+
+/**
+ * Writes &quot;SYNTHETIC BANK&quot; statements (ADR 0007, D6c and D6d) for one account and day, in BAI2 or CSV. The file is
+ * created at 06:15 on the next business day; the closing balance is the opening balance plus credits minus debits, the
+ * direction of each line coming from its type code. Synthetic data only, and off unless {@code ledgerline.recon.enabled}.
+ */
+@Component
+@ConditionalOnProperty(name = &quot;ledgerline.recon.enabled&quot;, havingValue = &quot;true&quot;)
+public class SyntheticBankStatementGenerator implements BankStatementSource {
+
+    public static final String SENDER = &quot;SYNTHBK1&quot;;
+    public static final String RECEIVER = &quot;LEDGERLN&quot;;
+    static final String FILE_ID = &quot;001&quot;;
+<span class="fc" id="L33">    static final LocalTime CREATION_TIME = LocalTime.of(6, 15);</span>
+    static final int UPDATE = 1;
+    static final int CORRECTION = 3;
+    static final int FINAL_PREVIOUS_DAY = 2;
+<span class="fc" id="L37">    private static final DateTimeFormatter FILE_DATE = DateTimeFormatter.BASIC_ISO_DATE;</span>
+
+    private final BusinessCalendar calendar;
+
+<span class="fc" id="L41">    public SyntheticBankStatementGenerator(BusinessCalendar calendar) {</span>
+<span class="fc" id="L42">        this.calendar = calendar;</span>
+<span class="fc" id="L43">    }</span>
+
+    /** {@code synthetic_bank_&lt;accountRef&gt;_&lt;yyyyMMdd&gt;.bai2|.csv}, with {@code _correction} for a BAI2 correction. */
+    public static String fileName(String accountRef, LocalDate asOfDate, BankFormat format, int groupStatus) {
+<span class="fc" id="L47">        String base = &quot;synthetic_bank_&quot; + accountRef + &quot;_&quot; + FILE_DATE.format(asOfDate);</span>
+<span class="fc bfc" id="L48" title="All 2 branches covered.">        if (format == BankFormat.CSV) {</span>
+<span class="fc" id="L49">            return base + &quot;.csv&quot;;</span>
+        }
+<span class="fc bfc" id="L51" title="All 2 branches covered.">        return base + (groupStatus == CORRECTION ? &quot;_correction&quot; : &quot;&quot;) + &quot;.bai2&quot;;</span>
+    }
+
+    @Override
+    public GeneratedBankStatement generate(BankStatementRequest request) {
+<span class="fc bfc" id="L56" title="All 2 branches covered.">        int groupStatus = request.groupStatus() == null ? UPDATE : request.groupStatus();</span>
+<span class="fc" id="L57">        List&lt;BankStatementLine&gt; lines = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L58">        long closing = request.openingMinor();</span>
+<span class="fc bfc" id="L59" title="All 2 branches covered.">        for (BankActivity a : request.lines()) {</span>
+<span class="fc" id="L60">            BankStatementLine line = new BankStatementLine(</span>
+                    null,
+<span class="fc" id="L62">                    lines.size() + 1,</span>
+<span class="fc" id="L63">                    a.typeCode(),</span>
+<span class="fc" id="L64">                    Direction.ofTypeCode(a.typeCode()),</span>
+<span class="fc" id="L65">                    a.amountMinor(),</span>
+<span class="fc" id="L66">                    a.valueDate(),</span>
+<span class="fc" id="L67">                    a.bankRef(),</span>
+<span class="fc" id="L68">                    a.customerRef(),</span>
+<span class="fc" id="L69">                    a.text(),</span>
+<span class="fc" id="L70">                    a.continuations());</span>
+<span class="fc" id="L71">            lines.add(line);</span>
+<span class="fc" id="L72">            closing = Math.addExact(closing, line.signedAmountMinor());</span>
+<span class="fc" id="L73">        }</span>
+<span class="fc" id="L74">        BankStatement statement = new BankStatement(</span>
+<span class="fc" id="L75">                request.format(),</span>
+                SENDER,
+                RECEIVER,
+<span class="fc" id="L78">                calendar.nextBusinessDay(request.asOfDate()),</span>
+                CREATION_TIME,
+                FILE_ID,
+<span class="fc" id="L81">                request.accountRef(),</span>
+<span class="fc" id="L82">                request.asOfDate(),</span>
+<span class="fc" id="L83">                groupStatus,</span>
+<span class="fc" id="L84">                FINAL_PREVIOUS_DAY,</span>
+<span class="fc" id="L85">                request.openingMinor(),</span>
+                closing,
+                lines);
+<span class="fc bfc" id="L88" title="All 2 branches covered.">        String content = request.format() == BankFormat.BAI2</span>
+<span class="fc" id="L89">                ? Bai2Writer.write(statement, Bai2Options.DEFAULT)</span>
+<span class="fc" id="L90">                : BankCsvWriter.write(statement);</span>
+<span class="fc" id="L91">        return new GeneratedBankStatement(</span>
+<span class="fc" id="L92">                fileName(request.accountRef(), request.asOfDate(), request.format(), groupStatus),</span>
+<span class="fc" id="L93">                request.format(),</span>
+                content);
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

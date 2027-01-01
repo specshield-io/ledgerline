@@ -1,0 +1,284 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ReconQueryService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">ledgerline-api</a> &gt; <a href="index.source.html" class="el_package">com.specshield.ledgerline.application</a> &gt; <span class="el_source">ReconQueryService.java</span></div><h1>ReconQueryService.java</h1><pre class="source lang-java linenums">package com.specshield.ledgerline.application;
+
+import com.specshield.ledgerline.application.BankStatementStore.RawStatement;
+import com.specshield.ledgerline.application.BreakStore.BreakEvent;
+import com.specshield.ledgerline.application.BreakStore.BreakFilter;
+import com.specshield.ledgerline.application.BreakStore.Proposal;
+import com.specshield.ledgerline.application.BreakStore.StoredBreak;
+import com.specshield.ledgerline.application.ReconRunStore.ReconRun;
+import com.specshield.ledgerline.application.ReconRunStore.RunStatus;
+import com.specshield.ledgerline.application.ReconRunStore.Signoff;
+import com.specshield.ledgerline.application.SettlementStore.RawFile;
+import com.specshield.ledgerline.domain.ledger.EntryType;
+import com.specshield.ledgerline.domain.ledger.JournalEntry;
+import com.specshield.ledgerline.domain.recon.BankFormat;
+import com.specshield.ledgerline.domain.recon.BankStatementLine;
+import com.specshield.ledgerline.domain.recon.BreakAging;
+import com.specshield.ledgerline.domain.recon.BreakStatus;
+import com.specshield.ledgerline.domain.recon.BusinessCalendar;
+import com.specshield.ledgerline.domain.recon.LedgerItem;
+import com.specshield.ledgerline.domain.recon.MatchCandidate;
+import com.specshield.ledgerline.domain.recon.MatchResult;
+import com.specshield.ledgerline.domain.recon.ReconScenario;
+import com.specshield.ledgerline.domain.recon.ReconcilingItem;
+import com.specshield.ledgerline.domain.recon.ResolutionCode;
+import com.specshield.ledgerline.domain.recon.ResolutionPolicy;
+import com.specshield.ledgerline.domain.recon.SettlementLine;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Objects;
+import java.util.Set;
+import java.util.UUID;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/** Read side of reconciliation: runs, their breaks with age and SLA, and the files they reconciled. */
+@Service
+@Transactional(readOnly = true)
+public class ReconQueryService {
+
+    public static final int RECENT_RUNS = 20;
+
+    /** A run with what the console shows about its files and bank days. */
+<span class="fc" id="L50">    public record RunDetail(</span>
+            ReconRun run,
+            String settlementFileName,
+            String bankFileName,
+            BankFormat bankFormat,
+            LocalDate bankStatementAsOf,
+            int bankDaysDelivered,
+            Integer bankDaysTotal,
+            List&lt;ReconcilingItem&gt; reconcilingItems,
+            Signoff signoff) {}
+
+    /** A break with its age in business days, aging bucket, SLA state and best candidate score. */
+<span class="fc" id="L62">    public record BreakView(</span>
+            StoredBreak stored,
+            int ageBusinessDays,
+            String agingBucket,
+            boolean slaBreached,
+            Integer topCandidateScore) {}
+
+    /**
+     * A break with the three records it is about, where it has them, its history, its proposal, and the resolution
+     * codes an operator may propose now (and which of them would need a second person's approval at its amount).
+     */
+<span class="fc" id="L73">    public record BreakDetail(</span>
+            BreakView view,
+            JournalEntry entry,
+            LedgerItem ledgerItem,
+            SettlementLine settlementLine,
+            BankStatementLine bankLine,
+            List&lt;BreakEvent&gt; events,
+            Proposal proposal,
+            List&lt;ResolutionCode&gt; allowedResolutionCodes,
+            List&lt;ResolutionCode&gt; requiresApprovalFor) {}
+
+    /** A file as received, with the media type it is served as. */
+<span class="fc" id="L85">    public record FileContent(String fileName, String mediaType, String content) {}</span>
+
+    private final ReconRunStore runs;
+    private final BreakStore breaks;
+    private final SettlementStore settlements;
+    private final BankStatementStore statements;
+    private final JournalStore journal;
+    private final ReconScenarioService scenarios;
+    private final BusinessCalendar calendar;
+    private final ReconProperties properties;
+    private final Clock clock;
+
+    public ReconQueryService(
+            ReconRunStore runs,
+            BreakStore breaks,
+            SettlementStore settlements,
+            BankStatementStore statements,
+            JournalStore journal,
+            ReconScenarioService scenarios,
+            BusinessCalendar calendar,
+            ReconProperties properties,
+<span class="fc" id="L106">            Clock clock) {</span>
+<span class="fc" id="L107">        this.runs = runs;</span>
+<span class="fc" id="L108">        this.breaks = breaks;</span>
+<span class="fc" id="L109">        this.settlements = settlements;</span>
+<span class="fc" id="L110">        this.statements = statements;</span>
+<span class="fc" id="L111">        this.journal = journal;</span>
+<span class="fc" id="L112">        this.scenarios = scenarios;</span>
+<span class="fc" id="L113">        this.calendar = calendar;</span>
+<span class="fc" id="L114">        this.properties = properties;</span>
+<span class="fc" id="L115">        this.clock = clock;</span>
+<span class="fc" id="L116">    }</span>
+
+    public List&lt;ReconRun&gt; recentRuns() {
+<span class="fc" id="L119">        return runs.listRecent(RECENT_RUNS);</span>
+    }
+
+    public RunDetail detail(UUID runId) {
+<span class="fc" id="L123">        ReconRun run = run(runId);</span>
+<span class="fc bfc" id="L124" title="All 2 branches covered.">        String settlementFileName = run.settlementFileId() == null</span>
+<span class="fc" id="L125">                ? null</span>
+                : settlements
+<span class="fc" id="L127">                        .rawFile(run.settlementFileId())</span>
+<span class="fc" id="L128">                        .map(RawFile::fileName)</span>
+<span class="fc" id="L129">                        .orElse(null);</span>
+<span class="fc bfc" id="L130" title="All 2 branches covered.">        RawStatement statement = run.bankStatementId() == null</span>
+<span class="fc" id="L131">                ? null</span>
+<span class="fc" id="L132">                : statements.rawStatement(run.bankStatementId()).orElse(null);</span>
+<span class="fc bfc" id="L133" title="All 2 branches covered.">        LocalDate asOf = run.bankStatementId() == null</span>
+<span class="fc" id="L134">                ? null</span>
+                : statements
+<span class="fc" id="L136">                        .findStatement(run.bankStatementId())</span>
+<span class="fc" id="L137">                        .map(BankStatementStore.StoredBankStatement::asOfDate)</span>
+<span class="fc" id="L138">                        .orElse(null);</span>
+<span class="fc bfc" id="L139" title="All 2 branches covered.">        Integer total = run.scenario() == null</span>
+<span class="fc" id="L140">                ? null</span>
+<span class="fc" id="L141">                : scenarios</span>
+<span class="fc" id="L142">                        .dataset(ReconScenario.fromSlug(run.scenario()), run.processorAccountId())</span>
+<span class="fc" id="L143">                        .bankDays()</span>
+<span class="fc" id="L144">                        .size();</span>
+<span class="fc" id="L145">        return new RunDetail(</span>
+                run,
+                settlementFileName,
+<span class="fc bfc" id="L148" title="All 2 branches covered.">                statement == null ? null : statement.fileName(),</span>
+<span class="fc bfc" id="L149" title="All 2 branches covered.">                statement == null ? null : statement.format(),</span>
+                asOf,
+<span class="fc" id="L151">                run.stats()</span>
+<span class="fc" id="L152">                        .getOrDefault(ReconRunService.BANK_DAYS_DELIVERED, 0L)</span>
+<span class="fc" id="L153">                        .intValue(),</span>
+                total,
+<span class="fc" id="L155">                reconcilingItems(run),</span>
+<span class="fc" id="L156">                runs.findSignoff(runId).orElse(new Signoff(null, null, null, null, null)));</span>
+    }
+
+    public List&lt;BreakView&gt; breaks(UUID runId, BreakFilter filter) {
+<span class="fc" id="L160">        run(runId);</span>
+<span class="fc" id="L161">        Instant now = clock.instant();</span>
+<span class="fc" id="L162">        return breaks.findByRun(runId, filter).stream().map(b -&gt; view(b, now)).toList();</span>
+    }
+
+    public BreakDetail breakDetail(long breakId) {
+<span class="fc" id="L166">        StoredBreak b = breaks.findById(breakId).orElseThrow(() -&gt; new ReconBreakNotFoundException(breakId));</span>
+<span class="fc bfc" id="L167" title="All 2 branches covered.">        JournalEntry entry = b.journalEntryId() == null</span>
+<span class="fc" id="L168">                ? null</span>
+<span class="fc" id="L169">                : journal.findById(b.journalEntryId()).orElse(null);</span>
+<span class="fc bfc" id="L170" title="All 2 branches covered.">        LedgerItem item = entry == null</span>
+<span class="fc" id="L171">                ? null</span>
+<span class="fc" id="L172">                : LedgerItems.from(List.of(entry)).stream().findFirst().orElse(null);</span>
+<span class="fc bfc" id="L173" title="All 4 branches covered.">        boolean proposable = b.status() == BreakStatus.OPEN || b.status() == BreakStatus.INVESTIGATING;</span>
+<span class="fc bfc" id="L174" title="All 2 branches covered.">        List&lt;ResolutionCode&gt; allowed = proposable ? ResolutionPolicy.allowed(b.type()) : List.of();</span>
+<span class="fc" id="L175">        return new BreakDetail(</span>
+<span class="fc" id="L176">                view(b, clock.instant()),</span>
+                entry,
+                item,
+<span class="fc bfc" id="L179" title="All 2 branches covered.">                b.settlementLineId() == null</span>
+<span class="fc" id="L180">                        ? null</span>
+<span class="fc" id="L181">                        : settlements.findLine(b.settlementLineId()).orElse(null),</span>
+<span class="fc bfc" id="L182" title="All 2 branches covered.">                b.bankLineId() == null</span>
+<span class="fc" id="L183">                        ? null</span>
+<span class="fc" id="L184">                        : statements.findLine(b.bankLineId()).orElse(null),</span>
+<span class="fc" id="L185">                breaks.events(breakId),</span>
+<span class="fc" id="L186">                breaks.findProposal(breakId).orElse(null),</span>
+                allowed,
+<span class="fc" id="L188">                allowed.stream()</span>
+<span class="fc" id="L189">                        .filter(code -&gt; ResolutionPolicy.requiresApproval(</span>
+<span class="fc" id="L190">                                code, b.amountMinor(), properties.approvalThresholdMinor()))</span>
+<span class="fc" id="L191">                        .toList());</span>
+    }
+
+    public FileContent settlementFile(UUID runId) {
+<span class="fc" id="L195">        ReconRun run = run(runId);</span>
+<span class="fc bfc" id="L196" title="All 2 branches covered.">        RawFile file = run.settlementFileId() == null</span>
+<span class="fc" id="L197">                ? null</span>
+<span class="fc" id="L198">                : settlements.rawFile(run.settlementFileId()).orElse(null);</span>
+<span class="fc bfc" id="L199" title="All 2 branches covered.">        if (file == null) {</span>
+<span class="fc" id="L200">            throw new ReconFileNotFoundException(&quot;run &quot; + runId + &quot; has no settlement file yet&quot;);</span>
+        }
+<span class="fc" id="L202">        return new FileContent(file.fileName(), &quot;text/csv&quot;, file.content());</span>
+    }
+
+    public FileContent bankFile(UUID runId) {
+<span class="fc" id="L206">        ReconRun run = run(runId);</span>
+<span class="fc bfc" id="L207" title="All 2 branches covered.">        RawStatement file = run.bankStatementId() == null</span>
+<span class="fc" id="L208">                ? null</span>
+<span class="fc" id="L209">                : statements.rawStatement(run.bankStatementId()).orElse(null);</span>
+<span class="fc bfc" id="L210" title="All 2 branches covered.">        if (file == null) {</span>
+<span class="fc" id="L211">            throw new ReconFileNotFoundException(&quot;run &quot; + runId + &quot; has no bank statement yet&quot;);</span>
+        }
+<span class="fc" id="L213">        return new FileContent(</span>
+<span class="fc bfc" id="L214" title="All 2 branches covered.">                file.fileName(), file.format() == BankFormat.CSV ? &quot;text/csv&quot; : &quot;text/plain&quot;, file.content());</span>
+    }
+
+    private ReconRun run(UUID runId) {
+<span class="fc" id="L218">        return runs.findRun(runId).orElseThrow(() -&gt; new ReconRunNotFoundException(runId));</span>
+    }
+
+    private BreakView view(StoredBreak b, Instant now) {
+<span class="pc bpc" id="L222" title="1 of 4 branches missed.">        Instant end = b.status().isOpen() || b.resolvedAt() == null ? now : b.resolvedAt();</span>
+<span class="fc" id="L223">        int age = BreakAging.ageBusinessDays(b.openedAt(), end, calendar);</span>
+<span class="fc" id="L224">        Integer top = b.candidates().stream()</span>
+<span class="fc" id="L225">                .map(MatchCandidate::score)</span>
+<span class="fc" id="L226">                .max(Comparator.naturalOrder())</span>
+<span class="fc" id="L227">                .orElse(null);</span>
+<span class="fc" id="L228">        return new BreakView(</span>
+                b,
+                age,
+<span class="fc" id="L231">                BreakAging.bucket(age),</span>
+<span class="fc" id="L232">                BreakAging.slaBreached(b.status(), b.slaDueAt(), b.resolvedAt(), now),</span>
+                top);
+    }
+
+    /**
+     * The run's known timing differences, which are not breaks: payouts still in transit, and captures or refunds
+     * booked after MockPay's cutoff that are unsettled (matched to a line without a payout, or not in the file) and
+     * have no break. The same items the matcher reports. Empty until the run completes.
+     */
+    List&lt;ReconcilingItem&gt; reconcilingItems(ReconRun run) {
+<span class="fc bfc" id="L242" title="All 2 branches covered.">        if (run.status() != RunStatus.COMPLETED) {</span>
+<span class="fc" id="L243">            return List.of();</span>
+        }
+<span class="fc" id="L245">        List&lt;StoredBreak&gt; runBreaks = breaks.findByRun(run.id(), BreakFilter.ANY);</span>
+<span class="fc" id="L246">        List&lt;ReconcilingItem&gt; items = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L247" title="All 2 branches covered.">        for (StoredBreak b : runBreaks) {</span>
+<span class="fc bfc" id="L248" title="All 2 branches covered.">            if (b.status() == BreakStatus.IN_TRANSIT) {</span>
+<span class="fc" id="L249">                items.add(new ReconcilingItem(</span>
+                        ReconcilingItem.IN_TRANSIT,
+<span class="fc" id="L251">                        b.payoutId(),</span>
+<span class="pc bpc" id="L252" title="1 of 2 branches missed.">                        b.expectedMinor() == null ? 0 : b.expectedMinor(),</span>
+<span class="fc" id="L253">                        b.expectedBy()));</span>
+            }
+<span class="fc" id="L255">        }</span>
+        // Settled matches and breaks cover an entry; an R1 match to an unsettled line (no payout) does not.
+<span class="fc" id="L257">        Set&lt;UUID&gt; covered = Stream.concat(</span>
+<span class="fc" id="L258">                        runs.findMatches(run.id()).stream()</span>
+<span class="fc bfc" id="L259" title="All 2 branches covered.">                                .filter(m -&gt; m.payoutId() != null)</span>
+<span class="fc" id="L260">                                .map(MatchResult::journalEntryId),</span>
+<span class="fc" id="L261">                        runBreaks.stream().map(StoredBreak::journalEntryId))</span>
+<span class="fc" id="L262">                .filter(Objects::nonNull)</span>
+<span class="fc" id="L263">                .collect(Collectors.toSet());</span>
+<span class="fc" id="L264">        Instant cutoff = run.businessDate()</span>
+<span class="fc" id="L265">                .minusDays(1)</span>
+<span class="fc" id="L266">                .atTime(properties.processorCutoffUtc())</span>
+<span class="fc" id="L267">                .toInstant(ZoneOffset.UTC);</span>
+<span class="fc bfc" id="L268" title="All 2 branches covered.">        for (LedgerItem item : LedgerItems.from(journal.findByProcessorAccount(run.processorAccountId()))) {</span>
+<span class="pc bpc" id="L269" title="1 of 4 branches missed.">            boolean capturesOrRefunds = item.type() == EntryType.CAPTURE || item.type() == EntryType.REFUND;</span>
+<span class="pc bpc" id="L270" title="1 of 6 branches missed.">            if (capturesOrRefunds &amp;&amp; !item.effectiveAt().isBefore(cutoff) &amp;&amp; !covered.contains(item.entryId())) {</span>
+<span class="fc" id="L271">                items.add(new ReconcilingItem(</span>
+                        ReconcilingItem.CAPTURED_AFTER_CUTOFF,
+<span class="pc bpc" id="L273" title="1 of 2 branches missed.">                        item.paymentId() != null</span>
+<span class="fc" id="L274">                                ? item.paymentId()</span>
+<span class="pc" id="L275">                                : item.entryId().toString(),</span>
+<span class="fc" id="L276">                        item.netMinor(),</span>
+<span class="fc" id="L277">                        calendar.nextBusinessDay(run.businessDate())));</span>
+            }
+<span class="fc" id="L279">        }</span>
+<span class="fc" id="L280">        items.sort(Comparator.comparing(ReconcilingItem::kind).thenComparing(ReconcilingItem::ref));</span>
+<span class="fc" id="L281">        return items;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

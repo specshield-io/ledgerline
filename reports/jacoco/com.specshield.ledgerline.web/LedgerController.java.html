@@ -1,0 +1,296 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>LedgerController.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">ledgerline-api</a> &gt; <a href="index.source.html" class="el_package">com.specshield.ledgerline.web</a> &gt; <span class="el_source">LedgerController.java</span></div><h1>LedgerController.java</h1><pre class="source lang-java linenums">package com.specshield.ledgerline.web;
+
+import com.specshield.ledgerline.application.LedgerInvariantService;
+import com.specshield.ledgerline.application.LedgerProperties;
+import com.specshield.ledgerline.application.LedgerQueries;
+import com.specshield.ledgerline.domain.ledger.EntryType;
+import com.specshield.ledgerline.domain.ledger.InvariantResult;
+import com.specshield.ledgerline.domain.ledger.InvariantStatus;
+import com.specshield.ledgerline.domain.ledger.JournalEntry;
+import com.specshield.ledgerline.domain.ledger.JournalLine;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
+import java.time.Clock;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+@RequestMapping(&quot;/api/v1/ledger&quot;)
+@Tag(
+        name = &quot;Ledger&quot;,
+        description = &quot;Read the double-entry journal: the invariants checklist, the trial balance and journal entries.&quot;
+                + &quot; Public and read-only. Amounts are cents (USD).&quot;)
+public class LedgerController {
+
+    private static final String PROBLEM = &quot;application/problem+json&quot;;
+    private static final String ACCOUNT_PATTERN = &quot;mp_acct_[a-z0-9_]{1,24}&quot;;
+    private static final String ACCOUNT_DESCRIPTION =
+            &quot;Synthetic processor account, for example mp_acct_live (the default for live webhook postings)&quot;;
+
+    private final LedgerInvariantService invariants;
+    private final LedgerQueries queries;
+    private final LedgerProperties properties;
+    private final Clock clock;
+
+    public LedgerController(
+<span class="fc" id="L50">            LedgerInvariantService invariants, LedgerQueries queries, LedgerProperties properties, Clock clock) {</span>
+<span class="fc" id="L51">        this.invariants = invariants;</span>
+<span class="fc" id="L52">        this.queries = queries;</span>
+<span class="fc" id="L53">        this.properties = properties;</span>
+<span class="fc" id="L54">        this.clock = clock;</span>
+<span class="fc" id="L55">    }</span>
+
+    // ---- DTOs --------------------------------------------------------------------------------------------------
+
+    @Schema(name = &quot;InvariantResult&quot;)
+<span class="fc" id="L60">    public record InvariantResultResponse(</span>
+            @Schema(example = &quot;I7&quot;) String code,
+            @Schema(example = &quot;PROCESSOR_RECEIVABLE_TIES&quot;) String name,
+            String title,
+            InvariantStatus status,
+
+            @Schema(nullable = true, description = &quot;What the check expects, in cents or as a count&quot;)
+            Long expectedMinor,
+
+            @Schema(nullable = true, description = &quot;What the ledger shows, in the same unit&quot;)
+            Long actualMinor,
+
+            String detail,
+            String howChecked,
+
+            @Schema(description = &quot;Entry, order or break ids that break the rule, at most 20&quot;)
+            List&lt;String&gt; offendingRefs) {
+
+        static InvariantResultResponse from(InvariantResult r) {
+<span class="fc" id="L79">            return new InvariantResultResponse(</span>
+<span class="fc" id="L80">                    r.code().id(),</span>
+<span class="fc" id="L81">                    r.code().name(),</span>
+<span class="fc" id="L82">                    r.code().title(),</span>
+<span class="fc" id="L83">                    r.status(),</span>
+<span class="fc" id="L84">                    r.expectedMinor(),</span>
+<span class="fc" id="L85">                    r.actualMinor(),</span>
+<span class="fc" id="L86">                    r.detail(),</span>
+<span class="fc" id="L87">                    r.code().howChecked(),</span>
+<span class="fc" id="L88">                    r.offendingRefs());</span>
+        }
+    }
+
+    @Schema(name = &quot;InvariantReport&quot;)
+<span class="fc" id="L93">    public record InvariantReport(</span>
+            String processorAccountId,
+            Instant evaluatedAt,
+            int passed,
+            int failed,
+            int notApplicable,
+            List&lt;InvariantResultResponse&gt; results) {}
+
+    @Schema(name = &quot;TrialBalanceRow&quot;)
+<span class="fc" id="L102">    public record TrialBalanceRowResponse(</span>
+            @Schema(example = &quot;1100&quot;) String accountCode,
+            String name,
+            @Schema(example = &quot;ASSET&quot;) String accountType,
+            @Schema(example = &quot;D&quot;) String normalSide,
+            long debitsMinor,
+            long creditsMinor,
+
+            @Schema(description = &quot;Debits minus credits (debit-positive)&quot;)
+            long balanceMinor) {}
+
+    @Schema(name = &quot;TrialBalance&quot;)
+<span class="fc" id="L114">    public record TrialBalance(</span>
+            String processorAccountId,
+            List&lt;TrialBalanceRowResponse&gt; rows,
+            long totalDebitsMinor,
+            long totalCreditsMinor) {}
+
+    @Schema(name = &quot;JournalLine&quot;)
+<span class="fc" id="L121">    public record JournalLineResponse(</span>
+            int lineNo,
+            @Schema(example = &quot;1100&quot;) String accountCode,
+
+            @Schema(
+                    example = &quot;D&quot;,
+                    allowableValues = {&quot;D&quot;, &quot;C&quot;})
+            String side,
+
+            @Schema(description = &quot;Always positive; the side gives the direction&quot;)
+            long amountMinor,
+
+            @Schema(example = &quot;USD&quot;) String currency) {}
+
+    @Schema(name = &quot;JournalEntry&quot;)
+<span class="fc" id="L136">    public record JournalEntryResponse(</span>
+            UUID id,
+            EntryType entryType,
+            @Schema(example = &quot;PAYMENT_EVENT&quot;) String sourceType,
+            String sourceId,
+            String processorAccountId,
+            @Schema(nullable = true) UUID orderId,
+            @Schema(nullable = true) String paymentId,
+            @Schema(nullable = true) String payoutId,
+            @Schema(nullable = true) UUID reversesEntryId,
+            String description,
+            Instant effectiveAt,
+            List&lt;JournalLineResponse&gt; lines) {
+
+        static JournalEntryResponse from(JournalEntry e) {
+<span class="fc" id="L151">            List&lt;JournalLineResponse&gt; lines = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L152" title="All 2 branches covered.">            for (int i = 0; i &lt; e.lines().size(); i++) {</span>
+<span class="fc" id="L153">                JournalLine l = e.lines().get(i);</span>
+<span class="fc" id="L154">                lines.add(new JournalLineResponse(</span>
+                        i + 1,
+<span class="fc" id="L156">                        l.account().code(),</span>
+<span class="fc" id="L157">                        l.side().code(),</span>
+<span class="fc" id="L158">                        l.amount().amountMinor(),</span>
+<span class="fc" id="L159">                        l.amount().currency()));</span>
+            }
+<span class="fc" id="L161">            return new JournalEntryResponse(</span>
+<span class="fc" id="L162">                    e.id(),</span>
+<span class="fc" id="L163">                    e.type(),</span>
+<span class="fc" id="L164">                    e.sourceType(),</span>
+<span class="fc" id="L165">                    e.sourceId(),</span>
+<span class="fc" id="L166">                    e.processorAccountId(),</span>
+<span class="fc" id="L167">                    e.orderId(),</span>
+<span class="fc" id="L168">                    e.paymentId(),</span>
+<span class="fc" id="L169">                    e.payoutId(),</span>
+<span class="fc" id="L170">                    e.reversesEntryId(),</span>
+<span class="fc" id="L171">                    e.description(),</span>
+<span class="fc" id="L172">                    e.effectiveAt(),</span>
+<span class="fc" id="L173">                    List.copyOf(lines));</span>
+        }
+    }
+
+    @Schema(name = &quot;JournalEntryList&quot;)
+<span class="fc" id="L178">    public record JournalEntryList(List&lt;JournalEntryResponse&gt; entries) {}</span>
+
+    // ---- endpoints ---------------------------------------------------------------------------------------------
+
+    @GetMapping(&quot;/invariants&quot;)
+    @Operation(
+            summary = &quot;Evaluate the ledger invariants I1 to I10&quot;,
+            description = &quot;I1 to I6 cover the whole journal; I7 to I9 tie one processor account to MockPay's&quot;
+                    + &quot; settlement file and the bank statement and are NOT_APPLICABLE until those exist.&quot;)
+    @ApiResponse(
+            responseCode = &quot;200&quot;,
+            description = &quot;The checklist&quot;,
+            content =
+                    @Content(mediaType = &quot;application/json&quot;, schema = @Schema(implementation = InvariantReport.class)))
+    @ApiResponse(
+            responseCode = &quot;400&quot;,
+            description = &quot;Invalid processorAccountId&quot;,
+            content = @Content(mediaType = PROBLEM, schema = @Schema(ref = ProblemTypes.SCHEMA_REF)))
+    InvariantReport invariants(
+            @Parameter(description = ACCOUNT_DESCRIPTION)
+                    @RequestParam(required = false)
+                    @Size(max = 32)
+                    @Pattern(regexp = ACCOUNT_PATTERN)
+                    String processorAccountId) {
+<span class="fc" id="L202">        String account = accountOrDefault(processorAccountId);</span>
+<span class="fc" id="L203">        List&lt;InvariantResult&gt; results = invariants.evaluate(account);</span>
+<span class="fc" id="L204">        return new InvariantReport(</span>
+                account,
+<span class="fc" id="L206">                clock.instant(),</span>
+<span class="fc" id="L207">                count(results, InvariantStatus.PASS),</span>
+<span class="fc" id="L208">                count(results, InvariantStatus.FAIL),</span>
+<span class="fc" id="L209">                count(results, InvariantStatus.NOT_APPLICABLE),</span>
+<span class="fc" id="L210">                results.stream().map(InvariantResultResponse::from).toList());</span>
+    }
+
+    @GetMapping(&quot;/trial-balance&quot;)
+    @Operation(summary = &quot;The trial balance of one processor account: every account with its debits and credits&quot;)
+    @ApiResponse(
+            responseCode = &quot;200&quot;,
+            description = &quot;The trial balance&quot;,
+            content = @Content(mediaType = &quot;application/json&quot;, schema = @Schema(implementation = TrialBalance.class)))
+    @ApiResponse(
+            responseCode = &quot;400&quot;,
+            description = &quot;Invalid processorAccountId&quot;,
+            content = @Content(mediaType = PROBLEM, schema = @Schema(ref = ProblemTypes.SCHEMA_REF)))
+    TrialBalance trialBalance(
+            @Parameter(description = ACCOUNT_DESCRIPTION)
+                    @RequestParam(required = false)
+                    @Size(max = 32)
+                    @Pattern(regexp = ACCOUNT_PATTERN)
+                    String processorAccountId) {
+<span class="fc" id="L229">        String account = accountOrDefault(processorAccountId);</span>
+<span class="fc" id="L230">        List&lt;LedgerQueries.TrialBalanceRow&gt; rows = queries.trialBalance(account);</span>
+<span class="fc" id="L231">        long debits = 0;</span>
+<span class="fc" id="L232">        long credits = 0;</span>
+<span class="fc bfc" id="L233" title="All 2 branches covered.">        for (LedgerQueries.TrialBalanceRow row : rows) {</span>
+<span class="fc" id="L234">            debits = Math.addExact(debits, row.debitsMinor());</span>
+<span class="fc" id="L235">            credits = Math.addExact(credits, row.creditsMinor());</span>
+<span class="fc" id="L236">        }</span>
+<span class="fc" id="L237">        return new TrialBalance(</span>
+                account,
+<span class="fc" id="L239">                rows.stream()</span>
+<span class="fc" id="L240">                        .map(r -&gt; new TrialBalanceRowResponse(</span>
+<span class="fc" id="L241">                                r.accountCode(),</span>
+<span class="fc" id="L242">                                r.name(),</span>
+<span class="fc" id="L243">                                r.accountType(),</span>
+<span class="fc" id="L244">                                r.normalSide(),</span>
+<span class="fc" id="L245">                                r.debitsMinor(),</span>
+<span class="fc" id="L246">                                r.creditsMinor(),</span>
+<span class="fc" id="L247">                                r.balanceMinor()))</span>
+<span class="fc" id="L248">                        .toList(),</span>
+                debits,
+                credits);
+    }
+
+    @GetMapping(&quot;/entries&quot;)
+    @Operation(
+            summary = &quot;Journal entries, newest first&quot;,
+            description = &quot;Every filter is optional; without processorAccountId, entries of every account are listed.&quot;)
+    @ApiResponse(
+            responseCode = &quot;200&quot;,
+            description = &quot;Matching entries with their lines&quot;,
+            content =
+                    @Content(mediaType = &quot;application/json&quot;, schema = @Schema(implementation = JournalEntryList.class)))
+    @ApiResponse(
+            responseCode = &quot;400&quot;,
+            description = &quot;Invalid filter or limit&quot;,
+            content = @Content(mediaType = PROBLEM, schema = @Schema(ref = ProblemTypes.SCHEMA_REF)))
+    JournalEntryList entries(
+            @Parameter(description = &quot;Only entries for this order&quot;) @RequestParam(required = false) UUID orderId,
+            @Parameter(description = &quot;Only entries for this MockPay payment id&quot;)
+                    @RequestParam(required = false)
+                    @Size(max = 64)
+                    @Pattern(regexp = &quot;[A-Za-z0-9_-]+&quot;)
+                    String paymentId,
+            @Parameter(description = ACCOUNT_DESCRIPTION)
+                    @RequestParam(required = false)
+                    @Size(max = 32)
+                    @Pattern(regexp = ACCOUNT_PATTERN)
+                    String processorAccountId,
+            @Parameter(description = &quot;At most this many entries, 1 to 200&quot;)
+                    @RequestParam(defaultValue = &quot;50&quot;)
+                    @Min(1)
+                    @Max(200)
+                    int limit) {
+<span class="fc" id="L283">        return new JournalEntryList(queries.entries(orderId, paymentId, processorAccountId, limit).stream()</span>
+<span class="fc" id="L284">                .map(JournalEntryResponse::from)</span>
+<span class="fc" id="L285">                .toList());</span>
+    }
+
+    private String accountOrDefault(String processorAccountId) {
+<span class="fc bfc" id="L289" title="All 2 branches covered.">        return processorAccountId == null ? properties.processorAccountId() : processorAccountId;</span>
+    }
+
+    private static int count(List&lt;InvariantResult&gt; results, InvariantStatus status) {
+<span class="fc bfc" id="L293" title="All 2 branches covered.">        return (int) results.stream().filter(r -&gt; r.status() == status).count();</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

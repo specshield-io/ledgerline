@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Csv.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">ledgerline-api</a> &gt; <a href="index.source.html" class="el_package">com.specshield.ledgerline.domain.recon</a> &gt; <span class="el_source">Csv.java</span></div><h1>Csv.java</h1><pre class="source lang-java linenums">package com.specshield.ledgerline.domain.recon;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * The small RFC 4180 subset the synthetic files use: comma-separated fields, a field quoted only when it contains a
+ * comma or a quote, a doubled quote inside quotes. Records never span lines.
+ */
+final class Csv {
+
+    private Csv() {}
+
+    static String field(String value) {
+<span class="fc bfc" id="L15" title="All 2 branches covered.">        if (value == null) {</span>
+<span class="fc" id="L16">            return &quot;&quot;;</span>
+        }
+<span class="fc bfc" id="L18" title="All 4 branches covered.">        if (value.indexOf(',') &lt; 0 &amp;&amp; value.indexOf('&quot;') &lt; 0) {</span>
+<span class="fc" id="L19">            return value;</span>
+        }
+<span class="fc" id="L21">        return '&quot;' + value.replace(&quot;\&quot;&quot;, &quot;\&quot;\&quot;&quot;) + '&quot;';</span>
+    }
+
+    static String row(String... fields) {
+<span class="fc" id="L25">        StringBuilder sb = new StringBuilder();</span>
+<span class="fc bfc" id="L26" title="All 2 branches covered.">        for (int i = 0; i &lt; fields.length; i++) {</span>
+<span class="fc bfc" id="L27" title="All 2 branches covered.">            if (i &gt; 0) {</span>
+<span class="fc" id="L28">                sb.append(',');</span>
+            }
+<span class="fc" id="L30">            sb.append(field(fields[i]));</span>
+        }
+<span class="fc" id="L32">        return sb.append('\n').toString();</span>
+    }
+
+    /** Splits one record. @throws IllegalArgumentException for an unterminated or misplaced quote */
+    static List&lt;String&gt; split(String line) {
+<span class="fc" id="L37">        List&lt;String&gt; fields = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L38">        StringBuilder current = new StringBuilder();</span>
+<span class="fc" id="L39">        boolean quoted = false;</span>
+<span class="fc" id="L40">        boolean wasQuoted = false;</span>
+<span class="fc bfc" id="L41" title="All 2 branches covered.">        for (int i = 0; i &lt; line.length(); i++) {</span>
+<span class="fc" id="L42">            char c = line.charAt(i);</span>
+<span class="fc bfc" id="L43" title="All 2 branches covered.">            if (quoted) {</span>
+<span class="fc bfc" id="L44" title="All 6 branches covered.">                if (c == '&quot;' &amp;&amp; i + 1 &lt; line.length() &amp;&amp; line.charAt(i + 1) == '&quot;') {</span>
+<span class="fc" id="L45">                    current.append('&quot;');</span>
+<span class="fc" id="L46">                    i++;</span>
+<span class="fc bfc" id="L47" title="All 2 branches covered.">                } else if (c == '&quot;') {</span>
+<span class="fc" id="L48">                    quoted = false;</span>
+                } else {
+<span class="fc" id="L50">                    current.append(c);</span>
+                }
+<span class="fc bfc" id="L52" title="All 2 branches covered.">            } else if (c == ',') {</span>
+<span class="fc" id="L53">                fields.add(current.toString());</span>
+<span class="fc" id="L54">                current.setLength(0);</span>
+<span class="fc" id="L55">                wasQuoted = false;</span>
+<span class="pc bpc" id="L56" title="1 of 6 branches missed.">            } else if (c == '&quot;' &amp;&amp; current.isEmpty() &amp;&amp; !wasQuoted) {</span>
+<span class="fc" id="L57">                quoted = true;</span>
+<span class="fc" id="L58">                wasQuoted = true;</span>
+<span class="fc bfc" id="L59" title="All 4 branches covered.">            } else if (c == '&quot;' || wasQuoted) {</span>
+<span class="fc" id="L60">                throw new IllegalArgumentException(&quot;misplaced quote at column &quot; + (i + 1));</span>
+            } else {
+<span class="fc" id="L62">                current.append(c);</span>
+            }
+        }
+<span class="fc bfc" id="L65" title="All 2 branches covered.">        if (quoted) {</span>
+<span class="fc" id="L66">            throw new IllegalArgumentException(&quot;unterminated quote&quot;);</span>
+        }
+<span class="fc" id="L68">        fields.add(current.toString());</span>
+<span class="fc" id="L69">        return fields;</span>
+    }
+
+    /** Lines of a file without the line terminators; CRLF is accepted and one trailing empty line is ignored. */
+    static List&lt;String&gt; lines(String content) {
+<span class="fc" id="L74">        List&lt;String&gt; lines =</span>
+<span class="fc" id="L75">                new ArrayList&lt;&gt;(List.of(content.replace(&quot;\r\n&quot;, &quot;\n&quot;).split(&quot;\n&quot;, -1)));</span>
+<span class="pc bpc" id="L76" title="1 of 4 branches missed.">        if (!lines.isEmpty() &amp;&amp; lines.getLast().isEmpty()) {</span>
+<span class="fc" id="L77">            lines.removeLast();</span>
+        }
+<span class="fc" id="L79">        return lines;</span>
+    }
+
+    static String emptyToNull(String value) {
+<span class="fc bfc" id="L83" title="All 2 branches covered.">        return value.isEmpty() ? null : value;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

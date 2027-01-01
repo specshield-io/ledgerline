@@ -1,0 +1,133 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ReconStats.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">ledgerline-api</a> &gt; <a href="index.source.html" class="el_package">com.specshield.ledgerline.application</a> &gt; <span class="el_source">ReconStats.java</span></div><h1>ReconStats.java</h1><pre class="source lang-java linenums">package com.specshield.ledgerline.application;
+
+import com.specshield.ledgerline.application.BreakStore.StoredBreak;
+import com.specshield.ledgerline.domain.ledger.InvariantCode;
+import com.specshield.ledgerline.domain.ledger.InvariantResult;
+import com.specshield.ledgerline.domain.ledger.InvariantStatus;
+import com.specshield.ledgerline.domain.recon.BreakStatus;
+import com.specshield.ledgerline.domain.recon.MatchResult;
+import com.specshield.ledgerline.domain.recon.MatchRule;
+import com.specshield.ledgerline.domain.recon.PayoutStatus;
+import com.specshield.ledgerline.domain.recon.ReportingCategory;
+import com.specshield.ledgerline.domain.recon.SettlementLine;
+import com.specshield.ledgerline.domain.recon.SettlementPayout;
+import java.time.Instant;
+import java.util.EnumSet;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * The figures stored in {@code recon_runs.stats}, all longs. Eligible items are the deduplicated charge, refund, dispute
+ * and payout-reversal lines plus the PAID payouts; auto-matched ones are the R1, R2 and R4 matches. Rates are integer
+ * basis points, rounded down, and 0 when nothing is eligible.
+ */
+final class ReconStats {
+
+<span class="fc" id="L29">    static final Set&lt;ReportingCategory&gt; L1_CATEGORIES = EnumSet.of(</span>
+            ReportingCategory.CHARGE,
+            ReportingCategory.REFUND,
+            ReportingCategory.DISPUTE,
+            ReportingCategory.PAYOUT_REVERSAL);
+<span class="fc" id="L34">    static final Set&lt;MatchRule&gt; AUTO_RULES = EnumSet.of(MatchRule.R1, MatchRule.R2, MatchRule.R4);</span>
+
+    private ReconStats() {}
+
+    /** The inputs one run's figures are computed from. Instants are null when that file is missing. */
+<span class="fc" id="L39">    record Inputs(</span>
+            int ledgerItems,
+            List&lt;SettlementLine&gt; lines,
+            List&lt;SettlementPayout&gt; payouts,
+            int bankLines,
+            List&lt;MatchResult&gt; matches,
+            List&lt;StoredBreak&gt; breaks,
+            List&lt;InvariantResult&gt; invariants,
+            Instant settlementReceivedAt,
+            Instant bankReceivedAt) {}
+
+    static Map&lt;String, Long&gt; compute(Inputs in) {
+<span class="fc" id="L51">        long eligibleCount = 0;</span>
+<span class="fc" id="L52">        long eligibleMinor = 0;</span>
+<span class="fc" id="L53">        Set&lt;String&gt; seen = new HashSet&lt;&gt;();</span>
+<span class="fc bfc" id="L54" title="All 2 branches covered.">        for (SettlementLine line : in.lines()) {</span>
+<span class="fc bfc" id="L55" title="All 4 branches covered.">            if (seen.add(line.balanceTransactionId()) &amp;&amp; L1_CATEGORIES.contains(line.category())) {</span>
+<span class="fc" id="L56">                eligibleCount++;</span>
+<span class="fc" id="L57">                eligibleMinor = Math.addExact(eligibleMinor, Math.absExact(line.netMinor()));</span>
+            }
+<span class="fc" id="L59">        }</span>
+<span class="fc bfc" id="L60" title="All 2 branches covered.">        for (SettlementPayout payout : in.payouts()) {</span>
+<span class="fc bfc" id="L61" title="All 2 branches covered.">            if (payout.status() == PayoutStatus.PAID) {</span>
+<span class="fc" id="L62">                eligibleCount++;</span>
+<span class="fc" id="L63">                eligibleMinor = Math.addExact(eligibleMinor, payout.amountMinor());</span>
+            }
+<span class="fc" id="L65">        }</span>
+<span class="fc" id="L66">        long matchedCount = 0;</span>
+<span class="fc" id="L67">        long matchedMinor = 0;</span>
+<span class="fc bfc" id="L68" title="All 2 branches covered.">        for (MatchResult match : in.matches()) {</span>
+<span class="fc bfc" id="L69" title="All 2 branches covered.">            if (AUTO_RULES.contains(match.rule())) {</span>
+<span class="fc" id="L70">                matchedCount++;</span>
+<span class="fc" id="L71">                matchedMinor = Math.addExact(matchedMinor, Math.absExact(match.amountMinor()));</span>
+            }
+<span class="fc" id="L73">        }</span>
+<span class="fc" id="L74">        long openBreaks = 0;</span>
+<span class="fc" id="L75">        long openMinor = 0;</span>
+<span class="fc" id="L76">        long inTransitMinor = 0;</span>
+<span class="fc bfc" id="L77" title="All 2 branches covered.">        for (StoredBreak b : in.breaks()) {</span>
+<span class="fc bfc" id="L78" title="All 2 branches covered.">            if (b.status().isOpen()) {</span>
+<span class="fc" id="L79">                openBreaks++;</span>
+<span class="fc" id="L80">                openMinor = Math.addExact(openMinor, b.amountMinor());</span>
+            }
+<span class="fc bfc" id="L82" title="All 2 branches covered.">            if (b.status() == BreakStatus.IN_TRANSIT) {</span>
+<span class="fc" id="L83">                inTransitMinor = Math.addExact(inTransitMinor, b.amountMinor());</span>
+            }
+<span class="fc" id="L85">        }</span>
+<span class="fc" id="L86">        Map&lt;String, Long&gt; stats = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L87">        stats.put(&quot;ledgerItems&quot;, (long) in.ledgerItems());</span>
+<span class="fc" id="L88">        stats.put(&quot;settlementLines&quot;, (long) in.lines().size());</span>
+<span class="fc" id="L89">        stats.put(&quot;bankLines&quot;, (long) in.bankLines());</span>
+<span class="fc" id="L90">        stats.put(&quot;eligibleCount&quot;, eligibleCount);</span>
+<span class="fc" id="L91">        stats.put(&quot;eligibleMinor&quot;, eligibleMinor);</span>
+<span class="fc" id="L92">        stats.put(&quot;autoMatchedCount&quot;, matchedCount);</span>
+<span class="fc" id="L93">        stats.put(&quot;autoMatchedMinor&quot;, matchedMinor);</span>
+<span class="fc" id="L94">        stats.put(&quot;autoMatchRateCountBps&quot;, bps(matchedCount, eligibleCount));</span>
+<span class="fc" id="L95">        stats.put(&quot;autoMatchRateValueBps&quot;, bps(matchedMinor, eligibleMinor));</span>
+<span class="fc" id="L96">        stats.put(&quot;openBreaks&quot;, openBreaks);</span>
+<span class="fc" id="L97">        stats.put(&quot;openBreaksMinor&quot;, openMinor);</span>
+<span class="fc" id="L98">        stats.put(&quot;inTransitMinor&quot;, inTransitMinor);</span>
+<span class="fc" id="L99">        stats.put(&quot;unexplainedProcessorMinor&quot;, unexplained(in.invariants(), InvariantCode.PROCESSOR_RECEIVABLE_TIES));</span>
+<span class="fc" id="L100">        stats.put(&quot;unexplainedInTransitMinor&quot;, unexplained(in.invariants(), InvariantCode.IN_TRANSIT_TIES));</span>
+<span class="fc" id="L101">        stats.put(&quot;unexplainedCashMinor&quot;, unexplained(in.invariants(), InvariantCode.CASH_TIES_TO_BANK));</span>
+<span class="fc" id="L102">        stats.put(&quot;invariantsPassed&quot;, count(in.invariants(), InvariantStatus.PASS));</span>
+<span class="fc" id="L103">        stats.put(&quot;invariantsFailed&quot;, count(in.invariants(), InvariantStatus.FAIL));</span>
+<span class="fc" id="L104">        stats.put(&quot;invariantsNotApplicable&quot;, count(in.invariants(), InvariantStatus.NOT_APPLICABLE));</span>
+<span class="fc" id="L105">        stats.put(&quot;settlementReceivedAtEpochMs&quot;, epochMs(in.settlementReceivedAt()));</span>
+<span class="fc" id="L106">        stats.put(&quot;bankReceivedAtEpochMs&quot;, epochMs(in.bankReceivedAt()));</span>
+<span class="fc" id="L107">        return stats;</span>
+    }
+
+    /** floor(10000 * part / whole), 0 when whole is 0. */
+    static long bps(long part, long whole) {
+<span class="fc bfc" id="L112" title="All 2 branches covered.">        return whole == 0 ? 0 : Math.multiplyExact(part, 10_000L) / whole;</span>
+    }
+
+    /** What the ledger shows minus the outside figure (0 while the invariant is not applicable). */
+    private static long unexplained(List&lt;InvariantResult&gt; results, InvariantCode code) {
+<span class="fc bfc" id="L117" title="All 2 branches covered.">        for (InvariantResult r : results) {</span>
+<span class="fc bfc" id="L118" title="All 4 branches covered.">            if (r.code() == code &amp;&amp; r.status() != InvariantStatus.NOT_APPLICABLE) {</span>
+<span class="fc" id="L119">                return Math.subtractExact(r.actualMinor(), r.expectedMinor());</span>
+            }
+<span class="fc" id="L121">        }</span>
+<span class="fc" id="L122">        return 0;</span>
+    }
+
+    private static long count(List&lt;InvariantResult&gt; results, InvariantStatus status) {
+<span class="fc bfc" id="L126" title="All 2 branches covered.">        return results.stream().filter(r -&gt; r.status() == status).count();</span>
+    }
+
+    private static long epochMs(Instant at) {
+<span class="fc bfc" id="L130" title="All 2 branches covered.">        return at == null ? 0 : at.toEpochMilli();</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

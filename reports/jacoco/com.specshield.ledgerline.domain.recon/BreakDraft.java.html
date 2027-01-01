@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>BreakDraft.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">ledgerline-api</a> &gt; <a href="index.source.html" class="el_package">com.specshield.ledgerline.domain.recon</a> &gt; <span class="el_source">BreakDraft.java</span></div><h1>BreakDraft.java</h1><pre class="source lang-java linenums">package com.specshield.ledgerline.domain.recon;
+
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.UUID;
+
+/**
+ * A break the matcher found, before it is stored.
+ *
+ * @param ledgerEffects account code to signed, debit-positive cents on the clearing accounts (1000, 1010, 1100): how
+ *     far booking the correction would move each, which is what invariants I7 to I9 add to the ledger balance
+ */
+public record BreakDraft(
+        BreakLayer layer,
+        BreakType type,
+        Severity severity,
+        BreakStatus initialStatus,
+        UUID orderId,
+        String paymentId,
+        String payoutId,
+        UUID journalEntryId,
+        Long settlementLineId,
+        Long bankLineId,
+        Long expectedMinor,
+        Long actualMinor,
+        Map&lt;String, Long&gt; ledgerEffects,
+        LocalDate expectedBy,
+        String suggestedAction,
+        List&lt;MatchCandidate&gt; candidates,
+        List&lt;RuleAttempt&gt; rulesTried) {
+
+<span class="fc" id="L34">    public BreakDraft {</span>
+<span class="fc" id="L35">        Objects.requireNonNull(layer, &quot;layer&quot;);</span>
+<span class="fc" id="L36">        Objects.requireNonNull(type, &quot;type&quot;);</span>
+<span class="fc" id="L37">        Objects.requireNonNull(severity, &quot;severity&quot;);</span>
+<span class="fc" id="L38">        Objects.requireNonNull(initialStatus, &quot;initialStatus&quot;);</span>
+<span class="fc" id="L39">        ledgerEffects = Map.copyOf(ledgerEffects);</span>
+<span class="fc" id="L40">        candidates = List.copyOf(candidates);</span>
+<span class="fc" id="L41">        rulesTried = List.copyOf(rulesTried);</span>
+<span class="fc" id="L42">    }</span>
+
+    /** abs(actual - expected) when both are known, otherwise abs of whichever is known, otherwise 0. */
+    public long amountMinor() {
+<span class="fc" id="L46">        return BreakDraft.amount(expectedMinor, actualMinor);</span>
+    }
+
+    public static long amount(Long expected, Long actual) {
+<span class="fc bfc" id="L50" title="All 4 branches covered.">        if (expected != null &amp;&amp; actual != null) {</span>
+<span class="fc" id="L51">            return Math.absExact(Math.subtractExact(actual, expected));</span>
+        }
+<span class="fc bfc" id="L53" title="All 2 branches covered.">        Long known = expected != null ? expected : actual;</span>
+<span class="fc bfc" id="L54" title="All 2 branches covered.">        return known == null ? 0 : Math.absExact(known);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>JournalLine.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">ledgerline-api</a> &gt; <a href="index.source.html" class="el_package">com.specshield.ledgerline.domain.ledger</a> &gt; <span class="el_source">JournalLine.java</span></div><h1>JournalLine.java</h1><pre class="source lang-java linenums">package com.specshield.ledgerline.domain.ledger;
+
+import com.specshield.ledgerline.domain.Money;
+import java.util.Objects;
+
+/**
+ * One line of a journal entry. The amount is always positive; {@link #side()} says which way it moves the account.
+ * {@link Money} already rejects negative amounts and currencies other than USD.
+ */
+public record JournalLine(AccountCode account, Side side, Money amount) {
+
+<span class="fc" id="L12">    public JournalLine {</span>
+<span class="fc" id="L13">        Objects.requireNonNull(account, &quot;account&quot;);</span>
+<span class="fc" id="L14">        Objects.requireNonNull(side, &quot;side&quot;);</span>
+<span class="fc" id="L15">        Objects.requireNonNull(amount, &quot;amount&quot;);</span>
+<span class="fc bfc" id="L16" title="All 2 branches covered.">        if (amount.isZero()) {</span>
+<span class="fc" id="L17">            throw new IllegalArgumentException(&quot;a journal line must not be zero (&quot; + account.code() + &quot;)&quot;);</span>
+        }
+<span class="fc" id="L19">    }</span>
+
+    public static JournalLine debit(AccountCode account, Money amount) {
+<span class="fc" id="L22">        return new JournalLine(account, Side.DEBIT, amount);</span>
+    }
+
+    public static JournalLine credit(AccountCode account, Money amount) {
+<span class="fc" id="L26">        return new JournalLine(account, Side.CREDIT, amount);</span>
+    }
+
+    /** The same amount on the same account, on the other side. */
+    public JournalLine mirrored() {
+<span class="fc" id="L31">        return new JournalLine(account, side.opposite(), amount);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

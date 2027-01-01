@@ -5,6 +5,7 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
+import java.util.regex.Pattern;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpHeaders;
@@ -12,7 +13,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
- * Applies {@link RateLimiter}: starting a chaos scenario uses the chaos plan (10/min); every other request to the API
+ * Applies {@link RateLimiter}: starting a chaos or reconciliation scenario, and delivering a reconciliation run's next
+ * bank day, use the chaos plan (10/min); every other request to the API
  * and its documentation uses the public plan (240/min, room for the operations console polling). Webhooks (HMAC-authenticated provider traffic), the demo
  * merchant and actuator endpoints are not limited here.
  *
@@ -22,56 +24,65 @@ import org.springframework.web.filter.OncePerRequestFilter;
  */
 public class RateLimitFilter extends OncePerRequestFilter {
 
-<span class="fc" id="L25">    private static final Logger log = LoggerFactory.getLogger(RateLimitFilter.class);</span>
+<span class="fc" id="L27">    private static final Logger log = LoggerFactory.getLogger(RateLimitFilter.class);</span>
+
+<span class="fc" id="L29">    private static final Pattern ADVANCE_BANK_DAY = Pattern.compile(&quot;/api/v1/recon/runs/[^/]+/advance-bank-day&quot;);</span>
 
     private final RateLimiter limiter;
     private final ClientIpResolver clients;
     private final ProblemResponses problems;
 
-<span class="fc" id="L31">    public RateLimitFilter(RateLimiter limiter, ClientIpResolver clients, ProblemResponses problems) {</span>
-<span class="fc" id="L32">        this.limiter = limiter;</span>
-<span class="fc" id="L33">        this.clients = clients;</span>
-<span class="fc" id="L34">        this.problems = problems;</span>
-<span class="fc" id="L35">    }</span>
+<span class="fc" id="L35">    public RateLimitFilter(RateLimiter limiter, ClientIpResolver clients, ProblemResponses problems) {</span>
+<span class="fc" id="L36">        this.limiter = limiter;</span>
+<span class="fc" id="L37">        this.clients = clients;</span>
+<span class="fc" id="L38">        this.problems = problems;</span>
+<span class="fc" id="L39">    }</span>
 
     static RateLimiter.Plan planFor(HttpServletRequest request) {
-<span class="fc" id="L38">        String path = request.getRequestURI();</span>
-<span class="fc bfc" id="L39" title="All 4 branches covered.">        if (&quot;POST&quot;.equals(request.getMethod()) &amp;&amp; path.startsWith(&quot;/api/v1/chaos/scenarios/&quot;)) {</span>
-<span class="fc" id="L40">            return RateLimiter.Plan.CHAOS;</span>
+<span class="fc" id="L42">        String path = request.getRequestURI();</span>
+<span class="fc bfc" id="L43" title="All 4 branches covered.">        if (&quot;POST&quot;.equals(request.getMethod()) &amp;&amp; startsScenarioWork(path)) {</span>
+<span class="fc" id="L44">            return RateLimiter.Plan.CHAOS;</span>
         }
-<span class="pc bpc" id="L42" title="2 of 6 branches missed.">        if (path.startsWith(&quot;/api/&quot;) || path.startsWith(&quot;/v3/api-docs&quot;) || path.startsWith(&quot;/swagger-ui&quot;)) {</span>
-<span class="fc" id="L43">            return RateLimiter.Plan.PUBLIC;</span>
+<span class="pc bpc" id="L46" title="2 of 6 branches missed.">        if (path.startsWith(&quot;/api/&quot;) || path.startsWith(&quot;/v3/api-docs&quot;) || path.startsWith(&quot;/swagger-ui&quot;)) {</span>
+<span class="fc" id="L47">            return RateLimiter.Plan.PUBLIC;</span>
         }
-<span class="fc" id="L45">        return null;</span>
+<span class="fc" id="L49">        return null;</span>
+    }
+
+    /** Chaos and reconciliation scenario starts, and delivering a reconciliation run's next bank day. */
+    static boolean startsScenarioWork(String path) {
+<span class="fc bfc" id="L54" title="All 2 branches covered.">        return path.startsWith(&quot;/api/v1/chaos/scenarios/&quot;)</span>
+<span class="fc bfc" id="L55" title="All 2 branches covered.">                || path.startsWith(&quot;/api/v1/recon/scenarios/&quot;)</span>
+<span class="fc bfc" id="L56" title="All 2 branches covered.">                || ADVANCE_BANK_DAY.matcher(path).matches();</span>
     }
 
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
-<span class="fc" id="L51">        RateLimiter.Plan plan = planFor(request);</span>
-<span class="fc bfc" id="L52" title="All 2 branches covered.">        if (plan == null) {</span>
-<span class="fc" id="L53">            chain.doFilter(request, response);</span>
-<span class="fc" id="L54">            return;</span>
+<span class="fc" id="L62">        RateLimiter.Plan plan = planFor(request);</span>
+<span class="fc bfc" id="L63" title="All 2 branches covered.">        if (plan == null) {</span>
+<span class="fc" id="L64">            chain.doFilter(request, response);</span>
+<span class="fc" id="L65">            return;</span>
         }
-<span class="fc" id="L56">        String client = clients.resolve(request);</span>
-<span class="fc" id="L57">        RateLimiter.Decision decision = limiter.tryConsume(plan, client);</span>
-<span class="fc bfc" id="L58" title="All 2 branches covered.">        if (decision.allowed()) {</span>
-<span class="fc" id="L59">            chain.doFilter(request, response);</span>
-<span class="fc" id="L60">            return;</span>
+<span class="fc" id="L67">        String client = clients.resolve(request);</span>
+<span class="fc" id="L68">        RateLimiter.Decision decision = limiter.tryConsume(plan, client);</span>
+<span class="fc bfc" id="L69" title="All 2 branches covered.">        if (decision.allowed()) {</span>
+<span class="fc" id="L70">            chain.doFilter(request, response);</span>
+<span class="fc" id="L71">            return;</span>
         }
-<span class="fc" id="L62">        log.info(&quot;rate limit ({}) exceeded by {}&quot;, plan, client);</span>
-<span class="fc" id="L63">        response.setHeader(HttpHeaders.RETRY_AFTER, Long.toString(decision.retryAfterSeconds()));</span>
-<span class="fc" id="L64">        problems.write(</span>
+<span class="fc" id="L73">        log.info(&quot;rate limit ({}) exceeded by {}&quot;, plan, client);</span>
+<span class="fc" id="L74">        response.setHeader(HttpHeaders.RETRY_AFTER, Long.toString(decision.retryAfterSeconds()));</span>
+<span class="fc" id="L75">        problems.write(</span>
                 request,
                 response,
-<span class="fc" id="L67">                ProblemResponses.problem(</span>
+<span class="fc" id="L78">                ProblemResponses.problem(</span>
                         HttpStatus.TOO_MANY_REQUESTS,
                         ProblemTypes.RATE_LIMITED,
                         &quot;Too many requests&quot;,
-<span class="fc bfc" id="L71" title="All 2 branches covered.">                        plan == RateLimiter.Plan.CHAOS</span>
-<span class="fc" id="L72">                                ? &quot;Chaos scenarios are limited per client. Retry after the Retry-After delay.&quot;</span>
-<span class="fc" id="L73">                                : &quot;Requests are limited per client. Retry after the Retry-After delay.&quot;,</span>
+<span class="fc bfc" id="L82" title="All 2 branches covered.">                        plan == RateLimiter.Plan.CHAOS</span>
+<span class="fc" id="L83">                                ? &quot;Scenario starts are limited per client. Retry after the Retry-After delay.&quot;</span>
+<span class="fc" id="L84">                                : &quot;Requests are limited per client. Retry after the Retry-After delay.&quot;,</span>
                         null));
-<span class="fc" id="L75">    }</span>
+<span class="fc" id="L86">    }</span>
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

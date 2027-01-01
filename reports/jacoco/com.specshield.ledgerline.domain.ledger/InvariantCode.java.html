@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>InvariantCode.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">ledgerline-api</a> &gt; <a href="index.source.html" class="el_package">com.specshield.ledgerline.domain.ledger</a> &gt; <span class="el_source">InvariantCode.java</span></div><h1>InvariantCode.java</h1><pre class="source lang-java linenums">package com.specshield.ledgerline.domain.ledger;
+
+/** The ledger invariants I1 to I10 (ADR 0007, D11), in checklist order. */
+<span class="fc" id="L4">public enum InvariantCode {</span>
+<span class="fc" id="L5">    ENTRY_BALANCED(</span>
+            &quot;I1&quot;, &quot;Every entry balances&quot;, &quot;Each journal entry has at least 2 lines and its debits equal its credits.&quot;),
+<span class="fc" id="L7">    USD_POSITIVE_LINES(&quot;I2&quot;, &quot;Lines are positive USD&quot;, &quot;Every journal line is in USD with an amount above zero.&quot;),</span>
+<span class="fc" id="L8">    APPEND_ONLY_ENFORCED(</span>
+            &quot;I3&quot;,
+            &quot;The journal is append-only&quot;,
+            &quot;The database has the append-only triggers on both journal tables and the deferred balance trigger.&quot;),
+<span class="fc" id="L12">    TRIAL_BALANCE_ZERO(&quot;I4&quot;, &quot;Trial balance is zero&quot;, &quot;Total debits equal total credits across all accounts.&quot;),</span>
+<span class="fc" id="L13">    ONE_CAPTURE_PER_PAID_ORDER(</span>
+            &quot;I5&quot;,
+            &quot;One capture per paid order&quot;,
+            &quot;Each paid or refunded order has exactly one unreversed capture whose revenue equals the order amount.&quot;),
+<span class="fc" id="L17">    REFUNDS_WITHIN_CAPTURE(</span>
+            &quot;I6&quot;, &quot;Refunds stay within the capture&quot;, &quot;No order has more refunds booked than its captured revenue.&quot;),
+<span class="fc" id="L19">    PROCESSOR_RECEIVABLE_TIES(</span>
+            &quot;I7&quot;,
+            &quot;Processor receivable ties to MockPay&quot;,
+            &quot;Balance of 1100 plus open-break effects on 1100 equals MockPay's ending balance.&quot;),
+<span class="fc" id="L23">    IN_TRANSIT_TIES(</span>
+            &quot;I8&quot;,
+            &quot;Cash in transit ties to open payouts&quot;,
+            &quot;Balance of 1010 plus open-break effects on 1010 equals the PAID payouts not yet deposited at the bank.&quot;),
+<span class="fc" id="L27">    CASH_TIES_TO_BANK(</span>
+            &quot;I9&quot;,
+            &quot;Cash ties to the bank&quot;,
+            &quot;Balance of 1000 plus open-break effects on 1000 equals the bank statement's closing ledger balance.&quot;),
+<span class="fc" id="L31">    SUSPENSE_NOT_AGED(&quot;I10&quot;, &quot;Suspense is not aged&quot;, &quot;No amount sits in 1900 Suspense beyond its SLA.&quot;);</span>
+
+    private final String id;
+    private final String title;
+    private final String howChecked;
+
+<span class="fc" id="L37">    InvariantCode(String id, String title, String howChecked) {</span>
+<span class="fc" id="L38">        this.id = id;</span>
+<span class="fc" id="L39">        this.title = title;</span>
+<span class="fc" id="L40">        this.howChecked = howChecked;</span>
+<span class="fc" id="L41">    }</span>
+
+    /** The short id, I1 to I10. */
+    public String id() {
+<span class="fc" id="L45">        return id;</span>
+    }
+
+    public String title() {
+<span class="fc" id="L49">        return title;</span>
+    }
+
+    public String howChecked() {
+<span class="fc" id="L53">        return howChecked;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

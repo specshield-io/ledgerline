@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>BreakType.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">ledgerline-api</a> &gt; <a href="index.source.html" class="el_package">com.specshield.ledgerline.domain.recon</a> &gt; <span class="el_source">BreakType.java</span></div><h1>BreakType.java</h1><pre class="source lang-java linenums">package com.specshield.ledgerline.domain.recon;
+
+/**
+ * The 18 break types with layer, default severity, owner and SLA in business days (ADR 0007, D9). A SpecShield demo
+ * policy, not an industry standard. {@code PAYOUT_IN_TRANSIT} has no SLA of its own: it is due by its expected-by date.
+ */
+<span class="fc" id="L7">public enum BreakType {</span>
+<span class="fc" id="L8">    MISSING_IN_LEDGER(BreakLayer.L1, Severity.SEV2, OwnerTeam.ENGINEERING, 1),</span>
+<span class="fc" id="L9">    MISSING_AT_PROCESSOR(BreakLayer.L1, Severity.SEV2, OwnerTeam.PAYMENTS_OPS, 2),</span>
+<span class="fc" id="L10">    AMOUNT_MISMATCH(BreakLayer.L1, Severity.SEV2, OwnerTeam.ENGINEERING, 2),</span>
+<span class="fc" id="L11">    FEE_MISMATCH(BreakLayer.L1, Severity.SEV3, OwnerTeam.ACCOUNTING, 5),</span>
+<span class="fc" id="L12">    REFUND_NOT_BOOKED(BreakLayer.L1, Severity.SEV2, OwnerTeam.ACCOUNTING, 2),</span>
+<span class="fc" id="L13">    DISPUTE_NOT_BOOKED(BreakLayer.L1, Severity.SEV2, OwnerTeam.RISK, 1),</span>
+<span class="fc" id="L14">    PAYOUT_REVERSAL_NOT_BOOKED(BreakLayer.L1, Severity.SEV1, OwnerTeam.PAYMENTS_OPS, 1),</span>
+<span class="fc" id="L15">    DUPLICATE_SETTLEMENT_LINE(BreakLayer.L1, Severity.SEV3, OwnerTeam.PAYMENTS_OPS, 5),</span>
+<span class="fc" id="L16">    PAYOUT_NETTING_DIFFERENCE(BreakLayer.L2, Severity.SEV2, OwnerTeam.PAYMENTS_OPS, 2),</span>
+<span class="fc" id="L17">    PAYOUT_IN_TRANSIT(BreakLayer.L2, Severity.SEV4, OwnerTeam.PAYMENTS_OPS, null),</span>
+<span class="fc" id="L18">    PAYOUT_OVERDUE(BreakLayer.L2, Severity.SEV2, OwnerTeam.PAYMENTS_OPS, 1),</span>
+<span class="fc" id="L19">    PAYOUT_AMOUNT_MISMATCH(BreakLayer.L2, Severity.SEV2, OwnerTeam.PAYMENTS_OPS, 2),</span>
+<span class="fc" id="L20">    AMBIGUOUS_MATCH(BreakLayer.L2, Severity.SEV3, OwnerTeam.PAYMENTS_OPS, 2),</span>
+<span class="fc" id="L21">    UNEXPECTED_BANK_CREDIT(BreakLayer.L2, Severity.SEV3, OwnerTeam.PAYMENTS_OPS, 2),</span>
+<span class="fc" id="L22">    UNEXPECTED_BANK_DEBIT(BreakLayer.L2, Severity.SEV2, OwnerTeam.PAYMENTS_OPS, 1),</span>
+<span class="fc" id="L23">    CLEARING_NOT_EXPLAINED(BreakLayer.L3, Severity.SEV1, OwnerTeam.ENGINEERING, 1),</span>
+<span class="fc" id="L24">    CASH_VARIANCE(BreakLayer.L3, Severity.SEV1, OwnerTeam.ACCOUNTING, 1),</span>
+<span class="fc" id="L25">    SUSPENSE_AGED(BreakLayer.L3, Severity.SEV2, OwnerTeam.ACCOUNTING, 2);</span>
+
+    private final BreakLayer layer;
+    private final Severity defaultSeverity;
+    private final OwnerTeam owner;
+    private final Integer slaBusinessDays;
+
+<span class="fc" id="L32">    BreakType(BreakLayer layer, Severity defaultSeverity, OwnerTeam owner, Integer slaBusinessDays) {</span>
+<span class="fc" id="L33">        this.layer = layer;</span>
+<span class="fc" id="L34">        this.defaultSeverity = defaultSeverity;</span>
+<span class="fc" id="L35">        this.owner = owner;</span>
+<span class="fc" id="L36">        this.slaBusinessDays = slaBusinessDays;</span>
+<span class="fc" id="L37">    }</span>
+
+    public BreakLayer layer() {
+<span class="fc" id="L40">        return layer;</span>
+    }
+
+    public Severity defaultSeverity() {
+<span class="fc" id="L44">        return defaultSeverity;</span>
+    }
+
+    public OwnerTeam owner() {
+<span class="fc" id="L48">        return owner;</span>
+    }
+
+    /** Business days from opening to the SLA, or null for {@code PAYOUT_IN_TRANSIT} (due by its expected-by date). */
+    public Integer slaBusinessDays() {
+<span class="fc" id="L53">        return slaBusinessDays;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

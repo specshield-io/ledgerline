@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>MatchResult.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">ledgerline-api</a> &gt; <a href="index.source.html" class="el_package">com.specshield.ledgerline.domain.recon</a> &gt; <span class="el_source">MatchResult.java</span></div><h1>MatchResult.java</h1><pre class="source lang-java linenums">package com.specshield.ledgerline.domain.recon;
+
+import java.util.Map;
+import java.util.UUID;
+
+/**
+ * One match: which records the rule tied together, for how much, with a score of 0 to 100 and an explanation.
+ *
+ * @param amountMinor signed cents: the settlement line's net for L1, the payout amount for L2
+ */
+public record MatchResult(
+        BreakLayer layer,
+        MatchRule rule,
+        UUID journalEntryId,
+        Long settlementLineId,
+        String payoutId,
+        Long bankLineId,
+        long amountMinor,
+        int score,
+        Map&lt;String, Object&gt; explanation) {
+
+<span class="fc" id="L22">    public MatchResult {</span>
+<span class="fc bfc" id="L23" title="All 4 branches covered.">        if (score &lt; 0 || score &gt; 100) {</span>
+<span class="fc" id="L24">            throw new IllegalArgumentException(&quot;score must be 0 to 100, was &quot; + score);</span>
+        }
+<span class="fc" id="L26">        explanation = Map.copyOf(explanation);</span>
+<span class="fc" id="L27">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

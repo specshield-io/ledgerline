@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ReconProperties.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">ledgerline-api</a> &gt; <a href="index.source.html" class="el_package">com.specshield.ledgerline.application</a> &gt; <span class="el_source">ReconProperties.java</span></div><h1>ReconProperties.java</h1><pre class="source lang-java linenums">package com.specshield.ledgerline.application;
+
+import com.specshield.ledgerline.domain.recon.BankFormat;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.PositiveOrZero;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.util.List;
+import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.boot.context.properties.bind.DefaultValue;
+import org.springframework.validation.annotation.Validated;
+
+/**
+ * Three-way reconciliation settings (ADR 0007, D5, D9 and D10). Synthetic demo values, not any bank's or processor's.
+ *
+ * @param enabled whether the synthetic MockPay settlement-file and bank-statement generators exist
+ * @param demoBusinessDate the fixed business date of scenario datasets
+ * @param processorCutoffUtc MockPay's activity cutoff on the day before the business date: activity created at or
+ *     after D-1 at this time stays unsettled
+ * @param bankCutoffUtc a payout effective at or after this time is expected the next business day
+ * @param arrivalWindowBusinessDays how many business days after its expected date a payout may still arrive
+ * @param holidays non-business days besides Saturdays and Sundays
+ * @param bankFormat the format the synthetic bank delivers statements in
+ * @param approvalThresholdMinor a break effect at or above this needs a second person's approval
+ * @param sev1ThresholdMinor a break of at least this amount is SEV1
+ * @param suspenseMaxAgeBusinessDays how long an unidentified receipt may sit in suspense (1900)
+ * @param disputeFeeMinor MockPay's synthetic dispute fee
+ * @param openingBalanceMinor the synthetic bank account's opening balance in scenario datasets
+ * @param bankAccountRef the synthetic bank account number
+ */
+@Validated
+@ConfigurationProperties(&quot;ledgerline.recon&quot;)
+public record ReconProperties(
+        @DefaultValue(&quot;false&quot;) boolean enabled,
+        @DefaultValue(&quot;2026-12-24&quot;) @NotNull LocalDate demoBusinessDate,
+        @DefaultValue(&quot;22:00&quot;) @NotNull LocalTime processorCutoffUtc,
+        @DefaultValue(&quot;21:00&quot;) @NotNull LocalTime bankCutoffUtc,
+        @DefaultValue(&quot;2&quot;) @PositiveOrZero @Max(30) int arrivalWindowBusinessDays,
+        @DefaultValue({&quot;2026-12-25&quot;, &quot;2027-01-01&quot;}) @NotNull List&lt;@NotNull LocalDate&gt; holidays,
+        @DefaultValue(&quot;BAI2&quot;) @NotNull BankFormat bankFormat,
+        @DefaultValue(&quot;100000&quot;) @Positive long approvalThresholdMinor,
+        @DefaultValue(&quot;1000000&quot;) @Positive long sev1ThresholdMinor,
+        @DefaultValue(&quot;2&quot;) @PositiveOrZero @Max(30) int suspenseMaxAgeBusinessDays,
+        @DefaultValue(&quot;1500&quot;) @PositiveOrZero long disputeFeeMinor,
+        @DefaultValue(&quot;1500000&quot;) long openingBalanceMinor,
+
+        @DefaultValue(&quot;000123456789&quot;) @NotBlank @Pattern(regexp = &quot;[0-9]{6,17}&quot;)
+        String bankAccountRef) {
+
+<span class="fc" id="L54">    public ReconProperties {</span>
+<span class="pc bpc" id="L55" title="1 of 2 branches missed.">        holidays = holidays == null ? List.of() : List.copyOf(holidays);</span>
+<span class="fc" id="L56">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

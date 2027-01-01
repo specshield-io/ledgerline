@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ReconL3.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">ledgerline-api</a> &gt; <a href="index.source.html" class="el_package">com.specshield.ledgerline.application</a> &gt; <span class="el_source">ReconL3.java</span></div><h1>ReconL3.java</h1><pre class="source lang-java linenums">package com.specshield.ledgerline.application;
+
+import com.specshield.ledgerline.domain.ledger.InvariantCode;
+import com.specshield.ledgerline.domain.ledger.InvariantResult;
+import com.specshield.ledgerline.domain.ledger.InvariantStatus;
+import com.specshield.ledgerline.domain.recon.BreakDraft;
+import com.specshield.ledgerline.domain.recon.BreakLayer;
+import com.specshield.ledgerline.domain.recon.BreakStatus;
+import com.specshield.ledgerline.domain.recon.BreakType;
+import com.specshield.ledgerline.domain.recon.BusinessCalendar;
+import com.specshield.ledgerline.domain.recon.ReconMatcher;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+/**
+ * The L3 balance proof (ADR 0007, D8): a failed I7 or I8 is CLEARING_NOT_EXPLAINED, I9 CASH_VARIANCE and I10
+ * SUSPENSE_AGED. The break's suggested action names the invariant, so a later pass knows which result clears it.
+ */
+final class ReconL3 {
+
+<span class="fc" id="L28">    static final Map&lt;InvariantCode, String&gt; ACTIONS = new EnumMap&lt;&gt;(Map.of(</span>
+            InvariantCode.PROCESSOR_RECEIVABLE_TIES, &quot;EXPLAIN_PROCESSOR_RECEIVABLE&quot;,
+            InvariantCode.IN_TRANSIT_TIES, &quot;EXPLAIN_CASH_IN_TRANSIT&quot;,
+            InvariantCode.CASH_TIES_TO_BANK, &quot;EXPLAIN_CASH_VARIANCE&quot;,
+            InvariantCode.SUSPENSE_NOT_AGED, &quot;CLEAR_AGED_SUSPENSE&quot;));
+
+    private ReconL3() {}
+
+    static BreakType typeFor(InvariantCode code) {
+<span class="fc bfc" id="L37" title="All 4 branches covered.">        return switch (code) {</span>
+<span class="fc" id="L38">            case PROCESSOR_RECEIVABLE_TIES, IN_TRANSIT_TIES -&gt; BreakType.CLEARING_NOT_EXPLAINED;</span>
+<span class="fc" id="L39">            case CASH_TIES_TO_BANK -&gt; BreakType.CASH_VARIANCE;</span>
+<span class="fc" id="L40">            case SUSPENSE_NOT_AGED -&gt; BreakType.SUSPENSE_AGED;</span>
+<span class="fc" id="L41">            default -&gt; null;</span>
+        };
+    }
+
+    /** One OPEN L3 break per failed I7 to I10, with that result's expected and actual figures. */
+    static List&lt;BreakDraft&gt; breaksFor(List&lt;InvariantResult&gt; results, long sev1ThresholdMinor) {
+<span class="fc" id="L47">        List&lt;BreakDraft&gt; drafts = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L48" title="All 2 branches covered.">        for (InvariantResult r : results) {</span>
+<span class="fc" id="L49">            BreakType type = typeFor(r.code());</span>
+<span class="fc bfc" id="L50" title="All 4 branches covered.">            if (type == null || r.status() != InvariantStatus.FAIL) {</span>
+<span class="fc" id="L51">                continue;</span>
+            }
+<span class="fc" id="L53">            drafts.add(new BreakDraft(</span>
+                    BreakLayer.L3,
+                    type,
+<span class="fc" id="L56">                    ReconMatcher.severity(type, r.expectedMinor(), r.actualMinor(), Map.of(), sev1ThresholdMinor),</span>
+                    BreakStatus.OPEN,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+<span class="fc" id="L64">                    r.expectedMinor(),</span>
+<span class="fc" id="L65">                    r.actualMinor(),</span>
+<span class="fc" id="L66">                    Map.of(),</span>
+                    null,
+<span class="fc" id="L68">                    ACTIONS.get(r.code()),</span>
+<span class="fc" id="L69">                    List.of(),</span>
+<span class="fc" id="L70">                    List.of()));</span>
+<span class="fc" id="L71">        }</span>
+<span class="fc" id="L72">        return drafts;</span>
+    }
+
+    /** The invariant an L3 break was opened for, from its suggested action. */
+    static Optional&lt;InvariantCode&gt; invariantOf(String suggestedAction) {
+<span class="fc" id="L77">        return ACTIONS.entrySet().stream()</span>
+<span class="fc" id="L78">                .filter(e -&gt; e.getValue().equals(suggestedAction))</span>
+<span class="fc" id="L79">                .map(Map.Entry::getKey)</span>
+<span class="fc" id="L80">                .findFirst();</span>
+    }
+
+    /**
+     * The end (23:59:59Z) of the break's due day: {@code slaBusinessDays} business days after the day it opened, or
+     * its expected-by date for a type without an SLA of its own (PAYOUT_IN_TRANSIT).
+     */
+    static Instant slaDueAt(BreakType type, LocalDate expectedBy, LocalDate openedOn, BusinessCalendar calendar) {
+<span class="fc bfc" id="L88" title="All 2 branches covered.">        LocalDate due = type.slaBusinessDays() == null</span>
+<span class="fc bfc" id="L89" title="All 2 branches covered.">                ? (expectedBy == null ? openedOn : expectedBy)</span>
+<span class="fc" id="L90">                : calendar.plusBusinessDays(openedOn, type.slaBusinessDays());</span>
+<span class="fc" id="L91">        return endOf(due);</span>
+    }
+
+    static Instant endOf(LocalDate day) {
+<span class="fc" id="L95">        return day.atTime(LocalTime.of(23, 59, 59)).toInstant(ZoneOffset.UTC);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

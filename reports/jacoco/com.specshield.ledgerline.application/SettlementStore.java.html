@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>SettlementStore.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">ledgerline-api</a> &gt; <a href="index.source.html" class="el_package">com.specshield.ledgerline.application</a> &gt; <span class="el_source">SettlementStore.java</span></div><h1>SettlementStore.java</h1><pre class="source lang-java linenums">package com.specshield.ledgerline.application;
+
+import com.specshield.ledgerline.domain.recon.SettlementBalanceSummary;
+import com.specshield.ledgerline.domain.recon.SettlementFile;
+import com.specshield.ledgerline.domain.recon.SettlementLine;
+import com.specshield.ledgerline.domain.recon.SettlementPayout;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+/** Port: MockPay settlement files as received (ADR 0007, D7). Writes join the caller's transaction. */
+public interface SettlementStore {
+
+    /** A stored file's header: whose it is, for which day, when it arrived and MockPay's ending balance. */
+<span class="fc" id="L17">    record StoredSettlementFile(</span>
+            UUID id, String processorAccountId, LocalDate businessDate, Instant receivedAt, long endingBalanceMinor) {}
+
+    Optional&lt;StoredSettlementFile&gt; findFile(UUID fileId);
+
+    /** What the report shows about a file: its name, digest, arrival and MockPay's balance summary. */
+<span class="fc" id="L23">    record FileHeader(String fileName, String sha256, Instant receivedAt, SettlementBalanceSummary summary) {}</span>
+
+    Optional&lt;FileHeader&gt; fileHeader(UUID fileId);
+
+    /** A stored file as received. */
+<span class="fc" id="L28">    record RawFile(String fileName, String content) {}</span>
+
+    /** The itemized CSV of the file, as received. */
+    Optional&lt;RawFile&gt; rawFile(UUID fileId);
+
+    /** One stored settlement line, with its payout's effective time. */
+    Optional&lt;SettlementLine&gt; findLine(long lineId);
+
+    Optional&lt;UUID&gt; findFileIdBySha(String sha256);
+
+    /**
+     * Stores the file, its lines and its payouts in one call. A payout id that an earlier file already reported keeps
+     * its first row.
+     *
+     * @return the new file id
+     */
+    UUID insertFile(
+            SettlementFile parsed,
+            List&lt;SettlementPayout&gt; payouts,
+            String itemizedRaw,
+            String balanceRaw,
+            String sha256,
+            Instant receivedAt);
+
+    /** The file's lines in line order. */
+    List&lt;SettlementLine&gt; linesForFile(UUID fileId);
+
+    List&lt;SettlementPayout&gt; payoutsForAccount(String processorAccountId);
+
+    Optional&lt;SettlementPayout&gt; findPayoutByReferenceToken(String referenceToken);
+
+    /** MockPay's ending balance in the account's latest file (by business date, then arrival), if any. */
+    Optional&lt;Long&gt; latestEndingBalance(String processorAccountId);
+
+    /** The sum of the account's PAID payouts that no BANK_DEPOSIT journal entry names; 0 when there are none. */
+    long unmatchedPaidPayoutsMinor(String processorAccountId);
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

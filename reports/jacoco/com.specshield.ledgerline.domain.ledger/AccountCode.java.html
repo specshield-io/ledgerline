@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>AccountCode.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">ledgerline-api</a> &gt; <a href="index.source.html" class="el_package">com.specshield.ledgerline.domain.ledger</a> &gt; <span class="el_source">AccountCode.java</span></div><h1>AccountCode.java</h1><pre class="source lang-java linenums">package com.specshield.ledgerline.domain.ledger;
+
+/**
+ * The synthetic chart of accounts (ADR 0007, D2). The codes, types and normal sides match the rows V7 seeds into
+ * {@code ledger_accounts}.
+ */
+<span class="fc" id="L7">public enum AccountCode {</span>
+<span class="fc" id="L8">    CASH_BANK(&quot;1000&quot;, AccountType.ASSET, Side.DEBIT),</span>
+<span class="fc" id="L9">    CASH_IN_TRANSIT(&quot;1010&quot;, AccountType.ASSET, Side.DEBIT),</span>
+<span class="fc" id="L10">    PROCESSOR_RECEIVABLE(&quot;1100&quot;, AccountType.ASSET, Side.DEBIT),</span>
+<span class="fc" id="L11">    SUSPENSE(&quot;1900&quot;, AccountType.ASSET, Side.DEBIT),</span>
+<span class="fc" id="L12">    OPENING_BALANCE_EQUITY(&quot;3000&quot;, AccountType.EQUITY, Side.CREDIT),</span>
+<span class="fc" id="L13">    SALES_REVENUE(&quot;4000&quot;, AccountType.REVENUE, Side.CREDIT),</span>
+<span class="fc" id="L14">    REFUNDS_AND_CHARGEBACKS(&quot;4900&quot;, AccountType.REVENUE, Side.DEBIT),</span>
+<span class="fc" id="L15">    PROCESSOR_FEES(&quot;6000&quot;, AccountType.EXPENSE, Side.DEBIT),</span>
+<span class="fc" id="L16">    DISPUTE_FEES(&quot;6010&quot;, AccountType.EXPENSE, Side.DEBIT),</span>
+<span class="fc" id="L17">    BANK_FEES(&quot;6020&quot;, AccountType.EXPENSE, Side.DEBIT),</span>
+<span class="fc" id="L18">    RECON_WRITE_OFFS(&quot;6900&quot;, AccountType.EXPENSE, Side.DEBIT);</span>
+
+    private final String code;
+    private final AccountType type;
+    private final Side normalSide;
+
+<span class="fc" id="L24">    AccountCode(String code, AccountType type, Side normalSide) {</span>
+<span class="fc" id="L25">        this.code = code;</span>
+<span class="fc" id="L26">        this.type = type;</span>
+<span class="fc" id="L27">        this.normalSide = normalSide;</span>
+<span class="fc" id="L28">    }</span>
+
+    public String code() {
+<span class="fc" id="L31">        return code;</span>
+    }
+
+    public AccountType type() {
+<span class="fc" id="L35">        return type;</span>
+    }
+
+    public Side normalSide() {
+<span class="fc" id="L39">        return normalSide;</span>
+    }
+
+    /** @throws IllegalArgumentException if no account has this code */
+    public static AccountCode fromCode(String code) {
+<span class="fc bfc" id="L44" title="All 2 branches covered.">        for (AccountCode account : values()) {</span>
+<span class="fc bfc" id="L45" title="All 2 branches covered.">            if (account.code.equals(code)) {</span>
+<span class="fc" id="L46">                return account;</span>
+            }
+        }
+<span class="fc" id="L49">        throw new IllegalArgumentException(&quot;unknown account code: &quot; + code);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

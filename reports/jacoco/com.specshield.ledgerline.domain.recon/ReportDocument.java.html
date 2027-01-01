@@ -1,0 +1,131 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ReportDocument.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">ledgerline-api</a> &gt; <a href="index.source.html" class="el_package">com.specshield.ledgerline.domain.recon</a> &gt; <span class="el_source">ReportDocument.java</span></div><h1>ReportDocument.java</h1><pre class="source lang-java linenums">package com.specshield.ledgerline.domain.recon;
+
+import com.specshield.ledgerline.domain.ledger.EntryType;
+import com.specshield.ledgerline.domain.ledger.InvariantResult;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.UUID;
+
+/**
+ * The daily reconciliation report of one run, as plain values (ADR 0007, D10). {@link ReportMarkdown} renders it; the
+ * API serves it as JSON. Lists are in the order the report shows them.
+ *
+ * @param rollForward MockPay's balance roll-forward, or null without a settlement file
+ */
+public record ReportDocument(
+        ReportHeader header,
+        List&lt;ReportProof&gt; proofs,
+        ReportRollForward rollForward,
+        List&lt;ReportLayerResult&gt; matchResults,
+        long autoMatchRateCountBps,
+        long autoMatchRateValueBps,
+        List&lt;ReportAgingRow&gt; breaksByTypeAndAge,
+        List&lt;ReportItem&gt; reconcilingItems,
+        List&lt;ReportOpenBreak&gt; topOpenBreaks,
+        List&lt;ReportAdjustment&gt; adjustments,
+        List&lt;InvariantResult&gt; invariants,
+        ReportSignOff signOff) {
+
+<span class="fc" id="L30">    public ReportDocument {</span>
+<span class="fc" id="L31">        proofs = List.copyOf(proofs);</span>
+<span class="fc" id="L32">        matchResults = List.copyOf(matchResults);</span>
+<span class="fc" id="L33">        breaksByTypeAndAge = List.copyOf(breaksByTypeAndAge);</span>
+<span class="fc" id="L34">        reconcilingItems = List.copyOf(reconcilingItems);</span>
+<span class="fc" id="L35">        topOpenBreaks = List.copyOf(topOpenBreaks);</span>
+<span class="fc" id="L36">        adjustments = List.copyOf(adjustments);</span>
+<span class="fc" id="L37">        invariants = List.copyOf(invariants);</span>
+<span class="fc" id="L38">    }</span>
+
+    /** @param settlementFile null without a settlement file; {@code bankFile} likewise */
+<span class="fc" id="L41">    public record ReportHeader(</span>
+            UUID runId,
+            String scenario,
+            String processorAccountId,
+            LocalDate businessDate,
+            String status,
+            Instant generatedAt,
+            ReportFileRef settlementFile,
+            ReportBankFileRef bankFile) {}
+
+<span class="fc" id="L51">    public record ReportFileRef(String name, String sha256, Instant receivedAt) {}</span>
+
+<span class="fc" id="L53">    public record ReportBankFileRef(</span>
+            String name,
+            BankFormat format,
+            String accountRef,
+            LocalDate asOfDate,
+            Integer asOfModifier,
+            String sha256,
+            Instant receivedAt) {}
+
+    /**
+     * One clearing account proven against its outside figure: unexplained = ledger + explained - external.
+     *
+     * @param externalMinor null while there is no outside figure (no file yet); {@code unexplainedMinor} likewise
+     */
+<span class="fc" id="L67">    public record ReportProof(</span>
+            String accountCode,
+            String name,
+            long ledgerBalanceMinor,
+            String externalLabel,
+            Long externalMinor,
+            long explainedByOpenBreaksMinor,
+            int openBreakCount,
+            Long unexplainedMinor) {}
+
+<span class="fc" id="L77">    public record ReportRollForward(</span>
+            long startingMinor, long activityMinor, long payoutsMinor, long endingMinor, boolean identityHolds) {}
+
+<span class="fc" id="L80">    public record ReportLayerResult(</span>
+            BreakLayer layer,
+            long eligibleCount,
+            long autoMatchedCount,
+            long autoMatchedMinor,
+            long manualCount,
+            long openBreakCount,
+            long openBreakMinor) {}
+
+    /** Open breaks of one type by aging bucket (business days): 0-1, 2-3, 4-7, 8-30 and &gt;30. */
+<span class="fc" id="L90">    public record ReportAgingRow(</span>
+            BreakType type, long days0to1, long days2to3, long days4to7, long days8to30, long over30) {
+
+        public long total() {
+<span class="fc" id="L94">            return days0to1 + days2to3 + days4to7 + days8to30 + over30;</span>
+        }
+    }
+
+    /** A timing difference or outstanding claim: CAPTURED_AFTER_CUTOFF, IN_TRANSIT, SUSPENSE or CLAIM_OUTSTANDING. */
+<span class="fc" id="L99">    public record ReportItem(String kind, String ref, long amountMinor, LocalDate expectedBy) {}</span>
+
+<span class="fc" id="L101">    public record ReportOpenBreak(</span>
+            long id,
+            BreakType type,
+            Severity severity,
+            BreakStatus status,
+            String ref,
+            long amountMinor,
+            int ageBusinessDays,
+            Instant slaDueAt) {}
+
+<span class="fc" id="L111">    public record ReportAdjustment(</span>
+            long breakId,
+            BreakType type,
+            ResolutionCode resolutionCode,
+            UUID entryId,
+            EntryType entryType,
+            long amountMinor,
+            String proposedBy,
+            Instant proposedAt,
+            String approvedBy,
+            Instant approvedAt) {}
+
+<span class="fc" id="L123">    public record ReportSignOff(</span>
+            String preparedBy,
+            Instant preparedAt,
+            String reviewedBy,
+            Instant reviewedAt,
+            String reportSha256,
+            boolean locked) {}
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

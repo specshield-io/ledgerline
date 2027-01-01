@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ResolutionPolicy.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">ledgerline-api</a> &gt; <a href="index.source.html" class="el_package">com.specshield.ledgerline.domain.recon</a> &gt; <span class="el_source">ResolutionPolicy.java</span></div><h1>ResolutionPolicy.java</h1><pre class="source lang-java linenums">package com.specshield.ledgerline.domain.recon;
+
+import static com.specshield.ledgerline.domain.recon.ResolutionCode.BANK_ERROR_CLAIMED;
+import static com.specshield.ledgerline.domain.recon.ResolutionCode.BOOKED_ADJUSTMENT;
+import static com.specshield.ledgerline.domain.recon.ResolutionCode.DUPLICATE_IGNORED;
+import static com.specshield.ledgerline.domain.recon.ResolutionCode.MATCHED_MANUALLY;
+import static com.specshield.ledgerline.domain.recon.ResolutionCode.PSP_ERROR_CLAIMED;
+import static com.specshield.ledgerline.domain.recon.ResolutionCode.WRITE_OFF;
+
+import java.util.List;
+
+/**
+ * Which resolution codes an operator may propose for each break type (ADR 0007, D10). A SpecShield demo policy. The
+ * system owns PAYOUT_IN_TRANSIT and the L3 types: they clear themselves when the money arrives or the balance ties.
+ */
+public final class ResolutionPolicy {
+
+    private ResolutionPolicy() {}
+
+    public static List&lt;ResolutionCode&gt; allowed(BreakType type) {
+<span class="fc bfc" id="L21" title="All 10 branches covered.">        return switch (type) {</span>
+<span class="fc" id="L22">            case MISSING_IN_LEDGER, FEE_MISMATCH -&gt; List.of(BOOKED_ADJUSTMENT, PSP_ERROR_CLAIMED);</span>
+<span class="fc" id="L23">            case MISSING_AT_PROCESSOR, AMOUNT_MISMATCH -&gt; List.of(PSP_ERROR_CLAIMED, WRITE_OFF);</span>
+<span class="fc" id="L24">            case REFUND_NOT_BOOKED, DISPUTE_NOT_BOOKED, PAYOUT_REVERSAL_NOT_BOOKED -&gt; List.of(BOOKED_ADJUSTMENT);</span>
+<span class="fc" id="L25">            case DUPLICATE_SETTLEMENT_LINE, PAYOUT_NETTING_DIFFERENCE -&gt; List.of(DUPLICATE_IGNORED, PSP_ERROR_CLAIMED);</span>
+<span class="fc" id="L26">            case PAYOUT_OVERDUE -&gt; List.of(PSP_ERROR_CLAIMED, BANK_ERROR_CLAIMED);</span>
+<span class="fc" id="L27">            case PAYOUT_AMOUNT_MISMATCH -&gt; List.of(BANK_ERROR_CLAIMED, PSP_ERROR_CLAIMED);</span>
+<span class="fc" id="L28">            case AMBIGUOUS_MATCH -&gt; List.of(MATCHED_MANUALLY);</span>
+<span class="fc" id="L29">            case UNEXPECTED_BANK_CREDIT -&gt; List.of(BANK_ERROR_CLAIMED);</span>
+<span class="fc" id="L30">            case UNEXPECTED_BANK_DEBIT -&gt; List.of(BOOKED_ADJUSTMENT, BANK_ERROR_CLAIMED);</span>
+<span class="fc" id="L31">            case PAYOUT_IN_TRANSIT, CLEARING_NOT_EXPLAINED, CASH_VARIANCE, SUSPENSE_AGED -&gt; List.of();</span>
+        };
+    }
+
+    /** MATCHED_MANUALLY names the candidate it picks. */
+    public static boolean requiresCandidate(ResolutionCode code) {
+<span class="fc bfc" id="L37" title="All 2 branches covered.">        return code == MATCHED_MANUALLY;</span>
+    }
+
+    /** Adjustments and write-offs always need a second person; any other code once the amount reaches the threshold. */
+    public static boolean requiresApproval(ResolutionCode code, long amountMinor, long approvalThresholdMinor) {
+<span class="fc bfc" id="L42" title="All 6 branches covered.">        return code == BOOKED_ADJUSTMENT || code == WRITE_OFF || Math.absExact(amountMinor) &gt;= approvalThresholdMinor;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

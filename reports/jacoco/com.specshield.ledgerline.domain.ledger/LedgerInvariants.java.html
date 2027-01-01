@@ -1,0 +1,132 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>LedgerInvariants.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">ledgerline-api</a> &gt; <a href="index.source.html" class="el_package">com.specshield.ledgerline.domain.ledger</a> &gt; <span class="el_source">LedgerInvariants.java</span></div><h1>LedgerInvariants.java</h1><pre class="source lang-java linenums">package com.specshield.ledgerline.domain.ledger;
+
+import java.util.List;
+import java.util.UUID;
+
+/**
+ * Evaluates the ledger invariants I1 to I10 (ADR 0007, D11) over a {@link LedgerFigures} snapshot. Pure: the same
+ * figures always give the same results. I1 to I6 are global; I7 to I9 tie one processor account to an outside figure
+ * and are NOT_APPLICABLE until that figure exists.
+ */
+public final class LedgerInvariants {
+
+    private LedgerInvariants() {}
+
+    public static List&lt;InvariantResult&gt; evaluate(LedgerFigures f) {
+<span class="fc" id="L16">        return List.of(</span>
+<span class="fc" id="L17">                none(InvariantCode.ENTRY_BALANCED, f.unbalancedEntryIds(), &quot;unbalanced entries&quot;),</span>
+<span class="fc" id="L18">                none(</span>
+                        InvariantCode.USD_POSITIVE_LINES,
+<span class="fc" id="L20">                        f.entriesWithBadLines(),</span>
+                        &quot;entries with non-USD or non-positive lines&quot;),
+<span class="fc" id="L22">                appendOnly(f.appendOnlyTriggersPresent()),</span>
+<span class="fc" id="L23">                trialBalance(f.totalDebitsMinor(), f.totalCreditsMinor()),</span>
+<span class="fc" id="L24">                none(</span>
+                        InvariantCode.ONE_CAPTURE_PER_PAID_ORDER,
+<span class="fc" id="L26">                        f.paidOrdersWithoutSingleCapture(),</span>
+                        &quot;paid orders without exactly one matching capture&quot;),
+<span class="fc" id="L28">                none(</span>
+                        InvariantCode.REFUNDS_WITHIN_CAPTURE,
+<span class="fc" id="L30">                        f.ordersRefundedBeyondCapture(),</span>
+                        &quot;orders refunded beyond their capture&quot;),
+<span class="fc" id="L32">                ties(</span>
+                        InvariantCode.PROCESSOR_RECEIVABLE_TIES,
+                        AccountCode.PROCESSOR_RECEIVABLE,
+                        f,
+<span class="fc" id="L36">                        f.processorEndingBalanceMinor(),</span>
+                        &quot;MockPay ending balance&quot;,
+                        &quot;no settlement file yet&quot;),
+<span class="fc" id="L39">                ties(</span>
+                        InvariantCode.IN_TRANSIT_TIES,
+                        AccountCode.CASH_IN_TRANSIT,
+                        f,
+<span class="fc" id="L43">                        f.unmatchedPaidPayoutsMinor(),</span>
+                        &quot;PAID payouts not yet deposited&quot;,
+                        &quot;no settlement file yet&quot;),
+<span class="fc" id="L46">                ties(</span>
+                        InvariantCode.CASH_TIES_TO_BANK,
+                        AccountCode.CASH_BANK,
+                        f,
+<span class="fc" id="L50">                        f.bankClosingLedgerMinor(),</span>
+                        &quot;bank closing ledger balance&quot;,
+                        &quot;no bank statement yet&quot;),
+<span class="fc" id="L53">                agedSuspense(f.agedSuspenseRefs()));</span>
+    }
+
+    /** PASS when the list of offenders is empty; expected 0, actual the number of offenders. */
+    private static InvariantResult none(InvariantCode code, List&lt;UUID&gt; offenders, String what) {
+<span class="fc" id="L58">        List&lt;String&gt; refs = offenders.stream().map(UUID::toString).toList();</span>
+<span class="fc bfc" id="L59" title="All 2 branches covered.">        return refs.isEmpty()</span>
+<span class="fc" id="L60">                ? new InvariantResult(code, InvariantStatus.PASS, 0L, 0L, &quot;no &quot; + what, List.of())</span>
+<span class="fc" id="L61">                : new InvariantResult(</span>
+<span class="fc" id="L62">                        code, InvariantStatus.FAIL, 0L, (long) refs.size(), refs.size() + &quot; &quot; + what, refs);</span>
+    }
+
+    private static InvariantResult appendOnly(boolean present) {
+<span class="fc bfc" id="L66" title="All 2 branches covered.">        return present</span>
+<span class="fc" id="L67">                ? new InvariantResult(</span>
+                        InvariantCode.APPEND_ONLY_ENFORCED,
+                        InvariantStatus.PASS,
+                        null,
+                        null,
+                        &quot;append-only and balance triggers are installed&quot;,
+<span class="fc" id="L73">                        List.of())</span>
+<span class="fc" id="L74">                : new InvariantResult(</span>
+                        InvariantCode.APPEND_ONLY_ENFORCED,
+                        InvariantStatus.FAIL,
+                        null,
+                        null,
+                        &quot;a journal trigger is missing or disabled&quot;,
+<span class="fc" id="L80">                        List.of());</span>
+    }
+
+    /** Expected: debits; actual: credits. */
+    private static InvariantResult trialBalance(long debits, long credits) {
+<span class="fc" id="L85">        long difference = Math.subtractExact(debits, credits);</span>
+<span class="fc" id="L86">        return new InvariantResult(</span>
+                InvariantCode.TRIAL_BALANCE_ZERO,
+<span class="fc bfc" id="L88" title="All 2 branches covered.">                difference == 0 ? InvariantStatus.PASS : InvariantStatus.FAIL,</span>
+<span class="fc" id="L89">                debits,</span>
+<span class="fc" id="L90">                credits,</span>
+                &quot;debits &quot; + debits + &quot;, credits &quot; + credits + &quot;, difference &quot; + difference,
+<span class="fc" id="L92">                List.of());</span>
+    }
+
+    /** Expected: the outside figure; actual: the account balance plus open-break effects. */
+    private static InvariantResult ties(
+            InvariantCode code,
+            AccountCode account,
+            LedgerFigures f,
+            Long outside,
+            String outsideName,
+            String notApplicableReason) {
+<span class="fc bfc" id="L103" title="All 2 branches covered.">        if (outside == null) {</span>
+<span class="fc" id="L104">            return new InvariantResult(</span>
+<span class="fc" id="L105">                    code, InvariantStatus.NOT_APPLICABLE, null, null, notApplicableReason, List.of());</span>
+        }
+<span class="fc" id="L107">        long adjusted = f.adjustedBalance(account);</span>
+<span class="fc" id="L108">        long difference = Math.subtractExact(adjusted, outside);</span>
+<span class="fc" id="L109">        return new InvariantResult(</span>
+                code,
+<span class="fc bfc" id="L111" title="All 2 branches covered.">                difference == 0 ? InvariantStatus.PASS : InvariantStatus.FAIL,</span>
+                outside,
+<span class="fc" id="L113">                adjusted,</span>
+<span class="fc" id="L114">                account.code() + &quot; plus open-break effects is &quot; + adjusted + &quot;, &quot; + outsideName + &quot; is &quot; + outside</span>
+                        + &quot;, unexplained &quot; + difference,
+<span class="fc" id="L116">                List.of());</span>
+    }
+
+    private static InvariantResult agedSuspense(List&lt;String&gt; refs) {
+<span class="fc bfc" id="L120" title="All 2 branches covered.">        return refs.isEmpty()</span>
+<span class="fc" id="L121">                ? new InvariantResult(</span>
+<span class="fc" id="L122">                        InvariantCode.SUSPENSE_NOT_AGED, InvariantStatus.PASS, 0L, 0L, &quot;no aged suspense&quot;, List.of())</span>
+<span class="fc" id="L123">                : new InvariantResult(</span>
+                        InvariantCode.SUSPENSE_NOT_AGED,
+                        InvariantStatus.FAIL,
+<span class="fc" id="L126">                        0L,</span>
+<span class="fc" id="L127">                        (long) refs.size(),</span>
+<span class="fc" id="L128">                        refs.size() + &quot; aged suspense items&quot;,</span>
+                        refs);
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

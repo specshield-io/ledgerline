@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>BankCsvParser.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">ledgerline-api</a> &gt; <a href="index.source.html" class="el_package">com.specshield.ledgerline.domain.recon</a> &gt; <span class="el_source">BankCsvParser.java</span></div><h1>BankCsvParser.java</h1><pre class="source lang-java linenums">package com.specshield.ledgerline.domain.recon;
+
+import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Parses the generic synthetic bank CSV of ADR 0007, D6d. The opening balance is the first running balance minus the
+ * first amount; the closing balance is the last running balance; every row must continue the running balance.
+ */
+public final class BankCsvParser {
+
+    private static final int COLUMNS = 9;
+
+    private BankCsvParser() {}
+
+    /** @throws BankCsvFormatException naming the row of the first problem */
+    public static BankStatement parse(String content, String accountRef, LocalDate asOfDate) {
+<span class="fc" id="L20">        List&lt;String&gt; rows = Csv.lines(content);</span>
+<span class="fc bfc" id="L21" title="All 4 branches covered.">        if (rows.isEmpty() || !rows.getFirst().equals(BankCsvWriter.HEADER)) {</span>
+<span class="fc" id="L22">            throw new BankCsvFormatException(&quot;row 0: unknown header&quot;);</span>
+        }
+<span class="fc bfc" id="L24" title="All 2 branches covered.">        if (rows.size() &lt; 2) {</span>
+<span class="fc" id="L25">            throw new BankCsvFormatException(&quot;the statement has no rows, so it has no balances&quot;);</span>
+        }
+<span class="fc" id="L27">        List&lt;BankStatementLine&gt; lines = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L28">        long opening = 0;</span>
+<span class="fc" id="L29">        long running = 0;</span>
+<span class="fc bfc" id="L30" title="All 2 branches covered.">        for (int i = 1; i &lt; rows.size(); i++) {</span>
+            try {
+<span class="fc" id="L32">                List&lt;String&gt; f = Csv.split(rows.get(i));</span>
+<span class="fc bfc" id="L33" title="All 2 branches covered.">                if (f.size() != COLUMNS) {</span>
+<span class="fc" id="L34">                    throw new IllegalArgumentException(&quot;expected &quot; + COLUMNS + &quot; columns, found &quot; + f.size());</span>
+                }
+<span class="fc" id="L36">                LocalDate.parse(f.get(0), BankCsvWriter.DATE);</span>
+<span class="fc" id="L37">                LocalDate valueDate = LocalDate.parse(f.get(1), BankCsvWriter.DATE);</span>
+<span class="fc" id="L38">                long amount = MinorUnits.parse(f.get(3));</span>
+<span class="fc bfc" id="L39" title="All 2 branches covered.">                if (!f.get(4).equals(&quot;USD&quot;)) {</span>
+<span class="fc" id="L40">                    throw new IllegalArgumentException(&quot;currency must be USD, was &quot; + f.get(4));</span>
+                }
+                // The BAI2 type code decides the direction; the amount's sign must agree, so zero never does.
+<span class="fc" id="L43">                Direction direction = Direction.ofTypeCode(f.get(5));</span>
+<span class="fc bfc" id="L44" title="All 4 branches covered.">                if (Long.signum(amount) != (direction == Direction.CREDIT ? 1 : -1)) {</span>
+<span class="fc" id="L45">                    throw new IllegalArgumentException(</span>
+<span class="fc" id="L46">                            &quot;type &quot; + f.get(5) + &quot; is a &quot; + direction + &quot; but the amount is &quot; + f.get(3));</span>
+                }
+<span class="fc" id="L48">                long balance = MinorUnits.parse(f.get(8));</span>
+<span class="fc bfc" id="L49" title="All 2 branches covered.">                if (i == 1) {</span>
+<span class="fc" id="L50">                    opening = Math.subtractExact(balance, amount);</span>
+<span class="fc bfc" id="L51" title="All 2 branches covered.">                } else if (Math.addExact(running, amount) != balance) {</span>
+<span class="fc" id="L52">                    throw new BankCsvFormatException(&quot;row &quot; + i + &quot;: running balance discontinuity: &quot;</span>
+<span class="fc" id="L53">                            + MinorUnits.format(running) + &quot; + &quot; + f.get(3) + &quot; is not &quot; + f.get(8));</span>
+                }
+<span class="fc" id="L55">                running = balance;</span>
+<span class="fc" id="L56">                lines.add(new BankStatementLine(</span>
+                        null,
+                        i,
+<span class="fc" id="L59">                        f.get(5),</span>
+                        direction,
+<span class="fc" id="L61">                        Math.absExact(amount),</span>
+                        valueDate,
+<span class="fc" id="L63">                        f.get(6),</span>
+<span class="fc" id="L64">                        Csv.emptyToNull(f.get(7)),</span>
+<span class="fc" id="L65">                        f.get(2),</span>
+<span class="fc" id="L66">                        List.of()));</span>
+<span class="fc" id="L67">            } catch (IllegalArgumentException | ArithmeticException | DateTimeParseException e) {</span>
+<span class="fc" id="L68">                throw new BankCsvFormatException(&quot;row &quot; + i + &quot;: &quot; + e.getMessage());</span>
+<span class="fc" id="L69">            }</span>
+        }
+<span class="fc" id="L71">        return new BankStatement(</span>
+                BankFormat.CSV,
+                null,
+                null,
+                null,
+                null,
+                null,
+                accountRef,
+                asOfDate,
+                null,
+                null,
+                opening,
+                running,
+                lines);
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

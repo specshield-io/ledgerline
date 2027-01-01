@@ -1,0 +1,378 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ScenarioDatasets.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">ledgerline-api</a> &gt; <a href="index.source.html" class="el_package">com.specshield.ledgerline.domain.recon</a> &gt; <span class="el_source">ScenarioDatasets.java</span></div><h1>ScenarioDatasets.java</h1><pre class="source lang-java linenums">package com.specshield.ledgerline.domain.recon;
+
+import com.specshield.ledgerline.domain.Money;
+import com.specshield.ledgerline.domain.OrderStatus;
+import com.specshield.ledgerline.domain.ledger.EntryType;
+import com.specshield.ledgerline.domain.ledger.FeeSchedule;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.EnumSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+
+/**
+ * Builds the synthetic business day of each {@link ReconScenario} (ADR 0007, D12). Pure and deterministic: the same
+ * scenario, account and settings always give an equal dataset.
+ *
+ * &lt;p&gt;The base day has 40 orders captured on D-1 (orders 39 and 40 after MockPay's 22:00Z cutoff, so unsettled), a
+ * partial refund of order 1, one payout A effective D 00:00Z with everything else, and bank day 1 crediting A. Each
+ * scenario changes its own order numbers, so {@code bad-day} is the union of every change except the clean day and
+ * the file resend.
+ */
+public final class ScenarioDatasets {
+
+    public static final int ORDERS = 40;
+    public static final long REFUND_MINOR = 2000;
+    static final int EXTRA_ORDER = 41;
+    static final long EXTRA_ORDER_MINOR = 3300;
+    static final long AMOUNT_SHORTFALL_MINOR = 499;
+    static final long ACH_CREDIT_MINOR = 25_000;
+    static final long SERVICE_FEE_MINOR = 3500;
+<span class="fc" id="L37">    static final FeeSchedule DRIFTED_FEES = new FeeSchedule(310, 30);</span>
+    static final String ORDER_TEXT = &quot;Ledgerline demo order&quot;;
+
+    static final int PAYOUT_A = 1;
+    static final int PAYOUT_H = 2;
+    static final int PAYOUT_F = 3;
+    static final int PAYOUT_B1 = 4;
+    static final int PAYOUT_B2 = 5;
+
+    private ScenarioDatasets() {}
+
+    /** The scenarios whose changes a scenario applies: itself, or for {@code bad-day} every change but two. */
+    static Set&lt;ReconScenario&gt; deltas(ReconScenario scenario) {
+<span class="fc bfc" id="L50" title="All 2 branches covered.">        if (scenario != ReconScenario.BAD_DAY) {</span>
+<span class="fc" id="L51">            return EnumSet.of(scenario);</span>
+        }
+<span class="fc" id="L53">        Set&lt;ReconScenario&gt; all = EnumSet.allOf(ReconScenario.class);</span>
+<span class="fc" id="L54">        all.removeAll(EnumSet.of(ReconScenario.CLEAN_DAY, ReconScenario.BANK_FILE_RESEND, ReconScenario.BAD_DAY));</span>
+<span class="fc" id="L55">        return all;</span>
+    }
+
+    /** Order n's amount: 500 + ((n * 7919) mod 24501) cents. */
+    static long baseAmount(int n) {
+<span class="fc" id="L60">        return 500 + Math.floorMod(n * 7919L, 24_501L);</span>
+    }
+
+    /**
+     * @param calendar business days, for the bank day after a holiday
+     * @param accountRef the synthetic bank account, which every bank day is for
+     */
+    public static ScenarioDataset build(
+            ReconScenario scenario,
+            String acct,
+            LocalDate d,
+            FeeSchedule fees,
+            long disputeFeeMinor,
+            long openingMinor,
+            String accountRef,
+            BusinessCalendar calendar) {
+<span class="fc" id="L76">        Objects.requireNonNull(accountRef, &quot;accountRef&quot;);</span>
+<span class="fc bfc" id="L77" title="All 4 branches covered.">        if (!acct.startsWith(&quot;mp_acct_&quot;) || acct.length() &lt;= 8) {</span>
+<span class="fc" id="L78">            throw new IllegalArgumentException(&quot;processor account must be mp_acct_&lt;id&gt;, was &quot; + acct);</span>
+        }
+<span class="fc" id="L80">        return new Builder(deltas(scenario), scenario, acct, d, fees, disputeFeeMinor, openingMinor, calendar).build();</span>
+    }
+
+    /**
+     * The opening ledger balance of bank day {@code index}: {@code openingMinor} for the first, the earlier day's
+     * opening for a day that reissues an earlier as-of date, otherwise the previous day's closing.
+     */
+    public static long openingOf(ScenarioDataset dataset, int index, long openingMinor) {
+<span class="fc" id="L88">        List&lt;BankDay&gt; days = dataset.bankDays();</span>
+<span class="fc" id="L89">        long[] openings = new long[index + 1];</span>
+<span class="fc" id="L90">        openings[0] = openingMinor;</span>
+<span class="fc bfc" id="L91" title="All 2 branches covered.">        for (int k = 1; k &lt;= index; k++) {</span>
+<span class="fc" id="L92">            openings[k] = closing(days.get(k - 1), openings[k - 1]);</span>
+<span class="fc bfc" id="L93" title="All 2 branches covered.">            for (int j = k - 1; j &gt;= 0; j--) {</span>
+<span class="fc bfc" id="L94" title="All 2 branches covered.">                if (days.get(j).asOf().equals(days.get(k).asOf())) {</span>
+<span class="fc" id="L95">                    openings[k] = openings[j];</span>
+<span class="fc" id="L96">                    break;</span>
+                }
+            }
+        }
+<span class="fc" id="L100">        return openings[index];</span>
+    }
+
+    static long closing(BankDay day, long opening) {
+<span class="fc" id="L104">        long closing = opening;</span>
+<span class="fc bfc" id="L105" title="All 2 branches covered.">        for (BankActivity line : day.lines()) {</span>
+<span class="fc" id="L106">            closing = Math.addExact(closing, line.signedAmountMinor());</span>
+<span class="fc" id="L107">        }</span>
+<span class="fc" id="L108">        return closing;</span>
+    }
+
+    private static final class Builder {
+        private final Set&lt;ReconScenario&gt; on;
+        private final ReconScenario scenario;
+        private final String acct;
+        private final LocalDate d;
+        private final FeeSchedule fees;
+        private final long disputeFeeMinor;
+        private final long openingMinor;
+        private final BusinessCalendar calendar;
+        private final Instant dStart;
+        private final Instant dayBefore;
+
+        Builder(
+                Set&lt;ReconScenario&gt; on,
+                ReconScenario scenario,
+                String acct,
+                LocalDate d,
+                FeeSchedule fees,
+                long disputeFeeMinor,
+                long openingMinor,
+<span class="fc" id="L131">                BusinessCalendar calendar) {</span>
+<span class="fc" id="L132">            this.on = on;</span>
+<span class="fc" id="L133">            this.scenario = scenario;</span>
+<span class="fc" id="L134">            this.acct = acct;</span>
+<span class="fc" id="L135">            this.d = d;</span>
+<span class="fc" id="L136">            this.fees = fees;</span>
+<span class="fc" id="L137">            this.disputeFeeMinor = disputeFeeMinor;</span>
+<span class="fc" id="L138">            this.openingMinor = openingMinor;</span>
+<span class="fc" id="L139">            this.calendar = calendar;</span>
+<span class="fc" id="L140">            this.dStart = d.atStartOfDay(ZoneOffset.UTC).toInstant();</span>
+<span class="fc" id="L141">            this.dayBefore = d.minusDays(1).atStartOfDay(ZoneOffset.UTC).toInstant();</span>
+<span class="fc" id="L142">        }</span>
+
+        private boolean has(ReconScenario delta) {
+<span class="fc" id="L145">            return on.contains(delta);</span>
+        }
+
+        long amount(int n) {
+<span class="fc bfc" id="L149" title="All 6 branches covered.">            if (has(ReconScenario.AMBIGUOUS_PAYOUT) &amp;&amp; (n == 20 || n == 21)) {</span>
+<span class="fc" id="L150">                return baseAmount(n - 2);</span>
+            }
+<span class="fc bfc" id="L152" title="All 2 branches covered.">            return n == EXTRA_ORDER ? EXTRA_ORDER_MINOR : baseAmount(n);</span>
+        }
+
+        Instant captured(int n) {
+<span class="fc bfc" id="L156" title="All 2 branches covered.">            if (n == 39) {</span>
+<span class="fc" id="L157">                return dayBefore.plus(Duration.ofHours(22).plusMinutes(15));</span>
+            }
+<span class="fc bfc" id="L159" title="All 2 branches covered.">            if (n == 40) {</span>
+<span class="fc" id="L160">                return dayBefore.plus(Duration.ofHours(22).plusMinutes(45));</span>
+            }
+<span class="fc" id="L162">            return dayBefore.plus(Duration.ofHours(9).plusMinutes(12L * n));</span>
+        }
+
+        /** The payout that settles order n, or null when it is unsettled. */
+        String payoutFor(int n) {
+<span class="fc bfc" id="L167" title="All 4 branches covered.">            if (n == 39 || n == 40) {</span>
+<span class="fc" id="L168">                return null;</span>
+            }
+<span class="fc bfc" id="L170" title="All 6 branches covered.">            if (has(ReconScenario.HOLIDAY_IN_TRANSIT) &amp;&amp; n &gt;= 10 &amp;&amp; n &lt;= 14) {</span>
+<span class="fc" id="L171">                return payout(PAYOUT_H);</span>
+            }
+<span class="fc bfc" id="L173" title="All 6 branches covered.">            if (has(ReconScenario.PAYOUT_FAILED) &amp;&amp; n &gt;= 15 &amp;&amp; n &lt;= 17) {</span>
+<span class="fc" id="L174">                return payout(PAYOUT_F);</span>
+            }
+<span class="fc bfc" id="L176" title="All 6 branches covered.">            if (has(ReconScenario.AMBIGUOUS_PAYOUT) &amp;&amp; (n == 18 || n == 19)) {</span>
+<span class="fc" id="L177">                return payout(PAYOUT_B1);</span>
+            }
+<span class="fc bfc" id="L179" title="All 6 branches covered.">            if (has(ReconScenario.AMBIGUOUS_PAYOUT) &amp;&amp; (n == 20 || n == 21)) {</span>
+<span class="fc" id="L180">                return payout(PAYOUT_B2);</span>
+            }
+<span class="fc" id="L182">            return payout(PAYOUT_A);</span>
+        }
+
+        String payout(int k) {
+<span class="fc" id="L186">            return DeterministicIds.payoutId(acct, k);</span>
+        }
+
+        String token(int k) {
+<span class="fc" id="L190">            return SettlementPayout.referenceToken(payout(k));</span>
+        }
+
+        ScenarioDataset build() {
+<span class="fc" id="L194">            List&lt;OrderSeed&gt; orders = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L195">            List&lt;LedgerSeed&gt; ledger = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L196">            List&lt;ProcessorActivity&gt; activity = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L197">            ledger.add(new LedgerSeed(EntryType.OPENING_BALANCE, 0, null, openingMinor, dayBefore));</span>
+<span class="fc" id="L198">            Instant refundAt = dayBefore.plus(Duration.ofHours(19).plusMinutes(20));</span>
+<span class="fc bfc" id="L199" title="All 2 branches covered.">            for (int n = 1; n &lt;= ORDERS; n++) {</span>
+<span class="fc bfc" id="L200" title="All 2 branches covered.">                boolean refunded = n == 1;</span>
+<span class="fc" id="L201">                orders.add(new OrderSeed(</span>
+                        n,
+<span class="fc" id="L203">                        DeterministicIds.orderId(acct, n),</span>
+<span class="fc" id="L204">                        &quot;recon-&quot; + acct.substring(8) + &quot;-&quot; + String.format(&quot;%02d&quot;, n),</span>
+<span class="fc" id="L205">                        amount(n),</span>
+<span class="fc bfc" id="L206" title="All 2 branches covered.">                        refunded ? OrderStatus.PARTIALLY_REFUNDED : OrderStatus.PAID,</span>
+<span class="fc bfc" id="L207" title="All 2 branches covered.">                        refunded ? REFUND_MINOR : 0,</span>
+<span class="fc" id="L208">                        DeterministicIds.paymentId(acct, n),</span>
+<span class="fc" id="L209">                        captured(n)));</span>
+<span class="fc" id="L210">                ledger.add(new LedgerSeed(EntryType.CAPTURE, n, null, amount(n), captured(n)));</span>
+<span class="fc bfc" id="L211" title="All 4 branches covered.">                if (!(has(ReconScenario.MISSING_ITEMS) &amp;&amp; n == 8)) {</span>
+<span class="fc" id="L212">                    activity.add(charge(n));</span>
+                }
+            }
+<span class="fc" id="L215">            ledger.add(new LedgerSeed(EntryType.REFUND, 1, null, REFUND_MINOR, refundAt));</span>
+<span class="fc" id="L216">            activity.add(line(&quot;refund&quot;, 1, ReportingCategory.REFUND, -REFUND_MINOR, 0, refundAt, payoutFor(1)));</span>
+
+<span class="fc bfc" id="L218" title="All 2 branches covered.">            if (has(ReconScenario.MISSED_REFUND)) {</span>
+<span class="fc" id="L219">                activity.add(line(</span>
+                        &quot;refund&quot;,
+                        2,
+                        ReportingCategory.REFUND,
+                        -REFUND_MINOR,
+                        0,
+<span class="fc" id="L225">                        dayBefore.plus(Duration.ofHours(18)),</span>
+<span class="fc" id="L226">                        payoutFor(2)));</span>
+            }
+<span class="fc bfc" id="L228" title="All 2 branches covered.">            if (has(ReconScenario.UNBOOKED_DISPUTE)) {</span>
+<span class="fc" id="L229">                activity.add(line(</span>
+                        &quot;dispute&quot;,
+                        6,
+                        ReportingCategory.DISPUTE,
+<span class="fc" id="L233">                        -amount(6),</span>
+                        disputeFeeMinor,
+<span class="fc" id="L235">                        dayBefore.plus(Duration.ofHours(20)),</span>
+<span class="fc" id="L236">                        payoutFor(6)));</span>
+            }
+<span class="fc bfc" id="L238" title="All 2 branches covered.">            if (has(ReconScenario.MISSING_ITEMS)) {</span>
+<span class="fc" id="L239">                activity.add(charge(EXTRA_ORDER));</span>
+            }
+
+<span class="fc" id="L242">            Map&lt;Integer, Instant&gt; payoutTimes = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L243">            payoutTimes.put(PAYOUT_A, dStart);</span>
+<span class="fc bfc" id="L244" title="All 2 branches covered.">            if (has(ReconScenario.HOLIDAY_IN_TRANSIT)) {</span>
+<span class="fc" id="L245">                payoutTimes.put(PAYOUT_H, dStart.plus(Duration.ofHours(23).plusMinutes(30)));</span>
+            }
+<span class="fc bfc" id="L247" title="All 2 branches covered.">            if (has(ReconScenario.PAYOUT_FAILED)) {</span>
+<span class="fc" id="L248">                payoutTimes.put(PAYOUT_F, dStart);</span>
+            }
+<span class="fc bfc" id="L250" title="All 2 branches covered.">            if (has(ReconScenario.AMBIGUOUS_PAYOUT)) {</span>
+<span class="fc" id="L251">                payoutTimes.put(PAYOUT_B1, dStart);</span>
+<span class="fc" id="L252">                payoutTimes.put(PAYOUT_B2, dStart);</span>
+            }
+<span class="fc" id="L254">            List&lt;PayoutPlan&gt; payouts = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L255">            payoutTimes.forEach(</span>
+<span class="fc" id="L256">                    (k, at) -&gt; payouts.add(new PayoutPlan(payout(k), at, DeterministicIds.traceId(acct, k), null)));</span>
+
+<span class="fc bfc" id="L258" title="All 2 branches covered.">            if (has(ReconScenario.PAYOUT_FAILED)) {</span>
+<span class="fc" id="L259">                long failed = netOf(activity, payout(PAYOUT_F));</span>
+<span class="fc" id="L260">                ledger.add(new LedgerSeed(</span>
+<span class="fc" id="L261">                        EntryType.PAYOUT, 0, payout(PAYOUT_F), failed, dStart.plus(Duration.ofMinutes(5))));</span>
+<span class="fc" id="L262">                activity.add(new ProcessorActivity(</span>
+<span class="fc" id="L263">                        DeterministicIds.balanceTransactionId(acct, &quot;reversal&quot;, PAYOUT_F),</span>
+                        ReportingCategory.PAYOUT_REVERSAL,
+                        null,
+                        null,
+                        failed,
+                        0,
+<span class="fc" id="L269">                        dStart.plus(Duration.ofHours(6)),</span>
+                        null,
+<span class="fc" id="L271">                        payout(PAYOUT_F),</span>
+                        &quot;MOCKPAY PAYOUT REVERSAL&quot;));
+            }
+
+<span class="fc bfc" id="L275" title="All 2 branches covered.">            Set&lt;String&gt; duplicates = has(ReconScenario.DUPLICATE_SETTLEMENT_LINE)</span>
+<span class="fc" id="L276">                    ? Set.of(DeterministicIds.balanceTransactionId(acct, &quot;charge&quot;, 9))</span>
+<span class="fc" id="L277">                    : Set.of();</span>
+
+<span class="fc" id="L279">            return new ScenarioDataset(acct, d, 0, orders, ledger, activity, payouts, duplicates, bankDays(activity));</span>
+        }
+
+        private ProcessorActivity charge(int n) {
+<span class="fc bfc" id="L283" title="All 4 branches covered.">            long gross = has(ReconScenario.AMOUNT_MISMATCH) &amp;&amp; n == 7 ? amount(n) - AMOUNT_SHORTFALL_MINOR : amount(n);</span>
+<span class="fc bfc" id="L284" title="All 6 branches covered.">            FeeSchedule schedule = has(ReconScenario.FEE_DRIFT) &amp;&amp; n &gt;= 3 &amp;&amp; n &lt;= 5 ? DRIFTED_FEES : fees;</span>
+<span class="fc" id="L285">            long fee = schedule.feeFor(Money.usd(gross)).amountMinor();</span>
+<span class="fc bfc" id="L286" title="All 2 branches covered.">            Instant created = n == EXTRA_ORDER ? captured(EXTRA_ORDER) : captured(n);</span>
+<span class="fc" id="L287">            return line(&quot;charge&quot;, n, ReportingCategory.CHARGE, gross, fee, created, payoutFor(n));</span>
+        }
+
+        private ProcessorActivity line(
+                String kind,
+                int n,
+                ReportingCategory category,
+                long gross,
+                long fee,
+                Instant created,
+                String payoutId) {
+<span class="fc" id="L298">            return new ProcessorActivity(</span>
+<span class="fc" id="L299">                    DeterministicIds.balanceTransactionId(acct, kind, n),</span>
+                    category,
+<span class="fc" id="L301">                    DeterministicIds.paymentId(acct, n),</span>
+<span class="fc" id="L302">                    DeterministicIds.orderId(acct, n),</span>
+                    gross,
+                    fee,
+                    created,
+                    payoutId,
+                    null,
+<span class="fc bfc" id="L308" title="All 2 branches covered.">                    category == ReportingCategory.CHARGE ? ORDER_TEXT : kind + &quot; on &quot; + ORDER_TEXT);</span>
+        }
+
+        private static long netOf(List&lt;ProcessorActivity&gt; activity, String payoutId) {
+<span class="fc" id="L312">            long net = 0;</span>
+<span class="fc bfc" id="L313" title="All 2 branches covered.">            for (ProcessorActivity a : activity) {</span>
+<span class="fc bfc" id="L314" title="All 2 branches covered.">                if (payoutId.equals(a.payoutId())) {</span>
+<span class="fc" id="L315">                    net = Math.addExact(net, Math.subtractExact(a.grossMinor(), a.feeMinor()));</span>
+                }
+<span class="fc" id="L317">            }</span>
+<span class="fc" id="L318">            return net;</span>
+        }
+
+        private BankActivity deposit(int k, long amount, LocalDate valueDate, String suffix) {
+<span class="fc" id="L322">            String token = token(k);</span>
+<span class="fc" id="L323">            return new BankActivity(</span>
+                    &quot;165&quot;,
+                    amount,
+                    valueDate,
+<span class="fc" id="L327">                    DeterministicIds.bankRef(acct, k),</span>
+                    token,
+                    &quot;MOCKPAY TRANSFER &quot; + token + &quot; LEDGERLINE DEMO&quot; + suffix,
+<span class="fc" id="L330">                    List.of(&quot;TRACE &quot; + DeterministicIds.traceId(acct, k)));</span>
+        }
+
+        private List&lt;BankDay&gt; bankDays(List&lt;ProcessorActivity&gt; activity) {
+<span class="fc" id="L334">            List&lt;BankActivity&gt; day1 = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L335">            day1.add(deposit(PAYOUT_A, netOf(activity, payout(PAYOUT_A)), d, &quot;&quot;));</span>
+<span class="fc bfc" id="L336" title="All 2 branches covered.">            if (has(ReconScenario.UNEXPECTED_BANK_ITEMS)) {</span>
+<span class="fc" id="L337">                day1.add(new BankActivity(</span>
+                        &quot;142&quot;,
+                        ACH_CREDIT_MINOR,
+                        d,
+<span class="fc" id="L341">                        DeterministicIds.bankRef(acct, 6),</span>
+                        null,
+                        &quot;ACH CREDIT SYNTHETIC CUSTOMER CO&quot;,
+<span class="fc" id="L344">                        List.of()));</span>
+<span class="fc" id="L345">                day1.add(new BankActivity(</span>
+                        &quot;698&quot;,
+                        SERVICE_FEE_MINOR,
+                        d,
+<span class="fc" id="L349">                        DeterministicIds.bankRef(acct, 7),</span>
+                        null,
+                        &quot;MONTHLY SERVICE FEE&quot;,
+<span class="fc" id="L352">                        List.of()));</span>
+            }
+<span class="fc bfc" id="L354" title="All 2 branches covered.">            if (has(ReconScenario.AMBIGUOUS_PAYOUT)) {</span>
+<span class="fc" id="L355">                long amount = netOf(activity, payout(PAYOUT_B1));</span>
+<span class="fc bfc" id="L356" title="All 2 branches covered.">                for (int k : new int[] {PAYOUT_B1, PAYOUT_B2}) {</span>
+<span class="fc" id="L357">                    day1.add(new BankActivity(</span>
+<span class="fc" id="L358">                            &quot;165&quot;, amount, d, DeterministicIds.bankRef(acct, k), null, &quot;MOCKPAY TRANSFER&quot;, List.of()));</span>
+                }
+            }
+<span class="fc" id="L361">            List&lt;BankDay&gt; days = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L362">            days.add(new BankDay(d, 1, false, day1));</span>
+<span class="fc bfc" id="L363" title="All 2 branches covered.">            if (has(ReconScenario.HOLIDAY_IN_TRANSIT)) {</span>
+<span class="fc" id="L364">                LocalDate next = calendar.nextBusinessDay(d);</span>
+<span class="fc" id="L365">                days.add(new BankDay(</span>
+<span class="fc" id="L366">                        next, 1, false, List.of(deposit(PAYOUT_H, netOf(activity, payout(PAYOUT_H)), next, &quot;&quot;))));</span>
+            }
+<span class="fc bfc" id="L368" title="All 2 branches covered.">            if (scenario == ReconScenario.BANK_FILE_RESEND) {</span>
+<span class="fc" id="L369">                days.add(new BankDay(d, 1, true, day1));</span>
+<span class="fc" id="L370">                List&lt;BankActivity&gt; corrected = new ArrayList&lt;&gt;(day1);</span>
+<span class="fc" id="L371">                corrected.set(0, deposit(PAYOUT_A, day1.getFirst().amountMinor(), d, &quot; CORRECTED&quot;));</span>
+<span class="fc" id="L372">                days.add(new BankDay(d, 3, false, corrected));</span>
+            }
+<span class="fc" id="L374">            return days;</span>
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

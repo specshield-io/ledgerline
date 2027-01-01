@@ -1,0 +1,293 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ReconAdminController.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">ledgerline-api</a> &gt; <a href="index.source.html" class="el_package">com.specshield.ledgerline.web</a> &gt; <span class="el_source">ReconAdminController.java</span></div><h1>ReconAdminController.java</h1><pre class="source lang-java linenums">package com.specshield.ledgerline.web;
+
+import com.specshield.ledgerline.application.BreakQueueService;
+import com.specshield.ledgerline.application.ReconQueryService;
+import com.specshield.ledgerline.application.ReconReportService;
+import com.specshield.ledgerline.domain.recon.OwnerTeam;
+import com.specshield.ledgerline.domain.recon.ResolutionCode;
+import com.specshield.ledgerline.web.ReconController.BreakDetailResponse;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.enums.ParameterIn;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.PositiveOrZero;
+import jakarta.validation.constraints.Size;
+import java.security.Principal;
+import java.util.UUID;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+@RequestMapping(&quot;/api/v1/admin/recon&quot;)
+@Tag(
+        name = &quot;Reconciliation admin&quot;,
+        description =
+                &quot;Work a reconciliation break: assign it, propose a resolution, and approve or reject the proposal.&quot;
+                        + &quot; ADMIN only. Adjustments, write-offs and any resolution at or above the approval threshold need a&quot;
+                        + &quot; second ADMIN (four eyes).&quot;)
+@SecurityRequirement(name = OpenApiSecurity.BASIC)
+public class ReconAdminController {
+
+    private static final String PROBLEM = &quot;application/problem+json&quot;;
+    private static final String ACTOR_PREFIX = &quot;operator:&quot;;
+
+    private final BreakQueueService queue;
+    private final ReconQueryService queries;
+    private final ReconReportService reports;
+
+<span class="fc" id="L50">    public ReconAdminController(BreakQueueService queue, ReconQueryService queries, ReconReportService reports) {</span>
+<span class="fc" id="L51">        this.queue = queue;</span>
+<span class="fc" id="L52">        this.queries = queries;</span>
+<span class="fc" id="L53">        this.reports = reports;</span>
+<span class="fc" id="L54">    }</span>
+
+    @Schema(name = &quot;ReconAssignRequest&quot;)
+<span class="fc" id="L57">    public record AssignRequest(</span>
+            @NotNull OwnerTeam ownerTeam,
+            @Schema(nullable = true) @Size(max = 500) String note,
+
+            @Schema(description = &quot;The break's current version&quot;) @NotNull @PositiveOrZero
+            Long version) {}
+
+    @Schema(name = &quot;ReconProposeRequest&quot;)
+<span class="fc" id="L65">    public record ProposeRequest(</span>
+            @NotNull ResolutionCode resolutionCode,
+            @NotBlank @Size(min = 1, max = 500) String note,
+
+            @Schema(nullable = true, description = &quot;For MATCHED_MANUALLY: the ref of the picked candidate&quot;)
+            @Size(max = 32)
+            @Pattern(regexp = &quot;[0-9]+&quot;)
+            String candidateRef,
+
+            @NotNull @PositiveOrZero Long version) {}
+
+    @Schema(name = &quot;ReconApproveRequest&quot;)
+<span class="fc" id="L77">    public record ApproveRequest(</span>
+            @Schema(nullable = true) @Size(max = 500) String note,
+            @NotNull @PositiveOrZero Long version) {}
+
+    @Schema(name = &quot;ReconRejectRequest&quot;)
+<span class="fc" id="L82">    public record RejectRequest(</span>
+            @NotBlank @Size(min = 1, max = 500) String note,
+            @NotNull @PositiveOrZero Long version) {}
+
+    @PostMapping(&quot;/breaks/{id}/assign&quot;)
+    @Operation(summary = &quot;Assign an OPEN break to a team and start investigating it&quot;)
+    @ApiResponse(
+            responseCode = &quot;200&quot;,
+            description = &quot;The break after the change (or the replayed response)&quot;,
+            content =
+                    @Content(
+                            mediaType = &quot;application/json&quot;,
+                            schema = @Schema(implementation = BreakDetailResponse.class)))
+    @StandardErrors
+    BreakDetailResponse assign(
+            @Parameter(in = ParameterIn.HEADER, required = true, description = KEY)
+                    @RequestHeader(IdempotencyFilter.HEADER)
+                    @Size(min = 8, max = 128)
+                    @Pattern(regexp = &quot;[A-Za-z0-9_-]+&quot;)
+                    String idempotencyKey,
+            Principal principal,
+            @PathVariable long id,
+            @Valid @RequestBody AssignRequest body) {
+<span class="fc" id="L105">        queue.assign(id, body.version(), body.ownerTeam(), body.note(), actor(principal));</span>
+<span class="fc" id="L106">        return detail(id);</span>
+    }
+
+    @PostMapping(&quot;/breaks/{id}/propose&quot;)
+    @Operation(
+            summary = &quot;Propose a resolution&quot;,
+            description = &quot;Resolved at once when it needs no approval; otherwise PENDING_APPROVAL until another ADMIN&quot;
+                    + &quot; approves it.&quot;)
+    @ApiResponse(
+            responseCode = &quot;200&quot;,
+            description = &quot;The break after the change (or the replayed response)&quot;,
+            content =
+                    @Content(
+                            mediaType = &quot;application/json&quot;,
+                            schema = @Schema(implementation = BreakDetailResponse.class)))
+    @StandardErrors
+    BreakDetailResponse propose(
+            @Parameter(in = ParameterIn.HEADER, required = true, description = KEY)
+                    @RequestHeader(IdempotencyFilter.HEADER)
+                    @Size(min = 8, max = 128)
+                    @Pattern(regexp = &quot;[A-Za-z0-9_-]+&quot;)
+                    String idempotencyKey,
+            Principal principal,
+            @PathVariable long id,
+            @Valid @RequestBody ProposeRequest body) {
+<span class="fc" id="L131">        queue.propose(id, body.version(), body.resolutionCode(), body.note(), body.candidateRef(), actor(principal));</span>
+<span class="fc" id="L132">        return detail(id);</span>
+    }
+
+    @PostMapping(&quot;/breaks/{id}/approve&quot;)
+    @Operation(
+            summary = &quot;Approve a pending resolution (a different ADMIN than the proposer)&quot;,
+            description = &quot;Books the resolution's journal entry, if any, and closes the break.&quot;)
+    @ApiResponse(
+            responseCode = &quot;200&quot;,
+            description = &quot;The break after the change (or the replayed response)&quot;,
+            content =
+                    @Content(
+                            mediaType = &quot;application/json&quot;,
+                            schema = @Schema(implementation = BreakDetailResponse.class)))
+    @StandardErrors
+    BreakDetailResponse approve(
+            @Parameter(in = ParameterIn.HEADER, required = true, description = KEY)
+                    @RequestHeader(IdempotencyFilter.HEADER)
+                    @Size(min = 8, max = 128)
+                    @Pattern(regexp = &quot;[A-Za-z0-9_-]+&quot;)
+                    String idempotencyKey,
+            Principal principal,
+            @PathVariable long id,
+            @Valid @RequestBody ApproveRequest body) {
+<span class="fc" id="L156">        queue.approve(id, body.version(), body.note(), actor(principal));</span>
+<span class="fc" id="L157">        return detail(id);</span>
+    }
+
+    @PostMapping(&quot;/breaks/{id}/reject&quot;)
+    @Operation(summary = &quot;Reject a pending resolution and send the break back to INVESTIGATING&quot;)
+    @ApiResponse(
+            responseCode = &quot;200&quot;,
+            description = &quot;The break after the change (or the replayed response)&quot;,
+            content =
+                    @Content(
+                            mediaType = &quot;application/json&quot;,
+                            schema = @Schema(implementation = BreakDetailResponse.class)))
+    @StandardErrors
+    BreakDetailResponse reject(
+            @Parameter(in = ParameterIn.HEADER, required = true, description = KEY)
+                    @RequestHeader(IdempotencyFilter.HEADER)
+                    @Size(min = 8, max = 128)
+                    @Pattern(regexp = &quot;[A-Za-z0-9_-]+&quot;)
+                    String idempotencyKey,
+            Principal principal,
+            @PathVariable long id,
+            @Valid @RequestBody RejectRequest body) {
+<span class="fc" id="L179">        queue.reject(id, body.version(), body.note(), actor(principal));</span>
+<span class="fc" id="L180">        return detail(id);</span>
+    }
+
+    @PostMapping(&quot;/runs/{id}/prepare&quot;)
+    @Operation(
+            summary = &quot;Prepare a COMPLETED run's daily report&quot;,
+            description = &quot;The preparer vouches for the report; a different ADMIN then reviews it.&quot;)
+    @ApiResponse(
+            responseCode = &quot;200&quot;,
+            description = &quot;The run after the change (or the replayed response)&quot;,
+            content =
+                    @Content(
+                            mediaType = &quot;application/json&quot;,
+                            schema = @Schema(implementation = ReconController.RunDetailResponse.class)))
+    @RunErrors
+    ReconController.RunDetailResponse prepare(
+            @Parameter(in = ParameterIn.HEADER, required = true, description = KEY)
+                    @RequestHeader(IdempotencyFilter.HEADER)
+                    @Size(min = 8, max = 128)
+                    @Pattern(regexp = &quot;[A-Za-z0-9_-]+&quot;)
+                    String idempotencyKey,
+            Principal principal,
+            @PathVariable UUID id) {
+<span class="fc" id="L203">        reports.prepare(id, actor(principal));</span>
+<span class="fc" id="L204">        return ReconController.RunDetailResponse.from(queries.detail(id));</span>
+    }
+
+    @PostMapping(&quot;/runs/{id}/review&quot;)
+    @Operation(
+            summary = &quot;Review a prepared report (a different ADMIN than the preparer)&quot;,
+            description = &quot;Freezes the Markdown report with the sign-off filled in and stores its SHA-256; the report&quot;
+                    + &quot; endpoint then serves that text verbatim, with the X-Report-SHA256 header.&quot;)
+    @ApiResponse(
+            responseCode = &quot;200&quot;,
+            description = &quot;The run after the change (or the replayed response)&quot;,
+            content =
+                    @Content(
+                            mediaType = &quot;application/json&quot;,
+                            schema = @Schema(implementation = ReconController.RunDetailResponse.class)))
+    @RunErrors
+    ReconController.RunDetailResponse review(
+            @Parameter(in = ParameterIn.HEADER, required = true, description = KEY)
+                    @RequestHeader(IdempotencyFilter.HEADER)
+                    @Size(min = 8, max = 128)
+                    @Pattern(regexp = &quot;[A-Za-z0-9_-]+&quot;)
+                    String idempotencyKey,
+            Principal principal,
+            @PathVariable UUID id) {
+<span class="fc" id="L228">        reports.review(id, actor(principal));</span>
+<span class="fc" id="L229">        return ReconController.RunDetailResponse.from(queries.detail(id));</span>
+    }
+
+    private static final String KEY =
+            &quot;Unique key for this request (8-128 characters, [A-Za-z0-9_-]); repeating it returns the same answer&quot;;
+
+    private static String actor(Principal principal) {
+<span class="fc" id="L236">        return ACTOR_PREFIX + principal.getName();</span>
+    }
+
+    private BreakDetailResponse detail(long id) {
+<span class="fc" id="L240">        return BreakDetailResponse.from(queries.breakDetail(id));</span>
+    }
+
+    /** The error answers every break action shares. */
+    @java.lang.annotation.Retention(java.lang.annotation.RetentionPolicy.RUNTIME)
+    @java.lang.annotation.Target(java.lang.annotation.ElementType.METHOD)
+    @ApiResponse(
+            responseCode = &quot;400&quot;,
+            description = &quot;Invalid body or missing Idempotency-Key&quot;,
+            content = @Content(mediaType = PROBLEM, schema = @Schema(ref = ProblemTypes.SCHEMA_REF)))
+    @ApiResponse(
+            responseCode = &quot;401&quot;,
+            description = &quot;Not signed in&quot;,
+            content = @Content(mediaType = PROBLEM, schema = @Schema(ref = ProblemTypes.SCHEMA_REF)))
+    @ApiResponse(
+            responseCode = &quot;403&quot;,
+            description = &quot;Not an ADMIN&quot;,
+            content = @Content(mediaType = PROBLEM, schema = @Schema(ref = ProblemTypes.SCHEMA_REF)))
+    @ApiResponse(
+            responseCode = &quot;404&quot;,
+            description = &quot;Unknown break&quot;,
+            content = @Content(mediaType = PROBLEM, schema = @Schema(ref = ProblemTypes.SCHEMA_REF)))
+    @ApiResponse(
+            responseCode = &quot;409&quot;,
+            description = &quot;Transition not allowed, stale version, or the approver proposed it (four eyes)&quot;,
+            content = @Content(mediaType = PROBLEM, schema = @Schema(ref = ProblemTypes.SCHEMA_REF)))
+    @interface StandardErrors {}
+
+    /** The error answers the report sign-off actions share. */
+    @java.lang.annotation.Retention(java.lang.annotation.RetentionPolicy.RUNTIME)
+    @java.lang.annotation.Target(java.lang.annotation.ElementType.METHOD)
+    @ApiResponse(
+            responseCode = &quot;400&quot;,
+            description = &quot;Missing Idempotency-Key&quot;,
+            content = @Content(mediaType = PROBLEM, schema = @Schema(ref = ProblemTypes.SCHEMA_REF)))
+    @ApiResponse(
+            responseCode = &quot;401&quot;,
+            description = &quot;Not signed in&quot;,
+            content = @Content(mediaType = PROBLEM, schema = @Schema(ref = ProblemTypes.SCHEMA_REF)))
+    @ApiResponse(
+            responseCode = &quot;403&quot;,
+            description = &quot;Not an ADMIN&quot;,
+            content = @Content(mediaType = PROBLEM, schema = @Schema(ref = ProblemTypes.SCHEMA_REF)))
+    @ApiResponse(
+            responseCode = &quot;404&quot;,
+            description = &quot;Unknown run&quot;,
+            content = @Content(mediaType = PROBLEM, schema = @Schema(ref = ProblemTypes.SCHEMA_REF)))
+    @ApiResponse(
+            responseCode = &quot;409&quot;,
+            description = &quot;Not in a state to sign (recon-signoff-invalid), or the reviewer prepared it (four eyes)&quot;,
+            content = @Content(mediaType = PROBLEM, schema = @Schema(ref = ProblemTypes.SCHEMA_REF)))
+    @interface RunErrors {}
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

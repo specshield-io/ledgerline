@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>BreakStatus.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">ledgerline-api</a> &gt; <a href="index.source.html" class="el_package">com.specshield.ledgerline.domain.recon</a> &gt; <span class="el_source">BreakStatus.java</span></div><h1>BreakStatus.java</h1><pre class="source lang-java linenums">package com.specshield.ledgerline.domain.recon;
+
+/** Break statuses (ADR 0007, D10). */
+<span class="fc" id="L4">public enum BreakStatus {</span>
+<span class="fc" id="L5">    OPEN,</span>
+<span class="fc" id="L6">    IN_TRANSIT,</span>
+<span class="fc" id="L7">    INVESTIGATING,</span>
+<span class="fc" id="L8">    PENDING_APPROVAL,</span>
+<span class="fc" id="L9">    RESOLVED,</span>
+<span class="fc" id="L10">    AUTO_CLEARED,</span>
+<span class="fc" id="L11">    WRITTEN_OFF;</span>
+
+    /** Whether the break still needs work: OPEN, IN_TRANSIT, INVESTIGATING or PENDING_APPROVAL. */
+    public boolean isOpen() {
+<span class="fc bfc" id="L15" title="All 8 branches covered.">        return this == OPEN || this == IN_TRANSIT || this == INVESTIGATING || this == PENDING_APPROVAL;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

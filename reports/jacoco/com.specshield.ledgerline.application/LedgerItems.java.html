@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>LedgerItems.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">ledgerline-api</a> &gt; <a href="index.source.html" class="el_package">com.specshield.ledgerline.application</a> &gt; <span class="el_source">LedgerItems.java</span></div><h1>LedgerItems.java</h1><pre class="source lang-java linenums">package com.specshield.ledgerline.application;
+
+import com.specshield.ledgerline.domain.ledger.AccountCode;
+import com.specshield.ledgerline.domain.ledger.JournalEntry;
+import com.specshield.ledgerline.domain.ledger.JournalLine;
+import com.specshield.ledgerline.domain.ledger.Side;
+import com.specshield.ledgerline.domain.recon.LedgerItem;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+import java.util.Set;
+import java.util.UUID;
+import java.util.stream.Collectors;
+
+/**
+ * Journal entries as the matcher sees them: the CAPTURE, REFUND, DISPUTE and PAYOUT_REVERSAL entries nothing has
+ * reversed, with signed gross, fee and net from the processor balance's point of view.
+ */
+final class LedgerItems {
+
+    private LedgerItems() {}
+
+    static List&lt;LedgerItem&gt; from(List&lt;JournalEntry&gt; entries) {
+<span class="fc" id="L24">        Set&lt;UUID&gt; reversed = entries.stream()</span>
+<span class="fc" id="L25">                .map(JournalEntry::reversesEntryId)</span>
+<span class="fc" id="L26">                .filter(Objects::nonNull)</span>
+<span class="fc" id="L27">                .collect(Collectors.toSet());</span>
+<span class="fc" id="L28">        List&lt;LedgerItem&gt; items = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L29" title="All 2 branches covered.">        for (JournalEntry e : entries) {</span>
+<span class="fc bfc" id="L30" title="All 2 branches covered.">            if (reversed.contains(e.id())) {</span>
+<span class="fc" id="L31">                continue;</span>
+            }
+<span class="fc bfc" id="L33" title="All 5 branches covered.">            switch (e.type()) {</span>
+                case CAPTURE -&gt; {
+<span class="fc" id="L35">                    long gross = sum(e, AccountCode.SALES_REVENUE, Side.CREDIT);</span>
+<span class="fc" id="L36">                    long fee = sum(e, AccountCode.PROCESSOR_FEES, Side.DEBIT);</span>
+<span class="fc" id="L37">                    items.add(item(e, gross, fee));</span>
+<span class="fc" id="L38">                }</span>
+<span class="fc" id="L39">                case REFUND -&gt; items.add(item(e, Math.negateExact(e.total().amountMinor()), 0));</span>
+                case DISPUTE -&gt; {
+<span class="fc" id="L41">                    long amount = sum(e, AccountCode.REFUNDS_AND_CHARGEBACKS, Side.DEBIT);</span>
+<span class="fc" id="L42">                    long fee = sum(e, AccountCode.DISPUTE_FEES, Side.DEBIT);</span>
+<span class="fc" id="L43">                    items.add(item(e, Math.negateExact(amount), fee));</span>
+<span class="fc" id="L44">                }</span>
+<span class="fc" id="L45">                case PAYOUT_REVERSAL -&gt; items.add(item(e, e.total().amountMinor(), 0));</span>
+                default -&gt; {
+                    // Not part of L1: payouts, deposits, fees, suspense, openings, write-offs and reversals.
+                }
+            }
+<span class="fc" id="L50">        }</span>
+<span class="fc" id="L51">        return items;</span>
+    }
+
+    private static LedgerItem item(JournalEntry e, long gross, long fee) {
+<span class="fc" id="L55">        return new LedgerItem(</span>
+<span class="fc" id="L56">                e.id(),</span>
+<span class="fc" id="L57">                e.type(),</span>
+<span class="fc" id="L58">                e.paymentId(),</span>
+<span class="fc" id="L59">                e.payoutId(),</span>
+<span class="fc" id="L60">                e.orderId(),</span>
+                gross,
+                fee,
+<span class="fc" id="L63">                Math.subtractExact(gross, fee),</span>
+<span class="fc" id="L64">                e.effectiveAt());</span>
+    }
+
+    private static long sum(JournalEntry e, AccountCode account, Side side) {
+<span class="fc" id="L68">        long total = 0;</span>
+<span class="fc bfc" id="L69" title="All 2 branches covered.">        for (JournalLine line : e.lines()) {</span>
+<span class="fc bfc" id="L70" title="All 4 branches covered.">            if (line.account() == account &amp;&amp; line.side() == side) {</span>
+<span class="fc" id="L71">                total = Math.addExact(total, line.amount().amountMinor());</span>
+            }
+<span class="fc" id="L73">        }</span>
+<span class="fc" id="L74">        return total;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

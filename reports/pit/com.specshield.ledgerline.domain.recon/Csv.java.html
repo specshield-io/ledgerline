@@ -1,0 +1,1557 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta http-equiv="Content-Type" content="text/html;charset=UTF-8">
+    <link rel="stylesheet" type="text/css" href="../style.css">
+</head>
+<body>
+
+
+<h1>Csv.java</h1>
+
+<table class="src">
+
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@458cc822_1'/>
+1
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@458cc822_1'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>package com.specshield.ledgerline.domain.recon;</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@458cc822_2'/>
+2
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@458cc822_2'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''></span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@458cc822_3'/>
+3
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@458cc822_3'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>import java.util.ArrayList;</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@458cc822_4'/>
+4
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@458cc822_4'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>import java.util.List;</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@458cc822_5'/>
+5
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@458cc822_5'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''></span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@458cc822_6'/>
+6
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@458cc822_6'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>/**</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@458cc822_7'/>
+7
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@458cc822_7'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''> * The small RFC 4180 subset the synthetic files use: comma-separated fields, a field quoted only when it contains a</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@458cc822_8'/>
+8
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@458cc822_8'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''> * comma or a quote, a doubled quote inside quotes. Records never span lines.</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@458cc822_9'/>
+9
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@458cc822_9'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''> */</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@458cc822_10'/>
+10
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@458cc822_10'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>final class Csv {</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@458cc822_11'/>
+11
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@458cc822_11'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''></span></pre></td></tr>
+
+<tr>
+<td class='uncovered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@458cc822_12'/>
+12
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@458cc822_12'></a>
+<span>
+</span>
+</span>
+</td>
+<td class='uncovered'><pre><span  class=''>    private Csv() {}</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@458cc822_13'/>
+13
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@458cc822_13'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''></span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@458cc822_14'/>
+14
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@458cc822_14'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>    static String field(String value) {</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@458cc822_15'/>
+15
+</td>
+<td class='killed'>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@458cc822_15'>1</a>
+<span>
+1. field : negated conditional &rarr; KILLED<br/>
+
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class='killed'>        if (value == null) {</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@458cc822_16'/>
+16
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@458cc822_16'></a>
+<span>
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class=''>            return &#34;&#34;;</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@458cc822_17'/>
+17
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@458cc822_17'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>        }</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@458cc822_18'/>
+18
+</td>
+<td class='killed'>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@458cc822_18'>4</a>
+<span>
+1. field : changed conditional boundary &rarr; KILLED<br/>
+2. field : negated conditional &rarr; KILLED<br/>
+3. field : negated conditional &rarr; KILLED<br/>
+4. field : changed conditional boundary &rarr; KILLED<br/>
+
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class='killed'>        if (value.indexOf(&#39;,&#39;) &#60; 0 &#38;&#38; value.indexOf(&#39;&#34;&#39;) &#60; 0) {</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@458cc822_19'/>
+19
+</td>
+<td class='killed'>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@458cc822_19'>1</a>
+<span>
+1. field : replaced return value with &#34;&#34; for com/specshield/ledgerline/domain/recon/Csv::field &rarr; KILLED<br/>
+
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class='killed'>            return value;</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@458cc822_20'/>
+20
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@458cc822_20'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>        }</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@458cc822_21'/>
+21
+</td>
+<td class='killed'>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@458cc822_21'>1</a>
+<span>
+1. field : replaced return value with &#34;&#34; for com/specshield/ledgerline/domain/recon/Csv::field &rarr; KILLED<br/>
+
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class='killed'>        return &#39;&#34;&#39; + value.replace(&#34;\&#34;&#34;, &#34;\&#34;\&#34;&#34;) + &#39;&#34;&#39;;</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@458cc822_22'/>
+22
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@458cc822_22'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>    }</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@458cc822_23'/>
+23
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@458cc822_23'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''></span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@458cc822_24'/>
+24
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@458cc822_24'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>    static String row(String... fields) {</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@458cc822_25'/>
+25
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@458cc822_25'></a>
+<span>
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class=''>        StringBuilder sb = new StringBuilder();</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@458cc822_26'/>
+26
+</td>
+<td class='killed'>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@458cc822_26'>2</a>
+<span>
+1. row : changed conditional boundary &rarr; KILLED<br/>
+2. row : negated conditional &rarr; KILLED<br/>
+
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class='killed'>        for (int i = 0; i &#60; fields.length; i++) {</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@458cc822_27'/>
+27
+</td>
+<td class='killed'>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@458cc822_27'>2</a>
+<span>
+1. row : negated conditional &rarr; KILLED<br/>
+2. row : changed conditional boundary &rarr; KILLED<br/>
+
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class='killed'>            if (i &#62; 0) {</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@458cc822_28'/>
+28
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@458cc822_28'></a>
+<span>
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class=''>                sb.append(&#39;,&#39;);</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@458cc822_29'/>
+29
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@458cc822_29'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>            }</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@458cc822_30'/>
+30
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@458cc822_30'></a>
+<span>
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class=''>            sb.append(field(fields[i]));</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@458cc822_31'/>
+31
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@458cc822_31'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>        }</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@458cc822_32'/>
+32
+</td>
+<td class='killed'>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@458cc822_32'>1</a>
+<span>
+1. row : replaced return value with &#34;&#34; for com/specshield/ledgerline/domain/recon/Csv::row &rarr; KILLED<br/>
+
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class='killed'>        return sb.append(&#39;\n&#39;).toString();</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@458cc822_33'/>
+33
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@458cc822_33'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>    }</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@458cc822_34'/>
+34
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@458cc822_34'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''></span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@458cc822_35'/>
+35
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@458cc822_35'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>    /** Splits one record. @throws IllegalArgumentException for an unterminated or misplaced quote */</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@458cc822_36'/>
+36
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@458cc822_36'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>    static List&#60;String&#62; split(String line) {</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@458cc822_37'/>
+37
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@458cc822_37'></a>
+<span>
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class=''>        List&#60;String&#62; fields = new ArrayList&#60;&#62;();</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@458cc822_38'/>
+38
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@458cc822_38'></a>
+<span>
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class=''>        StringBuilder current = new StringBuilder();</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@458cc822_39'/>
+39
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@458cc822_39'></a>
+<span>
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class=''>        boolean quoted = false;</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@458cc822_40'/>
+40
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@458cc822_40'></a>
+<span>
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class=''>        boolean wasQuoted = false;</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@458cc822_41'/>
+41
+</td>
+<td class='killed'>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@458cc822_41'>2</a>
+<span>
+1. split : negated conditional &rarr; KILLED<br/>
+2. split : changed conditional boundary &rarr; KILLED<br/>
+
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class='killed'>        for (int i = 0; i &#60; line.length(); i++) {</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@458cc822_42'/>
+42
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@458cc822_42'></a>
+<span>
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class=''>            char c = line.charAt(i);</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@458cc822_43'/>
+43
+</td>
+<td class='killed'>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@458cc822_43'>1</a>
+<span>
+1. split : negated conditional &rarr; KILLED<br/>
+
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class='killed'>            if (quoted) {</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@458cc822_44'/>
+44
+</td>
+<td class='killed'>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@458cc822_44'>6</a>
+<span>
+1. split : Replaced integer addition with subtraction &rarr; KILLED<br/>
+2. split : negated conditional &rarr; KILLED<br/>
+3. split : changed conditional boundary &rarr; KILLED<br/>
+4. split : negated conditional &rarr; KILLED<br/>
+5. split : negated conditional &rarr; KILLED<br/>
+6. split : Replaced integer addition with subtraction &rarr; KILLED<br/>
+
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class='killed'>                if (c == &#39;&#34;&#39; &#38;&#38; i + 1 &#60; line.length() &#38;&#38; line.charAt(i + 1) == &#39;&#34;&#39;) {</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@458cc822_45'/>
+45
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@458cc822_45'></a>
+<span>
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class=''>                    current.append(&#39;&#34;&#39;);</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@458cc822_46'/>
+46
+</td>
+<td class='uncertain'>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@458cc822_46'>1</a>
+<span>
+1. split : Changed increment from 1 to -1 &rarr; TIMED_OUT<br/>
+
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class='uncertain'>                    i++;</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@458cc822_47'/>
+47
+</td>
+<td class='killed'>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@458cc822_47'>1</a>
+<span>
+1. split : negated conditional &rarr; KILLED<br/>
+
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class='killed'>                } else if (c == &#39;&#34;&#39;) {</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@458cc822_48'/>
+48
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@458cc822_48'></a>
+<span>
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class=''>                    quoted = false;</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@458cc822_49'/>
+49
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@458cc822_49'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>                } else {</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@458cc822_50'/>
+50
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@458cc822_50'></a>
+<span>
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class=''>                    current.append(c);</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@458cc822_51'/>
+51
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@458cc822_51'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>                }</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@458cc822_52'/>
+52
+</td>
+<td class='killed'>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@458cc822_52'>1</a>
+<span>
+1. split : negated conditional &rarr; KILLED<br/>
+
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class='killed'>            } else if (c == &#39;,&#39;) {</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@458cc822_53'/>
+53
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@458cc822_53'></a>
+<span>
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class=''>                fields.add(current.toString());</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@458cc822_54'/>
+54
+</td>
+<td class='killed'>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@458cc822_54'>1</a>
+<span>
+1. split : removed call to java/lang/StringBuilder::setLength &rarr; KILLED<br/>
+
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class='killed'>                current.setLength(0);</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@458cc822_55'/>
+55
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@458cc822_55'></a>
+<span>
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class=''>                wasQuoted = false;</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@458cc822_56'/>
+56
+</td>
+<td class='killed'>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@458cc822_56'>3</a>
+<span>
+1. split : negated conditional &rarr; KILLED<br/>
+2. split : negated conditional &rarr; KILLED<br/>
+3. split : negated conditional &rarr; KILLED<br/>
+
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class='killed'>            } else if (c == &#39;&#34;&#39; &#38;&#38; current.isEmpty() &#38;&#38; !wasQuoted) {</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@458cc822_57'/>
+57
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@458cc822_57'></a>
+<span>
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class=''>                quoted = true;</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@458cc822_58'/>
+58
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@458cc822_58'></a>
+<span>
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class=''>                wasQuoted = true;</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@458cc822_59'/>
+59
+</td>
+<td class='killed'>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@458cc822_59'>2</a>
+<span>
+1. split : negated conditional &rarr; KILLED<br/>
+2. split : negated conditional &rarr; KILLED<br/>
+
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class='killed'>            } else if (c == &#39;&#34;&#39; || wasQuoted) {</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@458cc822_60'/>
+60
+</td>
+<td class='killed'>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@458cc822_60'>1</a>
+<span>
+1. split : Replaced integer addition with subtraction &rarr; KILLED<br/>
+
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class='killed'>                throw new IllegalArgumentException(&#34;misplaced quote at column &#34; + (i + 1));</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@458cc822_61'/>
+61
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@458cc822_61'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>            } else {</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@458cc822_62'/>
+62
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@458cc822_62'></a>
+<span>
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class=''>                current.append(c);</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@458cc822_63'/>
+63
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@458cc822_63'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>            }</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@458cc822_64'/>
+64
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@458cc822_64'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>        }</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@458cc822_65'/>
+65
+</td>
+<td class='killed'>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@458cc822_65'>1</a>
+<span>
+1. split : negated conditional &rarr; KILLED<br/>
+
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class='killed'>        if (quoted) {</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@458cc822_66'/>
+66
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@458cc822_66'></a>
+<span>
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class=''>            throw new IllegalArgumentException(&#34;unterminated quote&#34;);</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@458cc822_67'/>
+67
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@458cc822_67'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>        }</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@458cc822_68'/>
+68
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@458cc822_68'></a>
+<span>
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class=''>        fields.add(current.toString());</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@458cc822_69'/>
+69
+</td>
+<td class='killed'>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@458cc822_69'>1</a>
+<span>
+1. split : replaced return value with Collections.emptyList for com/specshield/ledgerline/domain/recon/Csv::split &rarr; KILLED<br/>
+
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class='killed'>        return fields;</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@458cc822_70'/>
+70
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@458cc822_70'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>    }</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@458cc822_71'/>
+71
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@458cc822_71'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''></span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@458cc822_72'/>
+72
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@458cc822_72'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>    /** Lines of a file without the line terminators; CRLF is accepted and one trailing empty line is ignored. */</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@458cc822_73'/>
+73
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@458cc822_73'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>    static List&#60;String&#62; lines(String content) {</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@458cc822_74'/>
+74
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@458cc822_74'></a>
+<span>
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class=''>        List&#60;String&#62; lines =</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@458cc822_75'/>
+75
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@458cc822_75'></a>
+<span>
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class=''>                new ArrayList&#60;&#62;(List.of(content.replace(&#34;\r\n&#34;, &#34;\n&#34;).split(&#34;\n&#34;, -1)));</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@458cc822_76'/>
+76
+</td>
+<td class='killed'>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@458cc822_76'>2</a>
+<span>
+1. lines : negated conditional &rarr; KILLED<br/>
+2. lines : negated conditional &rarr; KILLED<br/>
+
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class='killed'>        if (!lines.isEmpty() &#38;&#38; lines.getLast().isEmpty()) {</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@458cc822_77'/>
+77
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@458cc822_77'></a>
+<span>
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class=''>            lines.removeLast();</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@458cc822_78'/>
+78
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@458cc822_78'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>        }</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@458cc822_79'/>
+79
+</td>
+<td class='killed'>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@458cc822_79'>1</a>
+<span>
+1. lines : replaced return value with Collections.emptyList for com/specshield/ledgerline/domain/recon/Csv::lines &rarr; KILLED<br/>
+
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class='killed'>        return lines;</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@458cc822_80'/>
+80
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@458cc822_80'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>    }</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@458cc822_81'/>
+81
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@458cc822_81'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''></span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@458cc822_82'/>
+82
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@458cc822_82'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>    static String emptyToNull(String value) {</span></pre></td></tr>
+
+<tr>
+<td class='covered'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@458cc822_83'/>
+83
+</td>
+<td class='killed'>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@458cc822_83'>2</a>
+<span>
+1. emptyToNull : replaced return value with &#34;&#34; for com/specshield/ledgerline/domain/recon/Csv::emptyToNull &rarr; KILLED<br/>
+2. emptyToNull : negated conditional &rarr; KILLED<br/>
+
+</span>
+</span>
+</td>
+<td class='covered'><pre><span  class='killed'>        return value.isEmpty() ? null : value;</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@458cc822_84'/>
+84
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@458cc822_84'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>    }</span></pre></td></tr>
+
+<tr>
+<td class='na'>
+<a name='org.pitest.mutationtest.report.html.SourceFile@458cc822_85'/>
+85
+</td>
+<td class=''>
+<span class='pop'>
+<a href='#grouporg.pitest.mutationtest.report.html.SourceFile@458cc822_85'></a>
+<span>
+</span>
+</span>
+</td>
+<td class=''><pre><span  class=''>}</span></pre></td></tr>
+
+
+
+<tr><td></td><td></td><td><h2>Mutations</h2></td></tr>
+
+<tr>
+<td><a href='#org.pitest.mutationtest.report.html.SourceFile@458cc822_15'>15</a></td> 
+<td></td>
+<td>
+
+<a name='grouporg.pitest.mutationtest.report.html.SourceFile@458cc822_15'/> 
+
+<p class='KILLED'><span class='pop'>1.<span><b>1</b><br/><b>Location : </b>field<br/><b>Killed by : </b>com.specshield.ledgerline.domain.recon.MockPaySettlementCsvTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.MockPaySettlementCsvTest]/[method:quotes()]</span></span> negated conditional &rarr; KILLED</span>
+</div> 
+</td>
+</tr>
+<tr>
+<td><a href='#org.pitest.mutationtest.report.html.SourceFile@458cc822_18'>18</a></td> 
+<td></td>
+<td>
+
+<a name='grouporg.pitest.mutationtest.report.html.SourceFile@458cc822_18'/> 
+
+<p class='KILLED'><span class='pop'>1.<span><b>1</b><br/><b>Location : </b>field<br/><b>Killed by : </b>com.specshield.ledgerline.domain.recon.MockPaySettlementCsvTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.MockPaySettlementCsvTest]/[method:quotes()]</span></span> changed conditional boundary &rarr; KILLED</span>
+</div> <p class='KILLED'><span class='pop'>2.<span><b>2</b><br/><b>Location : </b>field<br/><b>Killed by : </b>com.specshield.ledgerline.domain.recon.MockPaySettlementCsvTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.MockPaySettlementCsvTest]/[method:quotes()]</span></span> negated conditional &rarr; KILLED</span>
+</div> <p class='KILLED'><span class='pop'>3.<span><b>3</b><br/><b>Location : </b>field<br/><b>Killed by : </b>com.specshield.ledgerline.domain.recon.MockPaySettlementCsvTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.MockPaySettlementCsvTest]/[method:quotes()]</span></span> negated conditional &rarr; KILLED</span>
+</div> <p class='KILLED'><span class='pop'>4.<span><b>4</b><br/><b>Location : </b>field<br/><b>Killed by : </b>com.specshield.ledgerline.domain.recon.MockPaySettlementCsvTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.MockPaySettlementCsvTest]/[method:quotes()]</span></span> changed conditional boundary &rarr; KILLED</span>
+</div> 
+</td>
+</tr>
+<tr>
+<td><a href='#org.pitest.mutationtest.report.html.SourceFile@458cc822_19'>19</a></td> 
+<td></td>
+<td>
+
+<a name='grouporg.pitest.mutationtest.report.html.SourceFile@458cc822_19'/> 
+
+<p class='KILLED'><span class='pop'>1.<span><b>1</b><br/><b>Location : </b>field<br/><b>Killed by : </b>com.specshield.ledgerline.domain.recon.MockPaySettlementCsvTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.MockPaySettlementCsvTest]/[method:quotes()]</span></span> replaced return value with &#34;&#34; for com/specshield/ledgerline/domain/recon/Csv::field &rarr; KILLED</span>
+</div> 
+</td>
+</tr>
+<tr>
+<td><a href='#org.pitest.mutationtest.report.html.SourceFile@458cc822_21'>21</a></td> 
+<td></td>
+<td>
+
+<a name='grouporg.pitest.mutationtest.report.html.SourceFile@458cc822_21'/> 
+
+<p class='KILLED'><span class='pop'>1.<span><b>1</b><br/><b>Location : </b>field<br/><b>Killed by : </b>com.specshield.ledgerline.domain.recon.MockPaySettlementCsvTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.MockPaySettlementCsvTest]/[method:quotes()]</span></span> replaced return value with &#34;&#34; for com/specshield/ledgerline/domain/recon/Csv::field &rarr; KILLED</span>
+</div> 
+</td>
+</tr>
+<tr>
+<td><a href='#org.pitest.mutationtest.report.html.SourceFile@458cc822_26'>26</a></td> 
+<td></td>
+<td>
+
+<a name='grouporg.pitest.mutationtest.report.html.SourceFile@458cc822_26'/> 
+
+<p class='KILLED'><span class='pop'>1.<span><b>1</b><br/><b>Location : </b>row<br/><b>Killed by : </b>com.specshield.ledgerline.domain.recon.ReportMarkdownTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.ReportMarkdownTest]/[method:csv()]</span></span> changed conditional boundary &rarr; KILLED</span>
+</div> <p class='KILLED'><span class='pop'>2.<span><b>2</b><br/><b>Location : </b>row<br/><b>Killed by : </b>com.specshield.ledgerline.domain.recon.ReportMarkdownTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.ReportMarkdownTest]/[method:csv()]</span></span> negated conditional &rarr; KILLED</span>
+</div> 
+</td>
+</tr>
+<tr>
+<td><a href='#org.pitest.mutationtest.report.html.SourceFile@458cc822_27'>27</a></td> 
+<td></td>
+<td>
+
+<a name='grouporg.pitest.mutationtest.report.html.SourceFile@458cc822_27'/> 
+
+<p class='KILLED'><span class='pop'>1.<span><b>1</b><br/><b>Location : </b>row<br/><b>Killed by : </b>com.specshield.ledgerline.domain.recon.ReportMarkdownTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.ReportMarkdownTest]/[method:csv()]</span></span> negated conditional &rarr; KILLED</span>
+</div> <p class='KILLED'><span class='pop'>2.<span><b>2</b><br/><b>Location : </b>row<br/><b>Killed by : </b>com.specshield.ledgerline.domain.recon.ReportMarkdownTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.ReportMarkdownTest]/[method:csv()]</span></span> changed conditional boundary &rarr; KILLED</span>
+</div> 
+</td>
+</tr>
+<tr>
+<td><a href='#org.pitest.mutationtest.report.html.SourceFile@458cc822_32'>32</a></td> 
+<td></td>
+<td>
+
+<a name='grouporg.pitest.mutationtest.report.html.SourceFile@458cc822_32'/> 
+
+<p class='KILLED'><span class='pop'>1.<span><b>1</b><br/><b>Location : </b>row<br/><b>Killed by : </b>com.specshield.ledgerline.domain.recon.ReportMarkdownTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.ReportMarkdownTest]/[method:csv()]</span></span> replaced return value with &#34;&#34; for com/specshield/ledgerline/domain/recon/Csv::row &rarr; KILLED</span>
+</div> 
+</td>
+</tr>
+<tr>
+<td><a href='#org.pitest.mutationtest.report.html.SourceFile@458cc822_41'>41</a></td> 
+<td></td>
+<td>
+
+<a name='grouporg.pitest.mutationtest.report.html.SourceFile@458cc822_41'/> 
+
+<p class='KILLED'><span class='pop'>1.<span><b>1</b><br/><b>Location : </b>split<br/><b>Killed by : </b>com.specshield.ledgerline.domain.recon.MockPaySettlementCsvTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.MockPaySettlementCsvTest]/[method:quotes()]</span></span> negated conditional &rarr; KILLED</span>
+</div> <p class='KILLED'><span class='pop'>2.<span><b>2</b><br/><b>Location : </b>split<br/><b>Killed by : </b>com.specshield.ledgerline.domain.recon.MockPaySettlementCsvTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.MockPaySettlementCsvTest]/[method:quotes()]</span></span> changed conditional boundary &rarr; KILLED</span>
+</div> 
+</td>
+</tr>
+<tr>
+<td><a href='#org.pitest.mutationtest.report.html.SourceFile@458cc822_43'>43</a></td> 
+<td></td>
+<td>
+
+<a name='grouporg.pitest.mutationtest.report.html.SourceFile@458cc822_43'/> 
+
+<p class='KILLED'><span class='pop'>1.<span><b>1</b><br/><b>Location : </b>split<br/><b>Killed by : </b>com.specshield.ledgerline.domain.recon.MockPaySettlementCsvTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.MockPaySettlementCsvTest]/[method:quotes()]</span></span> negated conditional &rarr; KILLED</span>
+</div> 
+</td>
+</tr>
+<tr>
+<td><a href='#org.pitest.mutationtest.report.html.SourceFile@458cc822_44'>44</a></td> 
+<td></td>
+<td>
+
+<a name='grouporg.pitest.mutationtest.report.html.SourceFile@458cc822_44'/> 
+
+<p class='KILLED'><span class='pop'>1.<span><b>1</b><br/><b>Location : </b>split<br/><b>Killed by : </b>com.specshield.ledgerline.domain.recon.MockPaySettlementCsvTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.MockPaySettlementCsvTest]/[method:quotes()]</span></span> Replaced integer addition with subtraction &rarr; KILLED</span>
+</div> <p class='KILLED'><span class='pop'>2.<span><b>2</b><br/><b>Location : </b>split<br/><b>Killed by : </b>com.specshield.ledgerline.domain.recon.MockPaySettlementCsvTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.MockPaySettlementCsvTest]/[method:quotes()]</span></span> negated conditional &rarr; KILLED</span>
+</div> <p class='KILLED'><span class='pop'>3.<span><b>3</b><br/><b>Location : </b>split<br/><b>Killed by : </b>com.specshield.ledgerline.domain.recon.MockPaySettlementCsvTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.MockPaySettlementCsvTest]/[method:quotes()]</span></span> changed conditional boundary &rarr; KILLED</span>
+</div> <p class='KILLED'><span class='pop'>4.<span><b>4</b><br/><b>Location : </b>split<br/><b>Killed by : </b>com.specshield.ledgerline.domain.recon.MockPaySettlementCsvTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.MockPaySettlementCsvTest]/[method:quotes()]</span></span> negated conditional &rarr; KILLED</span>
+</div> <p class='KILLED'><span class='pop'>5.<span><b>5</b><br/><b>Location : </b>split<br/><b>Killed by : </b>com.specshield.ledgerline.domain.recon.MockPaySettlementCsvTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.MockPaySettlementCsvTest]/[method:quotes()]</span></span> negated conditional &rarr; KILLED</span>
+</div> <p class='KILLED'><span class='pop'>6.<span><b>6</b><br/><b>Location : </b>split<br/><b>Killed by : </b>com.specshield.ledgerline.domain.recon.MockPaySettlementCsvTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.MockPaySettlementCsvTest]/[method:quotingAndEmptyFields()]</span></span> Replaced integer addition with subtraction &rarr; KILLED</span>
+</div> 
+</td>
+</tr>
+<tr>
+<td><a href='#org.pitest.mutationtest.report.html.SourceFile@458cc822_46'>46</a></td> 
+<td></td>
+<td>
+
+<a name='grouporg.pitest.mutationtest.report.html.SourceFile@458cc822_46'/> 
+
+<p class='TIMED_OUT'><span class='pop'>1.<span><b>1</b><br/><b>Location : </b>split<br/><b>Killed by : </b>none</span></span> Changed increment from 1 to -1 &rarr; TIMED_OUT</span>
+</div> 
+</td>
+</tr>
+<tr>
+<td><a href='#org.pitest.mutationtest.report.html.SourceFile@458cc822_47'>47</a></td> 
+<td></td>
+<td>
+
+<a name='grouporg.pitest.mutationtest.report.html.SourceFile@458cc822_47'/> 
+
+<p class='KILLED'><span class='pop'>1.<span><b>1</b><br/><b>Location : </b>split<br/><b>Killed by : </b>com.specshield.ledgerline.domain.recon.MockPaySettlementCsvTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.MockPaySettlementCsvTest]/[method:quotes()]</span></span> negated conditional &rarr; KILLED</span>
+</div> 
+</td>
+</tr>
+<tr>
+<td><a href='#org.pitest.mutationtest.report.html.SourceFile@458cc822_52'>52</a></td> 
+<td></td>
+<td>
+
+<a name='grouporg.pitest.mutationtest.report.html.SourceFile@458cc822_52'/> 
+
+<p class='KILLED'><span class='pop'>1.<span><b>1</b><br/><b>Location : </b>split<br/><b>Killed by : </b>com.specshield.ledgerline.domain.recon.MockPaySettlementCsvTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.MockPaySettlementCsvTest]/[method:quotes()]</span></span> negated conditional &rarr; KILLED</span>
+</div> 
+</td>
+</tr>
+<tr>
+<td><a href='#org.pitest.mutationtest.report.html.SourceFile@458cc822_54'>54</a></td> 
+<td></td>
+<td>
+
+<a name='grouporg.pitest.mutationtest.report.html.SourceFile@458cc822_54'/> 
+
+<p class='KILLED'><span class='pop'>1.<span><b>1</b><br/><b>Location : </b>split<br/><b>Killed by : </b>com.specshield.ledgerline.domain.recon.MockPaySettlementCsvTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.MockPaySettlementCsvTest]/[method:quotes()]</span></span> removed call to java/lang/StringBuilder::setLength &rarr; KILLED</span>
+</div> 
+</td>
+</tr>
+<tr>
+<td><a href='#org.pitest.mutationtest.report.html.SourceFile@458cc822_56'>56</a></td> 
+<td></td>
+<td>
+
+<a name='grouporg.pitest.mutationtest.report.html.SourceFile@458cc822_56'/> 
+
+<p class='KILLED'><span class='pop'>1.<span><b>1</b><br/><b>Location : </b>split<br/><b>Killed by : </b>com.specshield.ledgerline.domain.recon.MockPaySettlementCsvTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.MockPaySettlementCsvTest]/[method:quotes()]</span></span> negated conditional &rarr; KILLED</span>
+</div> <p class='KILLED'><span class='pop'>2.<span><b>2</b><br/><b>Location : </b>split<br/><b>Killed by : </b>com.specshield.ledgerline.domain.recon.MockPaySettlementCsvTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.MockPaySettlementCsvTest]/[method:quotes()]</span></span> negated conditional &rarr; KILLED</span>
+</div> <p class='KILLED'><span class='pop'>3.<span><b>3</b><br/><b>Location : </b>split<br/><b>Killed by : </b>com.specshield.ledgerline.domain.recon.MockPaySettlementCsvTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.MockPaySettlementCsvTest]/[method:quotes()]</span></span> negated conditional &rarr; KILLED</span>
+</div> 
+</td>
+</tr>
+<tr>
+<td><a href='#org.pitest.mutationtest.report.html.SourceFile@458cc822_59'>59</a></td> 
+<td></td>
+<td>
+
+<a name='grouporg.pitest.mutationtest.report.html.SourceFile@458cc822_59'/> 
+
+<p class='KILLED'><span class='pop'>1.<span><b>1</b><br/><b>Location : </b>split<br/><b>Killed by : </b>com.specshield.ledgerline.domain.recon.MockPaySettlementCsvTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.MockPaySettlementCsvTest]/[method:quotes()]</span></span> negated conditional &rarr; KILLED</span>
+</div> <p class='KILLED'><span class='pop'>2.<span><b>2</b><br/><b>Location : </b>split<br/><b>Killed by : </b>com.specshield.ledgerline.domain.recon.MockPaySettlementCsvTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.MockPaySettlementCsvTest]/[method:quotes()]</span></span> negated conditional &rarr; KILLED</span>
+</div> 
+</td>
+</tr>
+<tr>
+<td><a href='#org.pitest.mutationtest.report.html.SourceFile@458cc822_60'>60</a></td> 
+<td></td>
+<td>
+
+<a name='grouporg.pitest.mutationtest.report.html.SourceFile@458cc822_60'/> 
+
+<p class='KILLED'><span class='pop'>1.<span><b>1</b><br/><b>Location : </b>split<br/><b>Killed by : </b>com.specshield.ledgerline.domain.recon.MockPaySettlementCsvTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.MockPaySettlementCsvTest]/[method:quotes()]</span></span> Replaced integer addition with subtraction &rarr; KILLED</span>
+</div> 
+</td>
+</tr>
+<tr>
+<td><a href='#org.pitest.mutationtest.report.html.SourceFile@458cc822_65'>65</a></td> 
+<td></td>
+<td>
+
+<a name='grouporg.pitest.mutationtest.report.html.SourceFile@458cc822_65'/> 
+
+<p class='KILLED'><span class='pop'>1.<span><b>1</b><br/><b>Location : </b>split<br/><b>Killed by : </b>com.specshield.ledgerline.domain.recon.MockPaySettlementCsvTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.MockPaySettlementCsvTest]/[method:quotes()]</span></span> negated conditional &rarr; KILLED</span>
+</div> 
+</td>
+</tr>
+<tr>
+<td><a href='#org.pitest.mutationtest.report.html.SourceFile@458cc822_69'>69</a></td> 
+<td></td>
+<td>
+
+<a name='grouporg.pitest.mutationtest.report.html.SourceFile@458cc822_69'/> 
+
+<p class='KILLED'><span class='pop'>1.<span><b>1</b><br/><b>Location : </b>split<br/><b>Killed by : </b>com.specshield.ledgerline.domain.recon.MockPaySettlementCsvTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.MockPaySettlementCsvTest]/[method:quotes()]</span></span> replaced return value with Collections.emptyList for com/specshield/ledgerline/domain/recon/Csv::split &rarr; KILLED</span>
+</div> 
+</td>
+</tr>
+<tr>
+<td><a href='#org.pitest.mutationtest.report.html.SourceFile@458cc822_76'>76</a></td> 
+<td></td>
+<td>
+
+<a name='grouporg.pitest.mutationtest.report.html.SourceFile@458cc822_76'/> 
+
+<p class='KILLED'><span class='pop'>1.<span><b>1</b><br/><b>Location : </b>lines<br/><b>Killed by : </b>com.specshield.ledgerline.domain.recon.MockPaySettlementCsvTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.MockPaySettlementCsvTest]/[method:quotes()]</span></span> negated conditional &rarr; KILLED</span>
+</div> <p class='KILLED'><span class='pop'>2.<span><b>2</b><br/><b>Location : </b>lines<br/><b>Killed by : </b>com.specshield.ledgerline.domain.recon.MockPaySettlementCsvTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.MockPaySettlementCsvTest]/[method:quotes()]</span></span> negated conditional &rarr; KILLED</span>
+</div> 
+</td>
+</tr>
+<tr>
+<td><a href='#org.pitest.mutationtest.report.html.SourceFile@458cc822_79'>79</a></td> 
+<td></td>
+<td>
+
+<a name='grouporg.pitest.mutationtest.report.html.SourceFile@458cc822_79'/> 
+
+<p class='KILLED'><span class='pop'>1.<span><b>1</b><br/><b>Location : </b>lines<br/><b>Killed by : </b>com.specshield.ledgerline.domain.recon.MockPaySettlementCsvTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.MockPaySettlementCsvTest]/[method:quotes()]</span></span> replaced return value with Collections.emptyList for com/specshield/ledgerline/domain/recon/Csv::lines &rarr; KILLED</span>
+</div> 
+</td>
+</tr>
+<tr>
+<td><a href='#org.pitest.mutationtest.report.html.SourceFile@458cc822_83'>83</a></td> 
+<td></td>
+<td>
+
+<a name='grouporg.pitest.mutationtest.report.html.SourceFile@458cc822_83'/> 
+
+<p class='KILLED'><span class='pop'>1.<span><b>1</b><br/><b>Location : </b>emptyToNull<br/><b>Killed by : </b>com.specshield.ledgerline.domain.recon.BankCsvTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.BankCsvTest]/[method:parsesFixture()]</span></span> replaced return value with &#34;&#34; for com/specshield/ledgerline/domain/recon/Csv::emptyToNull &rarr; KILLED</span>
+</div> <p class='KILLED'><span class='pop'>2.<span><b>2</b><br/><b>Location : </b>emptyToNull<br/><b>Killed by : </b>com.specshield.ledgerline.domain.recon.BankCsvTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.BankCsvTest]/[method:parsesFixture()]</span></span> negated conditional &rarr; KILLED</span>
+</div> 
+</td>
+</tr>
+
+</table>
+
+
+<h2>Active mutators</h2>
+<ul>
+<li class='mutator'>CONDITIONALS_BOUNDARY</li>
+<li class='mutator'>EMPTY_RETURNS</li>
+<li class='mutator'>FALSE_RETURNS</li>
+<li class='mutator'>INCREMENTS</li>
+<li class='mutator'>INVERT_NEGS</li>
+<li class='mutator'>MATH</li>
+<li class='mutator'>NEGATE_CONDITIONALS</li>
+<li class='mutator'>NULL_RETURNS</li>
+<li class='mutator'>PRIMITIVE_RETURNS</li>
+<li class='mutator'>TRUE_RETURNS</li>
+<li class='mutator'>VOID_METHOD_CALLS</li>
+
+</ul>
+
+<h2>Tests examined</h2>
+<ul>
+<li>com.specshield.ledgerline.domain.recon.MockPaySettlementCsvTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.MockPaySettlementCsvTest]/[method:quotes()] (1 ms)</li><li>com.specshield.ledgerline.domain.recon.BankCsvTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.BankCsvTest]/[method:quotedDescription()] (0 ms)</li><li>com.specshield.ledgerline.domain.recon.MockPaySettlementCsvTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.MockPaySettlementCsvTest]/[method:quotingAndEmptyFields()] (0 ms)</li><li>com.specshield.ledgerline.domain.recon.BankCsvTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.BankCsvTest]/[method:discontinuity()] (1 ms)</li><li>com.specshield.ledgerline.domain.recon.MockPaySettlementCsvTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.MockPaySettlementCsvTest]/[method:unknownHeader()] (2 ms)</li><li>com.specshield.ledgerline.domain.recon.MockPaySettlementCsvTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.MockPaySettlementCsvTest]/[method:brokenIdentity()] (1 ms)</li><li>com.specshield.ledgerline.domain.recon.BankCsvTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.BankCsvTest]/[method:rejects()] (5 ms)</li><li>com.specshield.ledgerline.domain.recon.BankCsvTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.BankCsvTest]/[method:parsesFixture()] (0 ms)</li><li>com.specshield.ledgerline.domain.recon.BankCsvTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.BankCsvTest]/[method:roundTrip()] (0 ms)</li><li>com.specshield.ledgerline.domain.recon.BankCsvTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.BankCsvTest]/[method:singleRow()] (0 ms)</li><li>com.specshield.ledgerline.domain.recon.MockPaySettlementCsvTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.MockPaySettlementCsvTest]/[method:roundTrip()] (1 ms)</li><li>com.specshield.ledgerline.domain.recon.MockPaySettlementCsvTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.MockPaySettlementCsvTest]/[method:badRows()] (3 ms)</li><li>com.specshield.ledgerline.domain.recon.MockPaySettlementCsvTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.MockPaySettlementCsvTest]/[method:badBalanceRows()] (8 ms)</li><li>com.specshield.ledgerline.mockpay.MockPaySettlementFileGeneratorTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.mockpay.MockPaySettlementFileGeneratorTest]/[method:duplicates()] (0 ms)</li><li>com.specshield.ledgerline.mockpay.MockPaySettlementFileGeneratorTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.mockpay.MockPaySettlementFileGeneratorTest]/[method:override()] (0 ms)</li><li>com.specshield.ledgerline.mockpay.MockPaySettlementFileGeneratorTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.mockpay.MockPaySettlementFileGeneratorTest]/[method:orderingAndUnsettled()] (1 ms)</li><li>com.specshield.ledgerline.mockpay.MockPaySettlementFileGeneratorTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.mockpay.MockPaySettlementFileGeneratorTest]/[method:example()] (0 ms)</li><li>com.specshield.ledgerline.mockpay.MockPaySettlementFileGeneratorTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.mockpay.MockPaySettlementFileGeneratorTest]/[method:reversal()] (0 ms)</li><li>com.specshield.ledgerline.application.SettlementIngestServiceTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.application.SettlementIngestServiceTest]/[method:brokenBalance()] (6 ms)</li><li>com.specshield.ledgerline.application.BankStatementIngestServiceTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.application.BankStatementIngestServiceTest]/[method:csv()] (7 ms)</li><li>com.specshield.ledgerline.domain.recon.BankCsvTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.BankCsvTest]/[method:agreesWithBai2()] (2 ms)</li><li>com.specshield.ledgerline.application.BankStatementIngestServiceTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.application.BankStatementIngestServiceTest]/[method:csvRejected()] (17 ms)</li><li>com.specshield.ledgerline.application.SettlementIngestServiceTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.application.SettlementIngestServiceTest]/[method:badPayoutId()] (10 ms)</li><li>com.specshield.ledgerline.application.SettlementIngestServiceTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.application.SettlementIngestServiceTest]/[method:failedPayout()] (5 ms)</li><li>com.specshield.ledgerline.application.SettlementIngestServiceTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.application.SettlementIngestServiceTest]/[method:otherEntryTypeForPayout()] (11 ms)</li><li>com.specshield.ledgerline.application.SettlementIngestServiceTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.application.SettlementIngestServiceTest]/[method:ingest()] (12 ms)</li><li>com.specshield.ledgerline.application.SettlementIngestServiceTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.application.SettlementIngestServiceTest]/[method:payoutAlreadyBooked()] (32 ms)</li><li>com.specshield.ledgerline.domain.recon.Bai2ParserTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.Bai2ParserTest]/[method:unknownRecord()] (0 ms)</li><li>com.specshield.ledgerline.domain.recon.Bai2ParserTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.Bai2ParserTest]/[method:multiAccount()] (1 ms)</li><li>com.specshield.ledgerline.domain.recon.Bai2ParserTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.Bai2ParserTest]/[method:balanceIdentity()] (0 ms)</li><li>com.specshield.ledgerline.domain.recon.Bai2ParserTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.Bai2ParserTest]/[method:summary400()] (0 ms)</li><li>com.specshield.ledgerline.domain.recon.Bai2ParserTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.Bai2ParserTest]/[method:total98()] (0 ms)</li><li>com.specshield.ledgerline.domain.recon.Bai2ParserTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.Bai2ParserTest]/[method:total99()] (0 ms)</li><li>com.specshield.ledgerline.domain.recon.Bai2ParserTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.Bai2ParserTest]/[method:tolerant()] (1 ms)</li><li>com.specshield.ledgerline.domain.recon.Bai2ParserTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.Bai2ParserTest]/[method:count49()] (0 ms)</li><li>com.specshield.ledgerline.domain.recon.Bai2ParserTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.Bai2ParserTest]/[method:count98()] (0 ms)</li><li>com.specshield.ledgerline.domain.recon.Bai2ParserTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.Bai2ParserTest]/[method:count99()] (0 ms)</li><li>com.specshield.ledgerline.domain.recon.Bai2ParserTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.Bai2ParserTest]/[method:summary100()] (2 ms)</li><li>com.specshield.ledgerline.domain.recon.Bai2ParserTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.Bai2ParserTest]/[method:total49()] (2 ms)</li><li>com.specshield.ledgerline.domain.recon.Bai2ParserTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.Bai2ParserTest]/[method:continuationsAndCommas()] (1 ms)</li><li>com.specshield.ledgerline.domain.recon.Bai2ParserTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.Bai2ParserTest]/[method:fundsTypes()] (2 ms)</li><li>com.specshield.ledgerline.domain.recon.Bai2ParserTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.Bai2ParserTest]/[method:parsesFixture()] (0 ms)</li><li>com.specshield.ledgerline.domain.recon.Bai2WriterTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.Bai2WriterTest]/[method:slashAfterText()] (0 ms)</li><li>com.specshield.ledgerline.domain.recon.Bai2WriterTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.Bai2WriterTest]/[method:byteExactRoundTrip()] (1 ms)</li><li>com.specshield.ledgerline.domain.recon.Bai2ParserTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.Bai2ParserTest]/[method:malformed()] (5 ms)</li><li>com.specshield.ledgerline.domain.recon.Bai2WriterTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.Bai2WriterTest]/[method:physicalRecordLength()] (2 ms)</li><li>com.specshield.ledgerline.bank.SyntheticBankStatementGeneratorTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.bank.SyntheticBankStatementGeneratorTest]/[method:correction()] (0 ms)</li><li>com.specshield.ledgerline.bank.SyntheticBankStatementGeneratorTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.bank.SyntheticBankStatementGeneratorTest]/[method:bai2()] (2 ms)</li><li>com.specshield.ledgerline.application.BankStatementIngestServiceTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.application.BankStatementIngestServiceTest]/[method:tamperedBai2()] (6 ms)</li><li>com.specshield.ledgerline.application.BankStatementIngestServiceTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.application.BankStatementIngestServiceTest]/[method:correctionAlone()] (5 ms)</li><li>com.specshield.ledgerline.application.BankStatementIngestServiceTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.application.BankStatementIngestServiceTest]/[method:bai2()] (15 ms)</li><li>com.specshield.ledgerline.application.BankStatementIngestServiceTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.application.BankStatementIngestServiceTest]/[method:correctionSupersedes()] (90 ms)</li><li>com.specshield.ledgerline.domain.recon.ReportMarkdownTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.ReportMarkdownTest]/[method:csv()] (0 ms)</li><li>com.specshield.ledgerline.domain.recon.MockPaySettlementCsvTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.domain.recon.MockPaySettlementCsvTest]/[method:fixtureIsWriterOutput()] (1 ms)</li><li>com.specshield.ledgerline.mockpay.MockPaySettlementFileGeneratorTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.mockpay.MockPaySettlementFileGeneratorTest]/[method:matchesFixtures()] (0 ms)</li><li>com.specshield.ledgerline.bank.SyntheticBankStatementGeneratorTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.bank.SyntheticBankStatementGeneratorTest]/[method:csv()] (3 ms)</li><li>com.specshield.ledgerline.application.SettlementIngestServiceTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.application.SettlementIngestServiceTest]/[method:duplicate()] (7 ms)</li><li>com.specshield.ledgerline.application.ReconReportServiceTest.[engine:junit-jupiter]/[class:com.specshield.ledgerline.application.ReconReportServiceTest]/[method:csv()] (10 ms)</li>
+</ul>
+
+<br/>
+
+Report generated by <a href='https://pitest.org'>PIT</a> 1.30.2 <a href='https://github.com/sponsors/hcoles'>support</a>
+
+</body>
+</html>

@@ -1,0 +1,803 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ReconController.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">ledgerline-api</a> &gt; <a href="index.source.html" class="el_package">com.specshield.ledgerline.web</a> &gt; <span class="el_source">ReconController.java</span></div><h1>ReconController.java</h1><pre class="source lang-java linenums">package com.specshield.ledgerline.web;
+
+import com.specshield.ledgerline.application.BreakStore.BreakEvent;
+import com.specshield.ledgerline.application.BreakStore.BreakFilter;
+import com.specshield.ledgerline.application.BreakStore.StoredBreak;
+import com.specshield.ledgerline.application.IngestResult;
+import com.specshield.ledgerline.application.ReconQueryService;
+import com.specshield.ledgerline.application.ReconQueryService.BreakDetail;
+import com.specshield.ledgerline.application.ReconQueryService.BreakView;
+import com.specshield.ledgerline.application.ReconQueryService.FileContent;
+import com.specshield.ledgerline.application.ReconQueryService.RunDetail;
+import com.specshield.ledgerline.application.ReconReport;
+import com.specshield.ledgerline.application.ReconReportService;
+import com.specshield.ledgerline.application.ReconRunStore.ReconRun;
+import com.specshield.ledgerline.application.ReconRunStore.RunStatus;
+import com.specshield.ledgerline.application.ReconScenarioService;
+import com.specshield.ledgerline.application.ReconScenarioService.BankDayDelivered;
+import com.specshield.ledgerline.application.ReconScenarioService.RunAccepted;
+import com.specshield.ledgerline.domain.ledger.EntryType;
+import com.specshield.ledgerline.domain.ledger.JournalLine;
+import com.specshield.ledgerline.domain.recon.BankFormat;
+import com.specshield.ledgerline.domain.recon.BreakLayer;
+import com.specshield.ledgerline.domain.recon.BreakStatus;
+import com.specshield.ledgerline.domain.recon.BreakType;
+import com.specshield.ledgerline.domain.recon.Direction;
+import com.specshield.ledgerline.domain.recon.MatchRule;
+import com.specshield.ledgerline.domain.recon.OwnerTeam;
+import com.specshield.ledgerline.domain.recon.ReconScenario;
+import com.specshield.ledgerline.domain.recon.ReconcilingItem;
+import com.specshield.ledgerline.domain.recon.ReportDocument;
+import com.specshield.ledgerline.domain.recon.ResolutionCode;
+import com.specshield.ledgerline.domain.recon.Severity;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.enums.ParameterIn;
+import io.swagger.v3.oas.annotations.headers.Header;
+import io.swagger.v3.oas.annotations.media.ArraySchema;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
+import java.net.URI;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.Arrays;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.util.MimeTypeUtils;
+import org.springframework.web.HttpMediaTypeNotAcceptableException;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+@RequestMapping(&quot;/api/v1/recon&quot;)
+@Tag(
+        name = &quot;Reconciliation&quot;,
+        description = &quot;Run a deterministic three-way reconciliation scenario (ledger, MockPay settlement file, bank&quot;
+                + &quot; statement) on a fresh synthetic processor account, then read its runs, breaks and files. Public;&quot;
+                + &quot; starts and bank-day advances are limited to 10 per minute per client. Amounts are cents (USD).&quot;)
+public class ReconController {
+
+    private static final String PROBLEM = &quot;application/problem+json&quot;;
+    private static final String KEY_DESCRIPTION =
+            &quot;Unique key for this request (8-128 characters, [A-Za-z0-9_-]); repeating it returns the same answer&quot;;
+
+    private final ReconScenarioService scenarios;
+    private final ReconQueryService queries;
+    private final ReconReportService reports;
+
+<span class="fc" id="L82">    public ReconController(ReconScenarioService scenarios, ReconQueryService queries, ReconReportService reports) {</span>
+<span class="fc" id="L83">        this.scenarios = scenarios;</span>
+<span class="fc" id="L84">        this.queries = queries;</span>
+<span class="fc" id="L85">        this.reports = reports;</span>
+<span class="fc" id="L86">    }</span>
+
+    // ---- DTOs --------------------------------------------------------------------------------------------------
+
+    @Schema(name = &quot;ReconScenario&quot;)
+<span class="fc" id="L91">    public record ScenarioResponse(</span>
+            @Schema(example = &quot;fee-drift&quot;) String slug, String title, String description, String watchFor) {}
+
+    @Schema(name = &quot;ReconRunAccepted&quot;)
+<span class="fc" id="L95">    public record RunAcceptedResponse(</span>
+            @Schema(description = &quot;Poll GET /api/v1/recon/runs/{runId} until COMPLETED or FAILED&quot;)
+            UUID runId,
+
+            @Schema(example = &quot;fee-drift&quot;) String scenario,
+            @Schema(example = &quot;mp_acct_7f3a9c21&quot;) String processorAccountId,
+            RunStatus status) {}
+
+    @Schema(name = &quot;ReconBankDayAdvanced&quot;)
+<span class="fc" id="L104">    public record BankDayResponse(</span>
+            UUID runId,
+            int bankDaysDelivered,
+
+            @Schema(description = &quot;DUPLICATE when the bank resent a file already received&quot;)
+            IngestResult.Outcome outcome,
+
+            UUID statementId) {}
+
+    @Schema(name = &quot;ReconRunSummary&quot;)
+<span class="fc" id="L114">    public record RunSummary(</span>
+            UUID id,
+            @Schema(nullable = true) String scenario,
+            String processorAccountId,
+            LocalDate businessDate,
+            RunStatus status,
+            Instant startedAt,
+            @Schema(nullable = true) Instant finishedAt,
+
+            @Schema(description = &quot;Run figures, all integers (cents, counts or basis points)&quot;)
+            Map&lt;String, Long&gt; stats) {
+
+        static RunSummary from(ReconRun r) {
+<span class="fc" id="L127">            return new RunSummary(</span>
+<span class="fc" id="L128">                    r.id(),</span>
+<span class="fc" id="L129">                    r.scenario(),</span>
+<span class="fc" id="L130">                    r.processorAccountId(),</span>
+<span class="fc" id="L131">                    r.businessDate(),</span>
+<span class="fc" id="L132">                    r.status(),</span>
+<span class="fc" id="L133">                    r.startedAt(),</span>
+<span class="fc" id="L134">                    r.finishedAt(),</span>
+<span class="fc" id="L135">                    r.stats());</span>
+        }
+    }
+
+    @Schema(name = &quot;ReconcilingItem&quot;)
+<span class="fc" id="L140">    public record ReconcilingItemResponse(</span>
+            @Schema(allowableValues = {&quot;CAPTURED_AFTER_CUTOFF&quot;, &quot;IN_TRANSIT&quot;})
+            String kind,
+
+            String ref,
+            long amountMinor,
+            @Schema(nullable = true) LocalDate expectedBy) {
+
+        static ReconcilingItemResponse from(ReconcilingItem i) {
+<span class="fc" id="L149">            return new ReconcilingItemResponse(i.kind(), i.ref(), i.amountMinor(), i.expectedBy());</span>
+        }
+    }
+
+    @Schema(name = &quot;ReconRunDetail&quot;)
+<span class="fc" id="L154">    public record RunDetailResponse(</span>
+            UUID id,
+            @Schema(nullable = true) String scenario,
+            String processorAccountId,
+            LocalDate businessDate,
+            RunStatus status,
+            Instant startedAt,
+            @Schema(nullable = true) Instant finishedAt,
+            Map&lt;String, Long&gt; stats,
+            @Schema(nullable = true) String failureDetail,
+            @Schema(nullable = true) String settlementFileName,
+            @Schema(nullable = true) String bankFileName,
+            @Schema(nullable = true) BankFormat bankFormat,
+            @Schema(nullable = true) LocalDate bankStatementAsOf,
+            int bankDaysDelivered,
+            @Schema(nullable = true) Integer bankDaysTotal,
+            List&lt;ReconcilingItemResponse&gt; reconcilingItems,
+            @Schema(nullable = true) String preparedBy,
+            @Schema(nullable = true) Instant preparedAt,
+            @Schema(nullable = true) String reviewedBy,
+            @Schema(nullable = true) Instant reviewedAt,
+            @Schema(nullable = true) String reportSha256) {
+
+        static RunDetailResponse from(RunDetail d) {
+<span class="fc" id="L178">            ReconRun r = d.run();</span>
+<span class="fc" id="L179">            return new RunDetailResponse(</span>
+<span class="fc" id="L180">                    r.id(),</span>
+<span class="fc" id="L181">                    r.scenario(),</span>
+<span class="fc" id="L182">                    r.processorAccountId(),</span>
+<span class="fc" id="L183">                    r.businessDate(),</span>
+<span class="fc" id="L184">                    r.status(),</span>
+<span class="fc" id="L185">                    r.startedAt(),</span>
+<span class="fc" id="L186">                    r.finishedAt(),</span>
+<span class="fc" id="L187">                    r.stats(),</span>
+<span class="fc" id="L188">                    r.failureDetail(),</span>
+<span class="fc" id="L189">                    d.settlementFileName(),</span>
+<span class="fc" id="L190">                    d.bankFileName(),</span>
+<span class="fc" id="L191">                    d.bankFormat(),</span>
+<span class="fc" id="L192">                    d.bankStatementAsOf(),</span>
+<span class="fc" id="L193">                    d.bankDaysDelivered(),</span>
+<span class="fc" id="L194">                    d.bankDaysTotal(),</span>
+<span class="fc" id="L195">                    d.reconcilingItems().stream()</span>
+<span class="fc" id="L196">                            .map(ReconcilingItemResponse::from)</span>
+<span class="fc" id="L197">                            .toList(),</span>
+<span class="fc" id="L198">                    d.signoff().preparedBy(),</span>
+<span class="fc" id="L199">                    d.signoff().preparedAt(),</span>
+<span class="fc" id="L200">                    d.signoff().reviewedBy(),</span>
+<span class="fc" id="L201">                    d.signoff().reviewedAt(),</span>
+<span class="fc" id="L202">                    d.signoff().reportSha256());</span>
+        }
+    }
+
+    @Schema(name = &quot;ReconBreakRow&quot;)
+<span class="fc" id="L207">    public record BreakRow(</span>
+            long id,
+            BreakLayer layer,
+            BreakType breakType,
+            Severity severity,
+            BreakStatus status,
+            OwnerTeam ownerTeam,
+            @Schema(nullable = true) UUID orderId,
+            @Schema(nullable = true) String paymentId,
+            @Schema(nullable = true) String payoutId,
+            @Schema(nullable = true) Long expectedMinor,
+            @Schema(nullable = true) Long actualMinor,
+
+            @Schema(description = &quot;abs(actual - expected), or abs of the side that is known&quot;)
+            long amountMinor,
+
+            @Schema(description = &quot;Signed, debit-positive cents by clearing account code that booking the fix moves&quot;)
+            Map&lt;String, Long&gt; ledgerEffects,
+
+            Instant openedAt,
+            int ageBusinessDays,
+
+            @Schema(allowableValues = {&quot;0-1&quot;, &quot;2-3&quot;, &quot;4-7&quot;, &quot;8-30&quot;, &quot;&gt;30&quot;})
+            String agingBucket,
+
+            Instant slaDueAt,
+            boolean slaBreached,
+            @Schema(nullable = true) LocalDate expectedBy,
+            @Schema(nullable = true) String suggestedAction,
+            @Schema(nullable = true) Integer topCandidateScore,
+            @Schema(nullable = true) ResolutionCode resolutionCode,
+
+            @Schema(description = &quot;Optimistic version; send it with an admin action on the break&quot;)
+            long version) {
+
+        static BreakRow from(BreakView v) {
+<span class="fc" id="L243">            StoredBreak b = v.stored();</span>
+<span class="fc" id="L244">            return new BreakRow(</span>
+<span class="fc" id="L245">                    b.id(),</span>
+<span class="fc" id="L246">                    b.layer(),</span>
+<span class="fc" id="L247">                    b.type(),</span>
+<span class="fc" id="L248">                    b.severity(),</span>
+<span class="fc" id="L249">                    b.status(),</span>
+<span class="fc" id="L250">                    b.ownerTeam(),</span>
+<span class="fc" id="L251">                    b.orderId(),</span>
+<span class="fc" id="L252">                    b.paymentId(),</span>
+<span class="fc" id="L253">                    b.payoutId(),</span>
+<span class="fc" id="L254">                    b.expectedMinor(),</span>
+<span class="fc" id="L255">                    b.actualMinor(),</span>
+<span class="fc" id="L256">                    b.amountMinor(),</span>
+<span class="fc" id="L257">                    b.ledgerEffects(),</span>
+<span class="fc" id="L258">                    b.openedAt(),</span>
+<span class="fc" id="L259">                    v.ageBusinessDays(),</span>
+<span class="fc" id="L260">                    v.agingBucket(),</span>
+<span class="fc" id="L261">                    b.slaDueAt(),</span>
+<span class="fc" id="L262">                    v.slaBreached(),</span>
+<span class="fc" id="L263">                    b.expectedBy(),</span>
+<span class="fc" id="L264">                    b.suggestedAction(),</span>
+<span class="fc" id="L265">                    v.topCandidateScore(),</span>
+<span class="fc" id="L266">                    b.resolutionCode(),</span>
+<span class="fc" id="L267">                    b.version());</span>
+        }
+    }
+
+    @Schema(name = &quot;ReconLedgerLine&quot;)
+<span class="fc" id="L272">    public record LedgerLineResponse(</span>
+            @Schema(example = &quot;1100&quot;) String accountCode,
+            @Schema(allowableValues = {&quot;D&quot;, &quot;C&quot;}) String side,
+            long amountMinor) {}
+
+    @Schema(name = &quot;ReconLedgerSide&quot;)
+<span class="fc" id="L278">    public record LedgerSide(</span>
+            UUID entryId,
+            EntryType entryType,
+
+            @Schema(nullable = true, description = &quot;Signed, as MockPay would show it; null for entry types L1 skips&quot;)
+            Long gross,
+
+            @Schema(nullable = true) Long fee,
+            @Schema(nullable = true) Long net,
+            Instant effectiveAt,
+            List&lt;LedgerLineResponse&gt; lines) {}
+
+    @Schema(name = &quot;ReconProcessorSide&quot;)
+<span class="fc" id="L291">    public record ProcessorSide(</span>
+            long lineId,
+            String balanceTransactionId,
+            @Schema(example = &quot;charge&quot;) String category,
+            long gross,
+            long fee,
+            long net,
+            @Schema(nullable = true) String payoutId,
+            Instant createdAt) {}
+
+    @Schema(name = &quot;ReconBankSide&quot;)
+<span class="fc" id="L302">    public record BankSide(</span>
+            long lineId,
+            @Schema(example = &quot;165&quot;) String typeCode,
+            Direction direction,
+
+            @Schema(description = &quot;Positive cents; the direction gives the sign&quot;)
+            long amount,
+
+            LocalDate valueDate,
+            String bankRef,
+            @Schema(nullable = true) String customerRef,
+            String text) {}
+
+    @Schema(name = &quot;ReconMatchCandidate&quot;)
+<span class="fc" id="L316">    public record CandidateResponse(String ref, long amountMinor, LocalDate date, int score, List&lt;String&gt; reasons) {}</span>
+
+    @Schema(name = &quot;ReconRuleAttempt&quot;)
+<span class="fc" id="L319">    public record RuleAttemptResponse(</span>
+            MatchRule rule, @Schema(example = &quot;FEE_DIFFERS&quot;) String result, String detail) {}
+
+    @Schema(name = &quot;ReconBreakEvent&quot;)
+<span class="fc" id="L323">    public record EventResponse(</span>
+            @Schema(example = &quot;OPENED&quot;) String event,
+            @Schema(nullable = true) String fromStatus,
+            String toStatus,
+            String actor,
+            @Schema(nullable = true) String note,
+            Instant createdAt) {}
+
+    @Schema(name = &quot;ReconBreakDetail&quot;)
+<span class="fc" id="L332">    public record BreakDetailResponse(</span>
+            long id,
+            BreakLayer layer,
+            BreakType breakType,
+            Severity severity,
+            BreakStatus status,
+            OwnerTeam ownerTeam,
+            @Schema(nullable = true) UUID orderId,
+            @Schema(nullable = true) String paymentId,
+            @Schema(nullable = true) String payoutId,
+            @Schema(nullable = true) Long expectedMinor,
+            @Schema(nullable = true) Long actualMinor,
+            long amountMinor,
+            Map&lt;String, Long&gt; ledgerEffects,
+            Instant openedAt,
+            int ageBusinessDays,
+
+            @Schema(allowableValues = {&quot;0-1&quot;, &quot;2-3&quot;, &quot;4-7&quot;, &quot;8-30&quot;, &quot;&gt;30&quot;})
+            String agingBucket,
+
+            Instant slaDueAt,
+            boolean slaBreached,
+            @Schema(nullable = true) LocalDate expectedBy,
+            @Schema(nullable = true) String suggestedAction,
+            @Schema(nullable = true) Integer topCandidateScore,
+            @Schema(nullable = true) ResolutionCode resolutionCode,
+            @Schema(nullable = true) LedgerSide ledgerSide,
+            @Schema(nullable = true) ProcessorSide processorSide,
+            @Schema(nullable = true) BankSide bankSide,
+            List&lt;CandidateResponse&gt; candidates,
+            List&lt;RuleAttemptResponse&gt; rulesTried,
+            List&lt;EventResponse&gt; events,
+
+            @Schema(description = &quot;Resolution codes an operator may propose now (empty once proposed or closed)&quot;)
+            List&lt;ResolutionCode&gt; allowedResolutionCodes,
+
+            @Schema(description = &quot;Of those, the codes that would need a second person's approval at this amount&quot;)
+            List&lt;ResolutionCode&gt; requiresApprovalFor,
+
+            @Schema(description = &quot;Optimistic version; send it with an admin action on the break&quot;)
+            long version,
+
+            @Schema(nullable = true) String resolutionNote,
+            @Schema(nullable = true) String proposedBy,
+            @Schema(nullable = true) Instant proposedAt,
+
+            @Schema(nullable = true, description = &quot;The bank line a MATCHED_MANUALLY proposal picks&quot;)
+            String proposedCandidateRef,
+
+            @Schema(nullable = true) String approvedBy,
+            @Schema(nullable = true) Instant approvedAt,
+
+            @Schema(nullable = true, description = &quot;The journal entry the resolution booked&quot;)
+            UUID adjustmentEntryId) {
+
+        static BreakDetailResponse from(BreakDetail d) {
+<span class="fc" id="L388">            BreakRow row = BreakRow.from(d.view());</span>
+<span class="fc" id="L389">            StoredBreak b = d.view().stored();</span>
+<span class="fc bfc" id="L390" title="All 2 branches covered.">            LedgerSide ledger = d.entry() == null</span>
+<span class="fc" id="L391">                    ? null</span>
+<span class="fc" id="L392">                    : new LedgerSide(</span>
+<span class="fc" id="L393">                            d.entry().id(),</span>
+<span class="fc" id="L394">                            d.entry().type(),</span>
+<span class="pc bpc" id="L395" title="1 of 2 branches missed.">                            d.ledgerItem() == null ? null : d.ledgerItem().grossMinor(),</span>
+<span class="pc bpc" id="L396" title="1 of 2 branches missed.">                            d.ledgerItem() == null ? null : d.ledgerItem().feeMinor(),</span>
+<span class="pc bpc" id="L397" title="1 of 2 branches missed.">                            d.ledgerItem() == null ? null : d.ledgerItem().netMinor(),</span>
+<span class="fc" id="L398">                            d.entry().effectiveAt(),</span>
+<span class="fc" id="L399">                            d.entry().lines().stream()</span>
+<span class="fc" id="L400">                                    .map(BreakDetailResponse::line)</span>
+<span class="fc" id="L401">                                    .toList());</span>
+<span class="fc bfc" id="L402" title="All 2 branches covered.">            ProcessorSide processor = d.settlementLine() == null</span>
+<span class="fc" id="L403">                    ? null</span>
+<span class="fc" id="L404">                    : new ProcessorSide(</span>
+<span class="fc" id="L405">                            d.settlementLine().id(),</span>
+<span class="fc" id="L406">                            d.settlementLine().balanceTransactionId(),</span>
+<span class="fc" id="L407">                            d.settlementLine().category().wire(),</span>
+<span class="fc" id="L408">                            d.settlementLine().grossMinor(),</span>
+<span class="fc" id="L409">                            d.settlementLine().feeMinor(),</span>
+<span class="fc" id="L410">                            d.settlementLine().netMinor(),</span>
+<span class="fc" id="L411">                            d.settlementLine().payoutId(),</span>
+<span class="fc" id="L412">                            d.settlementLine().createdAt());</span>
+<span class="fc bfc" id="L413" title="All 2 branches covered.">            BankSide bank = d.bankLine() == null</span>
+<span class="fc" id="L414">                    ? null</span>
+<span class="fc" id="L415">                    : new BankSide(</span>
+<span class="fc" id="L416">                            d.bankLine().id(),</span>
+<span class="fc" id="L417">                            d.bankLine().typeCode(),</span>
+<span class="fc" id="L418">                            d.bankLine().direction(),</span>
+<span class="fc" id="L419">                            d.bankLine().amountMinor(),</span>
+<span class="fc" id="L420">                            d.bankLine().valueDate(),</span>
+<span class="fc" id="L421">                            d.bankLine().bankRef(),</span>
+<span class="fc" id="L422">                            d.bankLine().customerRef(),</span>
+<span class="fc" id="L423">                            d.bankLine().text());</span>
+<span class="fc" id="L424">            return new BreakDetailResponse(</span>
+<span class="fc" id="L425">                    row.id(),</span>
+<span class="fc" id="L426">                    row.layer(),</span>
+<span class="fc" id="L427">                    row.breakType(),</span>
+<span class="fc" id="L428">                    row.severity(),</span>
+<span class="fc" id="L429">                    row.status(),</span>
+<span class="fc" id="L430">                    row.ownerTeam(),</span>
+<span class="fc" id="L431">                    row.orderId(),</span>
+<span class="fc" id="L432">                    row.paymentId(),</span>
+<span class="fc" id="L433">                    row.payoutId(),</span>
+<span class="fc" id="L434">                    row.expectedMinor(),</span>
+<span class="fc" id="L435">                    row.actualMinor(),</span>
+<span class="fc" id="L436">                    row.amountMinor(),</span>
+<span class="fc" id="L437">                    row.ledgerEffects(),</span>
+<span class="fc" id="L438">                    row.openedAt(),</span>
+<span class="fc" id="L439">                    row.ageBusinessDays(),</span>
+<span class="fc" id="L440">                    row.agingBucket(),</span>
+<span class="fc" id="L441">                    row.slaDueAt(),</span>
+<span class="fc" id="L442">                    row.slaBreached(),</span>
+<span class="fc" id="L443">                    row.expectedBy(),</span>
+<span class="fc" id="L444">                    row.suggestedAction(),</span>
+<span class="fc" id="L445">                    row.topCandidateScore(),</span>
+<span class="fc" id="L446">                    row.resolutionCode(),</span>
+                    ledger,
+                    processor,
+                    bank,
+<span class="fc" id="L450">                    b.candidates().stream()</span>
+<span class="fc" id="L451">                            .map(c -&gt; new CandidateResponse(c.ref(), c.amountMinor(), c.date(), c.score(), c.reasons()))</span>
+<span class="fc" id="L452">                            .toList(),</span>
+<span class="fc" id="L453">                    b.rulesTried().stream()</span>
+<span class="fc" id="L454">                            .map(a -&gt; new RuleAttemptResponse(a.rule(), a.result(), a.detail()))</span>
+<span class="fc" id="L455">                            .toList(),</span>
+<span class="fc" id="L456">                    d.events().stream().map(BreakDetailResponse::event).toList(),</span>
+<span class="fc" id="L457">                    d.allowedResolutionCodes(),</span>
+<span class="fc" id="L458">                    d.requiresApprovalFor(),</span>
+<span class="fc" id="L459">                    b.version(),</span>
+<span class="pc bpc" id="L460" title="1 of 2 branches missed.">                    d.proposal() == null ? null : d.proposal().note(),</span>
+<span class="pc bpc" id="L461" title="1 of 2 branches missed.">                    d.proposal() == null ? null : d.proposal().proposedBy(),</span>
+<span class="pc bpc" id="L462" title="1 of 2 branches missed.">                    d.proposal() == null ? null : d.proposal().proposedAt(),</span>
+<span class="pc bpc" id="L463" title="1 of 2 branches missed.">                    d.proposal() == null ? null : d.proposal().candidateRef(),</span>
+<span class="pc bpc" id="L464" title="1 of 2 branches missed.">                    d.proposal() == null ? null : d.proposal().approvedBy(),</span>
+<span class="pc bpc" id="L465" title="1 of 2 branches missed.">                    d.proposal() == null ? null : d.proposal().approvedAt(),</span>
+<span class="pc bpc" id="L466" title="1 of 2 branches missed.">                    d.proposal() == null ? null : d.proposal().adjustmentEntryId());</span>
+        }
+
+        private static LedgerLineResponse line(JournalLine l) {
+<span class="fc" id="L470">            return new LedgerLineResponse(</span>
+<span class="fc" id="L471">                    l.account().code(), l.side().code(), l.amount().amountMinor());</span>
+        }
+
+        private static EventResponse event(BreakEvent e) {
+<span class="fc" id="L475">            return new EventResponse(e.event(), e.fromStatus(), e.toStatus(), e.actor(), e.note(), e.createdAt());</span>
+        }
+    }
+
+    @Schema(
+            name = &quot;ReconReport&quot;,
+            description = &quot;The daily reconciliation report of a run: three-way proof, MockPay roll-forward, match&quot;
+                    + &quot; results, aging, reconciling items, top open breaks, adjustments, invariants and sign-off&quot;)
+<span class="fc" id="L483">    public record ReportResponse(</span>
+            ReportDocument.ReportHeader header,
+            List&lt;ReportDocument.ReportProof&gt; proofs,
+            @Schema(nullable = true) ReportDocument.ReportRollForward processorRollForward,
+            List&lt;ReportDocument.ReportLayerResult&gt; matchResults,
+            long autoMatchRateCountBps,
+            long autoMatchRateValueBps,
+            List&lt;ReportDocument.ReportAgingRow&gt; breaksByTypeAndAge,
+
+            @Schema(description = &quot;CAPTURED_AFTER_CUTOFF, IN_TRANSIT, SUSPENSE and CLAIM_OUTSTANDING items&quot;)
+            List&lt;ReportDocument.ReportItem&gt; reconcilingItems,
+
+            List&lt;ReportDocument.ReportOpenBreak&gt; topOpenBreaks,
+            List&lt;ReportDocument.ReportAdjustment&gt; adjustments,
+            List&lt;LedgerController.InvariantResultResponse&gt; invariants,
+            ReportDocument.ReportSignOff signOff) {
+
+        static ReportResponse from(ReconReport r) {
+<span class="fc" id="L501">            return new ReportResponse(</span>
+<span class="fc" id="L502">                    r.header(),</span>
+<span class="fc" id="L503">                    r.proofs(),</span>
+<span class="fc" id="L504">                    r.processorRollForward(),</span>
+<span class="fc" id="L505">                    r.matchResults(),</span>
+<span class="fc" id="L506">                    r.autoMatchRateCountBps(),</span>
+<span class="fc" id="L507">                    r.autoMatchRateValueBps(),</span>
+<span class="fc" id="L508">                    r.breaksByTypeAndAge(),</span>
+<span class="fc" id="L509">                    r.reconcilingItems(),</span>
+<span class="fc" id="L510">                    r.topOpenBreaks(),</span>
+<span class="fc" id="L511">                    r.adjustments(),</span>
+<span class="fc" id="L512">                    r.invariants().stream()</span>
+<span class="fc" id="L513">                            .map(LedgerController.InvariantResultResponse::from)</span>
+<span class="fc" id="L514">                            .toList(),</span>
+<span class="fc" id="L515">                    r.signOff());</span>
+        }
+    }
+
+    // ---- endpoints ---------------------------------------------------------------------------------------------
+
+    @GetMapping(&quot;/scenarios&quot;)
+    @Operation(summary = &quot;List the reconciliation scenarios&quot;)
+    @ApiResponse(
+            responseCode = &quot;200&quot;,
+            description = &quot;Every scenario&quot;,
+            content =
+                    @Content(
+                            mediaType = &quot;application/json&quot;,
+                            array = @ArraySchema(schema = @Schema(implementation = ScenarioResponse.class))))
+    List&lt;ScenarioResponse&gt; reconScenarios() {
+<span class="fc" id="L531">        return Arrays.stream(ReconScenario.values())</span>
+<span class="fc" id="L532">                .map(s -&gt; new ScenarioResponse(s.slug(), s.title(), s.description(), s.watchFor()))</span>
+<span class="fc" id="L533">                .toList();</span>
+    }
+
+    @PostMapping(&quot;/scenarios/{slug}&quot;)
+    @Operation(
+            summary = &quot;Start a reconciliation scenario&quot;,
+            description = &quot;Seeds the scenario's synthetic day on a fresh processor account, generates and ingests its&quot;
+                    + &quot; MockPay settlement file and first bank statement, and reconciles them. Returns at once; the&quot;
+                    + &quot; run continues in the background.&quot;)
+    @ApiResponse(
+            responseCode = &quot;202&quot;,
+            description = &quot;Started (or the replayed response)&quot;,
+            headers = @Header(name = &quot;Location&quot;, description = &quot;The run&quot;),
+            content =
+                    @Content(
+                            mediaType = &quot;application/json&quot;,
+                            schema = @Schema(implementation = RunAcceptedResponse.class)))
+    @ApiResponse(
+            responseCode = &quot;404&quot;,
+            description = &quot;Unknown scenario&quot;,
+            content = @Content(mediaType = PROBLEM, schema = @Schema(ref = ProblemTypes.SCHEMA_REF)))
+    @ApiResponse(
+            responseCode = &quot;429&quot;,
+            description = &quot;Too many starts from this client (Retry-After)&quot;,
+            content = @Content(mediaType = PROBLEM, schema = @Schema(ref = ProblemTypes.SCHEMA_REF)))
+    @ApiResponse(
+            responseCode = &quot;503&quot;,
+            description = &quot;The synthetic file generators are off in this deployment&quot;,
+            content = @Content(mediaType = PROBLEM, schema = @Schema(ref = ProblemTypes.SCHEMA_REF)))
+    ResponseEntity&lt;RunAcceptedResponse&gt; startReconScenario(
+            @Parameter(in = ParameterIn.HEADER, required = true, description = KEY_DESCRIPTION)
+                    @RequestHeader(IdempotencyFilter.HEADER)
+                    @Size(min = 8, max = 128)
+                    @Pattern(regexp = &quot;[A-Za-z0-9_-]+&quot;)
+                    String idempotencyKey,
+            @Parameter(description = &quot;A slug from GET /api/v1/recon/scenarios, for example fee-drift&quot;) @PathVariable
+                    String slug,
+            @Parameter(description = &quot;Bank statement format; the deployment's default when omitted&quot;)
+                    @RequestParam(required = false)
+                    BankFormat bankFormat) {
+<span class="fc" id="L573">        RunAccepted run = scenarios.start(slug, bankFormat, &quot;recon:&quot; + slug);</span>
+<span class="fc" id="L574">        return ResponseEntity.accepted()</span>
+<span class="fc" id="L575">                .location(URI.create(&quot;/api/v1/recon/runs/&quot; + run.runId()))</span>
+<span class="fc" id="L576">                .body(new RunAcceptedResponse(run.runId(), run.scenario(), run.processorAccountId(), run.status()));</span>
+    }
+
+    @GetMapping(&quot;/runs&quot;)
+    @Operation(summary = &quot;The latest 20 reconciliation runs, newest first&quot;)
+    @ApiResponse(
+            responseCode = &quot;200&quot;,
+            description = &quot;Runs&quot;,
+            content =
+                    @Content(
+                            mediaType = &quot;application/json&quot;,
+                            array = @ArraySchema(schema = @Schema(implementation = RunSummary.class))))
+    List&lt;RunSummary&gt; reconRuns() {
+<span class="fc" id="L589">        return queries.recentRuns().stream().map(RunSummary::from).toList();</span>
+    }
+
+    @GetMapping(&quot;/runs/{id}&quot;)
+    @Operation(summary = &quot;One reconciliation run with its files, bank days and reconciling items&quot;)
+    @ApiResponse(
+            responseCode = &quot;200&quot;,
+            description = &quot;The run&quot;,
+            content =
+                    @Content(
+                            mediaType = &quot;application/json&quot;,
+                            schema = @Schema(implementation = RunDetailResponse.class)))
+    @ApiResponse(
+            responseCode = &quot;404&quot;,
+            description = &quot;Unknown run&quot;,
+            content = @Content(mediaType = PROBLEM, schema = @Schema(ref = ProblemTypes.SCHEMA_REF)))
+    RunDetailResponse reconRun(@PathVariable UUID id) {
+<span class="fc" id="L606">        return RunDetailResponse.from(queries.detail(id));</span>
+    }
+
+    @PostMapping(&quot;/runs/{id}/advance-bank-day&quot;)
+    @Operation(
+            summary = &quot;Deliver the scenario's next bank statement and reconcile the bank layer again&quot;,
+            description = &quot;A resent file is ignored as a duplicate; a correction supersedes the statement it corrects.&quot;)
+    @ApiResponse(
+            responseCode = &quot;202&quot;,
+            description = &quot;Delivered (or the replayed response)&quot;,
+            headers = @Header(name = &quot;Location&quot;, description = &quot;The run&quot;),
+            content =
+                    @Content(mediaType = &quot;application/json&quot;, schema = @Schema(implementation = BankDayResponse.class)))
+    @ApiResponse(
+            responseCode = &quot;404&quot;,
+            description = &quot;Unknown run&quot;,
+            content = @Content(mediaType = PROBLEM, schema = @Schema(ref = ProblemTypes.SCHEMA_REF)))
+    @ApiResponse(
+            responseCode = &quot;409&quot;,
+            description = &quot;The run is still running, or has no further bank day&quot;,
+            content = @Content(mediaType = PROBLEM, schema = @Schema(ref = ProblemTypes.SCHEMA_REF)))
+    @ApiResponse(
+            responseCode = &quot;429&quot;,
+            description = &quot;Too many requests from this client (Retry-After)&quot;,
+            content = @Content(mediaType = PROBLEM, schema = @Schema(ref = ProblemTypes.SCHEMA_REF)))
+    @ApiResponse(
+            responseCode = &quot;503&quot;,
+            description = &quot;The synthetic bank generator is off in this deployment&quot;,
+            content = @Content(mediaType = PROBLEM, schema = @Schema(ref = ProblemTypes.SCHEMA_REF)))
+    ResponseEntity&lt;BankDayResponse&gt; advanceBankDay(
+            @Parameter(in = ParameterIn.HEADER, required = true, description = KEY_DESCRIPTION)
+                    @RequestHeader(IdempotencyFilter.HEADER)
+                    @Size(min = 8, max = 128)
+                    @Pattern(regexp = &quot;[A-Za-z0-9_-]+&quot;)
+                    String idempotencyKey,
+            @PathVariable UUID id) {
+<span class="fc" id="L642">        BankDayDelivered d = scenarios.advanceBankDay(id);</span>
+<span class="fc" id="L643">        return ResponseEntity.accepted()</span>
+<span class="fc" id="L644">                .location(URI.create(&quot;/api/v1/recon/runs/&quot; + id))</span>
+<span class="fc" id="L645">                .body(new BankDayResponse(d.runId(), d.bankDaysDelivered(), d.outcome(), d.statementId()));</span>
+    }
+
+    @GetMapping(&quot;/runs/{id}/breaks&quot;)
+    @Operation(summary = &quot;The run's breaks, with age, aging bucket and SLA&quot;)
+    @ApiResponse(
+            responseCode = &quot;200&quot;,
+            description = &quot;Breaks by id&quot;,
+            content =
+                    @Content(
+                            mediaType = &quot;application/json&quot;,
+                            array = @ArraySchema(schema = @Schema(implementation = BreakRow.class))))
+    @ApiResponse(
+            responseCode = &quot;404&quot;,
+            description = &quot;Unknown run&quot;,
+            content = @Content(mediaType = PROBLEM, schema = @Schema(ref = ProblemTypes.SCHEMA_REF)))
+    List&lt;BreakRow&gt; reconRunBreaks(
+            @PathVariable UUID id,
+            @RequestParam(required = false) BreakStatus status,
+            @RequestParam(required = false) BreakType type,
+            @RequestParam(required = false) BreakLayer layer) {
+<span class="fc" id="L666">        return queries.breaks(id, new BreakFilter(status, type, layer)).stream()</span>
+<span class="fc" id="L667">                .map(BreakRow::from)</span>
+<span class="fc" id="L668">                .toList();</span>
+    }
+
+    @GetMapping(&quot;/breaks/{id}&quot;)
+    @Operation(summary = &quot;One break with its ledger, processor and bank records, candidates, rules tried and history&quot;)
+    @ApiResponse(
+            responseCode = &quot;200&quot;,
+            description = &quot;The break&quot;,
+            content =
+                    @Content(
+                            mediaType = &quot;application/json&quot;,
+                            schema = @Schema(implementation = BreakDetailResponse.class)))
+    @ApiResponse(
+            responseCode = &quot;404&quot;,
+            description = &quot;Unknown break&quot;,
+            content = @Content(mediaType = PROBLEM, schema = @Schema(ref = ProblemTypes.SCHEMA_REF)))
+    BreakDetailResponse reconBreak(@PathVariable long id) {
+<span class="fc" id="L685">        return BreakDetailResponse.from(queries.breakDetail(id));</span>
+    }
+
+    @GetMapping(&quot;/runs/{id}/files/settlement&quot;)
+    @Operation(summary = &quot;The run's MockPay itemized settlement CSV, as received&quot;)
+    @ApiResponse(
+            responseCode = &quot;200&quot;,
+            description = &quot;The file&quot;,
+            content = @Content(mediaType = &quot;text/csv&quot;, schema = @Schema(type = &quot;string&quot;)))
+    @ApiResponse(
+            responseCode = &quot;404&quot;,
+            description = &quot;Unknown run, or no settlement file yet&quot;,
+            content = @Content(mediaType = PROBLEM, schema = @Schema(ref = ProblemTypes.SCHEMA_REF)))
+    ResponseEntity&lt;String&gt; reconSettlementFile(@PathVariable UUID id) {
+<span class="fc" id="L699">        return file(queries.settlementFile(id));</span>
+    }
+
+    @GetMapping(&quot;/runs/{id}/files/bank&quot;)
+    @Operation(summary = &quot;The run's current bank statement (BAI2 as text/plain, or CSV), as received&quot;)
+    @ApiResponse(
+            responseCode = &quot;200&quot;,
+            description = &quot;The file&quot;,
+            content = {
+                @Content(mediaType = &quot;text/plain&quot;, schema = @Schema(type = &quot;string&quot;)),
+                @Content(mediaType = &quot;text/csv&quot;, schema = @Schema(type = &quot;string&quot;))
+            })
+    @ApiResponse(
+            responseCode = &quot;404&quot;,
+            description = &quot;Unknown run, or no bank statement yet&quot;,
+            content = @Content(mediaType = PROBLEM, schema = @Schema(ref = ProblemTypes.SCHEMA_REF)))
+    ResponseEntity&lt;String&gt; reconBankFile(@PathVariable UUID id) {
+<span class="fc" id="L716">        return file(queries.bankFile(id));</span>
+    }
+
+    @GetMapping(&quot;/runs/{id}/report&quot;)
+    @Operation(
+            summary = &quot;The run's daily reconciliation report, as JSON, Markdown or CSV (by Accept)&quot;,
+            description = &quot;application/json (the default) is the structured report; text/markdown the readable&quot;
+                    + &quot; report, frozen verbatim once reviewed; text/csv one row per break. A reviewed report carries&quot;
+                    + &quot; the X-Report-SHA256 header: the SHA-256 of its frozen Markdown.&quot;)
+    @ApiResponse(
+            responseCode = &quot;200&quot;,
+            description = &quot;The report&quot;,
+            headers =
+                    @Header(
+                            name = REPORT_SHA_HEADER,
+                            description = &quot;SHA-256 of the frozen Markdown; only once the report is reviewed&quot;),
+            content = {
+                @Content(mediaType = &quot;application/json&quot;, schema = @Schema(implementation = ReportResponse.class)),
+                @Content(mediaType = &quot;text/markdown&quot;, schema = @Schema(type = &quot;string&quot;)),
+                @Content(mediaType = &quot;text/csv&quot;, schema = @Schema(type = &quot;string&quot;))
+            })
+    @ApiResponse(
+            responseCode = &quot;404&quot;,
+            description = &quot;Unknown run&quot;,
+            content = @Content(mediaType = PROBLEM, schema = @Schema(ref = ProblemTypes.SCHEMA_REF)))
+    @ApiResponse(
+            responseCode = &quot;406&quot;,
+            description = &quot;None of the three media types is acceptable&quot;,
+            content = @Content(mediaType = PROBLEM, schema = @Schema(ref = ProblemTypes.SCHEMA_REF)))
+    ResponseEntity&lt;?&gt; reconReport(
+            @PathVariable UUID id,
+            @Parameter(hidden = true) @RequestHeader(value = HttpHeaders.ACCEPT, required = false) String accept)
+            throws HttpMediaTypeNotAcceptableException {
+<span class="fc" id="L749">        MediaType chosen = chooseReportType(accept);</span>
+<span class="fc" id="L750">        ResponseEntity.BodyBuilder ok = ResponseEntity.ok();</span>
+<span class="fc" id="L751">        reports.lockedSha256(id).ifPresent(sha -&gt; ok.header(REPORT_SHA_HEADER, sha));</span>
+<span class="fc bfc" id="L752" title="All 2 branches covered.">        if (MARKDOWN.equals(chosen)) {</span>
+<span class="fc" id="L753">            return ok.contentType(withUtf8(MARKDOWN)).body(reports.markdown(id));</span>
+        }
+<span class="fc bfc" id="L755" title="All 2 branches covered.">        if (CSV.equals(chosen)) {</span>
+<span class="fc" id="L756">            return ok.contentType(withUtf8(CSV)).body(reports.csv(id));</span>
+        }
+<span class="fc" id="L758">        return ok.contentType(MediaType.APPLICATION_JSON).body(ReportResponse.from(reports.build(id)));</span>
+    }
+
+    static final String REPORT_SHA_HEADER = &quot;X-Report-SHA256&quot;;
+<span class="fc" id="L762">    static final MediaType MARKDOWN = MediaType.parseMediaType(&quot;text/markdown&quot;);</span>
+<span class="fc" id="L763">    static final MediaType CSV = MediaType.parseMediaType(&quot;text/csv&quot;);</span>
+<span class="fc" id="L764">    static final List&lt;MediaType&gt; REPORT_TYPES = List.of(MediaType.APPLICATION_JSON, MARKDOWN, CSV);</span>
+
+    /** The acceptable report type with the highest quality; JSON when the client accepts anything or says nothing. */
+    static MediaType chooseReportType(String accept) throws HttpMediaTypeNotAcceptableException {
+<span class="fc bfc" id="L768" title="All 4 branches covered.">        if (accept == null || accept.isBlank()) {</span>
+<span class="fc" id="L769">            return MediaType.APPLICATION_JSON;</span>
+        }
+        List&lt;MediaType&gt; requested;
+        try {
+<span class="fc" id="L773">            requested = new java.util.ArrayList&lt;&gt;(MediaType.parseMediaTypes(accept));</span>
+<span class="fc" id="L774">        } catch (org.springframework.http.InvalidMediaTypeException e) {</span>
+<span class="fc" id="L775">            return MediaType.APPLICATION_JSON;</span>
+<span class="fc" id="L776">        }</span>
+<span class="fc" id="L777">        MimeTypeUtils.sortBySpecificity(requested);</span>
+<span class="fc" id="L778">        requested.sort(Comparator.comparingDouble(MediaType::getQualityValue).reversed());</span>
+<span class="fc bfc" id="L779" title="All 2 branches covered.">        for (MediaType wanted : requested) {</span>
+<span class="fc bfc" id="L780" title="All 2 branches covered.">            if (wanted.getQualityValue() &lt;= 0) {</span>
+<span class="fc" id="L781">                continue;</span>
+            }
+<span class="fc bfc" id="L783" title="All 2 branches covered.">            for (MediaType offered : REPORT_TYPES) {</span>
+<span class="fc bfc" id="L784" title="All 2 branches covered.">                if (wanted.includes(offered)) {</span>
+<span class="fc" id="L785">                    return offered;</span>
+                }
+<span class="fc" id="L787">            }</span>
+<span class="fc" id="L788">        }</span>
+<span class="fc" id="L789">        throw new HttpMediaTypeNotAcceptableException(REPORT_TYPES);</span>
+    }
+
+    private static MediaType withUtf8(MediaType type) {
+<span class="fc" id="L793">        return new MediaType(type, java.nio.charset.StandardCharsets.UTF_8);</span>
+    }
+
+    private static ResponseEntity&lt;String&gt; file(FileContent f) {
+<span class="fc" id="L797">        return ResponseEntity.ok()</span>
+<span class="fc" id="L798">                .contentType(MediaType.parseMediaType(f.mediaType() + &quot;;charset=UTF-8&quot;))</span>
+<span class="fc" id="L799">                .header(HttpHeaders.CONTENT_DISPOSITION, &quot;inline; filename=&quot; + f.fileName())</span>
+<span class="fc" id="L800">                .body(f.content());</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

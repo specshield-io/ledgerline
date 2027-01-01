@@ -11,5 +11,11 @@ public interface ProviderLedger {
     List&lt;SettledPayment&gt; latestSettledPayments(Instant settledBefore);
 
 <span class="fc" id="L13">    record SettledPayment(String paymentId, UUID orderId, String status, Instant settledAt) {}</span>
+
+    /** Records a PENDING payment, as MockPay does when a payment starts. */
+    void record(String paymentId, UUID orderId, long amountMinor, String currency, long lastSequence, Instant at);
+
+    /** Marks the payment SUCCEEDED at {@code at}. */
+    void settleSucceeded(String paymentId, Instant at);
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

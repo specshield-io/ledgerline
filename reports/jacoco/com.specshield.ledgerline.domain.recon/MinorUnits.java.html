@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>MinorUnits.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">ledgerline-api</a> &gt; <a href="index.source.html" class="el_package">com.specshield.ledgerline.domain.recon</a> &gt; <span class="el_source">MinorUnits.java</span></div><h1>MinorUnits.java</h1><pre class="source lang-java linenums">package com.specshield.ledgerline.domain.recon;
+
+import java.util.regex.Pattern;
+
+/**
+ * Signed decimal major units to and from {@code long} minor units (cents), with integer arithmetic only. {@code &quot;49.99&quot;}
+ * is 4999, {@code &quot;0.5&quot;} is 50, {@code &quot;12&quot;} is 1200 and {@code &quot;-20.00&quot;} is -2000.
+ */
+public final class MinorUnits {
+
+<span class="fc" id="L11">    private static final Pattern DECIMAL = Pattern.compile(&quot;[+-]?[0-9]+(\\.[0-9]+)?&quot;);</span>
+
+    private MinorUnits() {}
+
+    /**
+     * @throws IllegalArgumentException if the value is blank, not a decimal or has more than 2 decimal places
+     * @throws ArithmeticException if the value does not fit in a {@code long}
+     */
+    public static long parse(String decimal) {
+<span class="fc bfc" id="L20" title="All 4 branches covered.">        if (decimal == null || decimal.isBlank()) {</span>
+<span class="fc" id="L21">            throw new IllegalArgumentException(&quot;amount is blank&quot;);</span>
+        }
+<span class="fc" id="L23">        String s = decimal.strip();</span>
+<span class="fc bfc" id="L24" title="All 2 branches covered.">        if (!DECIMAL.matcher(s).matches()) {</span>
+<span class="fc" id="L25">            throw new IllegalArgumentException(&quot;not a decimal amount: &quot; + decimal);</span>
+        }
+<span class="fc" id="L27">        boolean negative = s.startsWith(&quot;-&quot;);</span>
+<span class="fc" id="L28">        String[] parts = s.replaceFirst(&quot;^[+-]&quot;, &quot;&quot;).split(&quot;\\.&quot;, -1);</span>
+<span class="fc" id="L29">        String whole = parts[0];</span>
+<span class="fc bfc" id="L30" title="All 2 branches covered.">        String fraction = parts.length &gt; 1 ? parts[1] : &quot;&quot;;</span>
+<span class="fc bfc" id="L31" title="All 2 branches covered.">        if (fraction.length() &gt; 2) {</span>
+<span class="fc" id="L32">            throw new IllegalArgumentException(&quot;more than 2 decimal places: &quot; + decimal);</span>
+        }
+<span class="fc" id="L34">        long cents = Math.multiplyExact(digits(whole), 100L);</span>
+<span class="fc bfc" id="L35" title="All 4 branches covered.">        long fractionCents = digits(fraction.isEmpty() ? &quot;0&quot; : fraction) * (fraction.length() == 1 ? 10 : 1);</span>
+<span class="fc" id="L36">        long magnitude = Math.addExact(cents, fractionCents);</span>
+<span class="fc bfc" id="L37" title="All 2 branches covered.">        return negative ? Math.negateExact(magnitude) : magnitude;</span>
+    }
+
+    /** Always two decimal places: -2000 is {@code &quot;-20.00&quot;}, 5 is {@code &quot;0.05&quot;}. */
+    public static String format(long minor) {
+<span class="fc" id="L42">        long whole = Math.abs(minor / 100);</span>
+<span class="fc" id="L43">        long cents = Math.abs(minor % 100);</span>
+<span class="fc bfc" id="L44" title="All 4 branches covered.">        return (minor &lt; 0 ? &quot;-&quot; : &quot;&quot;) + whole + &quot;.&quot; + (cents &lt; 10 ? &quot;0&quot; : &quot;&quot;) + cents;</span>
+    }
+
+    /**
+     * US dollars for people: thousands separators, two decimals, a leading minus. 123456 is {@code &quot;$1,234.56&quot;},
+     * -5 is {@code &quot;-$0.05&quot;}. Locale-independent.
+     */
+    public static String usd(long minor) {
+<span class="fc" id="L52">        long whole = Math.abs(minor / 100);</span>
+<span class="fc" id="L53">        long cents = Math.abs(minor % 100);</span>
+<span class="fc" id="L54">        String digits = Long.toString(whole);</span>
+<span class="fc" id="L55">        StringBuilder grouped = new StringBuilder();</span>
+<span class="fc bfc" id="L56" title="All 2 branches covered.">        for (int i = 0; i &lt; digits.length(); i++) {</span>
+<span class="fc bfc" id="L57" title="All 4 branches covered.">            if (i &gt; 0 &amp;&amp; (digits.length() - i) % 3 == 0) {</span>
+<span class="fc" id="L58">                grouped.append(',');</span>
+            }
+<span class="fc" id="L60">            grouped.append(digits.charAt(i));</span>
+        }
+<span class="fc bfc" id="L62" title="All 4 branches covered.">        return (minor &lt; 0 ? &quot;-$&quot; : &quot;$&quot;) + grouped + &quot;.&quot; + (cents &lt; 10 ? &quot;0&quot; : &quot;&quot;) + cents;</span>
+    }
+
+    /** Basis points as a percentage with two decimals: 9375 is {@code &quot;93.75%&quot;}, 5 is {@code &quot;0.05%&quot;}. */
+    public static String percent(long basisPoints) {
+<span class="fc" id="L67">        long whole = Math.abs(basisPoints / 100);</span>
+<span class="fc" id="L68">        long rest = Math.abs(basisPoints % 100);</span>
+<span class="fc bfc" id="L69" title="All 4 branches covered.">        return (basisPoints &lt; 0 ? &quot;-&quot; : &quot;&quot;) + whole + &quot;.&quot; + (rest &lt; 10 ? &quot;0&quot; : &quot;&quot;) + rest + &quot;%&quot;;</span>
+    }
+
+    private static long digits(String digits) {
+<span class="fc" id="L73">        long value = 0;</span>
+<span class="fc bfc" id="L74" title="All 2 branches covered.">        for (int i = 0; i &lt; digits.length(); i++) {</span>
+<span class="fc" id="L75">            value = Math.addExact(Math.multiplyExact(value, 10L), digits.charAt(i) - '0');</span>
+        }
+<span class="fc" id="L77">        return value;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

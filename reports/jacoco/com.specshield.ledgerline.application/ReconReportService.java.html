@@ -1,0 +1,521 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ReconReportService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">ledgerline-api</a> &gt; <a href="index.source.html" class="el_package">com.specshield.ledgerline.application</a> &gt; <span class="el_source">ReconReportService.java</span></div><h1>ReconReportService.java</h1><pre class="source lang-java linenums">package com.specshield.ledgerline.application;
+
+import com.specshield.ledgerline.application.BankStatementStore.StatementHeader;
+import com.specshield.ledgerline.application.BreakStore.BreakFilter;
+import com.specshield.ledgerline.application.BreakStore.Proposal;
+import com.specshield.ledgerline.application.BreakStore.StoredBreak;
+import com.specshield.ledgerline.application.ReconRunStore.ReconRun;
+import com.specshield.ledgerline.application.ReconRunStore.RunStatus;
+import com.specshield.ledgerline.application.ReconRunStore.Signoff;
+import com.specshield.ledgerline.application.SettlementStore.FileHeader;
+import com.specshield.ledgerline.domain.ledger.EntryType;
+import com.specshield.ledgerline.domain.ledger.InvariantCode;
+import com.specshield.ledgerline.domain.ledger.InvariantResult;
+import com.specshield.ledgerline.domain.ledger.InvariantStatus;
+import com.specshield.ledgerline.domain.ledger.JournalEntry;
+import com.specshield.ledgerline.domain.recon.BreakAging;
+import com.specshield.ledgerline.domain.recon.BreakLayer;
+import com.specshield.ledgerline.domain.recon.BreakStatus;
+import com.specshield.ledgerline.domain.recon.BreakType;
+import com.specshield.ledgerline.domain.recon.BusinessCalendar;
+import com.specshield.ledgerline.domain.recon.FourEyesViolationException;
+import com.specshield.ledgerline.domain.recon.MatchResult;
+import com.specshield.ledgerline.domain.recon.MatchRule;
+import com.specshield.ledgerline.domain.recon.PayoutStatus;
+import com.specshield.ledgerline.domain.recon.ReportCsv;
+import com.specshield.ledgerline.domain.recon.ReportDocument.ReportAdjustment;
+import com.specshield.ledgerline.domain.recon.ReportDocument.ReportAgingRow;
+import com.specshield.ledgerline.domain.recon.ReportDocument.ReportBankFileRef;
+import com.specshield.ledgerline.domain.recon.ReportDocument.ReportFileRef;
+import com.specshield.ledgerline.domain.recon.ReportDocument.ReportHeader;
+import com.specshield.ledgerline.domain.recon.ReportDocument.ReportItem;
+import com.specshield.ledgerline.domain.recon.ReportDocument.ReportLayerResult;
+import com.specshield.ledgerline.domain.recon.ReportDocument.ReportOpenBreak;
+import com.specshield.ledgerline.domain.recon.ReportDocument.ReportProof;
+import com.specshield.ledgerline.domain.recon.ReportDocument.ReportRollForward;
+import com.specshield.ledgerline.domain.recon.ReportDocument.ReportSignOff;
+import com.specshield.ledgerline.domain.recon.ReportMarkdown;
+import com.specshield.ledgerline.domain.recon.ReportingCategory;
+import com.specshield.ledgerline.domain.recon.SettlementLine;
+import com.specshield.ledgerline.domain.recon.SettlementPayout;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.EnumMap;
+import java.util.EnumSet;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import java.util.stream.Collectors;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * The daily reconciliation report of a run (ADR 0007, D10) and its sign-off. The report is built live from the run,
+ * its breaks, its matches and the ledger, until a reviewer signs it: the Markdown is then frozen with its SHA-256 and
+ * served verbatim ever after.
+ */
+@Service
+public class ReconReportService {
+
+    public static final int TOP_BREAKS = 10;
+    static final String PREPARED = &quot;RECON_REPORT_PREPARED&quot;;
+    static final String REVIEWED = &quot;RECON_REPORT_REVIEWED&quot;;
+    /** ADR 0007, D9, in the report's column order; the labels are BreakAging.bucket's. */
+<span class="fc" id="L72">    static final List&lt;String&gt; AGING_BUCKETS = List.of(&quot;0-1&quot;, &quot;2-3&quot;, &quot;4-7&quot;, &quot;8-30&quot;, &quot;&gt;30&quot;);</span>
+
+<span class="fc" id="L74">    static final Set&lt;MatchRule&gt; BANK_AUTO_RULES = EnumSet.of(MatchRule.R2, MatchRule.R4);</span>
+
+    /** The clearing accounts the three-way proof shows, the invariant that proves each, and its outside figure. */
+<span class="fc" id="L77">    record ProofSpec(String accountCode, InvariantCode invariant, String externalLabel) {}</span>
+
+<span class="fc" id="L79">    static final List&lt;ProofSpec&gt; PROOFS = List.of(</span>
+            new ProofSpec(&quot;1100&quot;, InvariantCode.PROCESSOR_RECEIVABLE_TIES, &quot;MockPay ending balance&quot;),
+            new ProofSpec(&quot;1010&quot;, InvariantCode.IN_TRANSIT_TIES, &quot;PAID payouts not yet at the bank&quot;),
+            new ProofSpec(&quot;1000&quot;, InvariantCode.CASH_TIES_TO_BANK, &quot;Bank closing ledger balance&quot;));
+
+<span class="fc" id="L84">    static final Set&lt;InvariantCode&gt; L3_INVARIANTS = EnumSet.of(</span>
+            InvariantCode.PROCESSOR_RECEIVABLE_TIES,
+            InvariantCode.IN_TRANSIT_TIES,
+            InvariantCode.CASH_TIES_TO_BANK,
+            InvariantCode.SUSPENSE_NOT_AGED);
+
+    private final ReconRunStore runs;
+    private final BreakStore breaks;
+    private final SettlementStore settlements;
+    private final BankStatementStore statements;
+    private final JournalStore journal;
+    private final LedgerQueries ledger;
+    private final LedgerInvariantService invariants;
+    private final ReconQueryService queries;
+    private final ReconAudit audit;
+    private final BusinessCalendar calendar;
+    private final ReconProperties properties;
+    private final Clock clock;
+
+    public ReconReportService(
+            ReconRunStore runs,
+            BreakStore breaks,
+            SettlementStore settlements,
+            BankStatementStore statements,
+            JournalStore journal,
+            LedgerQueries ledger,
+            LedgerInvariantService invariants,
+            ReconQueryService queries,
+            ReconAudit audit,
+            BusinessCalendar calendar,
+            ReconProperties properties,
+<span class="fc" id="L115">            Clock clock) {</span>
+<span class="fc" id="L116">        this.runs = runs;</span>
+<span class="fc" id="L117">        this.breaks = breaks;</span>
+<span class="fc" id="L118">        this.settlements = settlements;</span>
+<span class="fc" id="L119">        this.statements = statements;</span>
+<span class="fc" id="L120">        this.journal = journal;</span>
+<span class="fc" id="L121">        this.ledger = ledger;</span>
+<span class="fc" id="L122">        this.invariants = invariants;</span>
+<span class="fc" id="L123">        this.queries = queries;</span>
+<span class="fc" id="L124">        this.audit = audit;</span>
+<span class="fc" id="L125">        this.calendar = calendar;</span>
+<span class="fc" id="L126">        this.properties = properties;</span>
+<span class="fc" id="L127">        this.clock = clock;</span>
+<span class="fc" id="L128">    }</span>
+
+    // ---- the report ------------------------------------------------------------------------------------------
+
+    @Transactional(readOnly = true)
+    public ReconReport build(UUID runId) {
+<span class="fc" id="L134">        ReconRun run = run(runId);</span>
+<span class="fc" id="L135">        String account = run.processorAccountId();</span>
+<span class="fc" id="L136">        Instant now = clock.instant();</span>
+<span class="fc" id="L137">        Optional&lt;FileHeader&gt; file = Optional.ofNullable(run.settlementFileId()).flatMap(settlements::fileHeader);</span>
+<span class="fc" id="L138">        Optional&lt;StatementHeader&gt; statement =</span>
+<span class="fc" id="L139">                Optional.ofNullable(run.bankStatementId()).flatMap(statements::statementHeader);</span>
+<span class="fc" id="L140">        List&lt;InvariantResult&gt; results = invariants.evaluate(account);</span>
+<span class="fc" id="L141">        List&lt;StoredBreak&gt; runBreaks = breaks.findByRun(runId, BreakFilter.ANY);</span>
+<span class="fc" id="L142">        List&lt;MatchResult&gt; matches = runs.findMatches(runId);</span>
+        List&lt;SettlementLine&gt; lines =
+<span class="fc bfc" id="L144" title="All 2 branches covered.">                run.settlementFileId() == null ? List.of() : settlements.linesForFile(run.settlementFileId());</span>
+
+<span class="fc" id="L146">        ReportHeader header = new ReportHeader(</span>
+                runId,
+<span class="fc" id="L148">                run.scenario(),</span>
+                account,
+<span class="fc" id="L150">                run.businessDate(),</span>
+<span class="fc" id="L151">                run.status().name(),</span>
+                now,
+<span class="fc" id="L153">                file.map(f -&gt; new ReportFileRef(f.fileName(), f.sha256(), f.receivedAt()))</span>
+<span class="fc" id="L154">                        .orElse(null),</span>
+                statement
+<span class="fc" id="L156">                        .map(s -&gt; new ReportBankFileRef(</span>
+<span class="fc" id="L157">                                s.fileName(),</span>
+<span class="fc" id="L158">                                s.format(),</span>
+<span class="fc" id="L159">                                s.accountRef(),</span>
+<span class="fc" id="L160">                                s.asOfDate(),</span>
+<span class="fc" id="L161">                                s.asOfModifier(),</span>
+<span class="fc" id="L162">                                s.sha256(),</span>
+<span class="fc" id="L163">                                s.receivedAt()))</span>
+<span class="fc" id="L164">                        .orElse(null));</span>
+<span class="fc" id="L165">        ReportRollForward rollForward = file.map(f -&gt; new ReportRollForward(</span>
+<span class="fc" id="L166">                        f.summary().startingMinor(),</span>
+<span class="fc" id="L167">                        f.summary().activityMinor(),</span>
+<span class="fc" id="L168">                        f.summary().payoutsMinor(),</span>
+<span class="fc" id="L169">                        f.summary().endingMinor(),</span>
+<span class="fc" id="L170">                        identityHolds(f)))</span>
+<span class="fc" id="L171">                .orElse(null);</span>
+<span class="fc" id="L172">        return new ReconReport(</span>
+                header,
+<span class="fc" id="L174">                proofs(account, results, runBreaks),</span>
+                rollForward,
+<span class="fc" id="L176">                matchResults(account, lines, matches, runBreaks, results),</span>
+<span class="fc" id="L177">                run.stats().getOrDefault(&quot;autoMatchRateCountBps&quot;, 0L),</span>
+<span class="fc" id="L178">                run.stats().getOrDefault(&quot;autoMatchRateValueBps&quot;, 0L),</span>
+<span class="fc" id="L179">                aging(runBreaks, now),</span>
+<span class="fc" id="L180">                items(run, runBreaks),</span>
+<span class="fc" id="L181">                topOpenBreaks(runBreaks, now),</span>
+<span class="fc" id="L182">                adjustments(runBreaks),</span>
+                results,
+<span class="fc" id="L184">                signOff(runId));</span>
+    }
+
+    /** The frozen text once reviewed; until then the report rendered now. */
+    @Transactional(readOnly = true)
+    public String markdown(UUID runId) {
+<span class="fc" id="L190">        run(runId);</span>
+<span class="fc" id="L191">        return runs.reportMarkdown(runId)</span>
+<span class="fc" id="L192">                .orElseGet(() -&gt; ReportMarkdown.render(build(runId).toDocument()));</span>
+    }
+
+    /** One row per break of the run, by id. */
+    @Transactional(readOnly = true)
+    public String csv(UUID runId) {
+<span class="fc" id="L198">        run(runId);</span>
+<span class="fc" id="L199">        Instant now = clock.instant();</span>
+<span class="fc" id="L200">        List&lt;ReportCsv.Row&gt; rows = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L201" title="All 2 branches covered.">        for (StoredBreak b : breaks.findByRun(runId, BreakFilter.ANY)) {</span>
+<span class="fc" id="L202">            Optional&lt;Proposal&gt; proposal = breaks.findProposal(b.id());</span>
+<span class="fc" id="L203">            int age = age(b, now);</span>
+<span class="fc" id="L204">            rows.add(new ReportCsv.Row(</span>
+<span class="fc" id="L205">                    b.id(),</span>
+<span class="fc" id="L206">                    b.layer(),</span>
+<span class="fc" id="L207">                    b.type(),</span>
+<span class="fc" id="L208">                    b.severity(),</span>
+<span class="fc" id="L209">                    b.status(),</span>
+<span class="fc" id="L210">                    b.ownerTeam(),</span>
+<span class="fc" id="L211">                    b.orderId(),</span>
+<span class="fc" id="L212">                    b.paymentId(),</span>
+<span class="fc" id="L213">                    b.payoutId(),</span>
+<span class="fc" id="L214">                    b.expectedMinor(),</span>
+<span class="fc" id="L215">                    b.actualMinor(),</span>
+<span class="fc" id="L216">                    b.amountMinor(),</span>
+<span class="fc" id="L217">                    b.openedAt(),</span>
+                    age,
+<span class="fc" id="L219">                    BreakAging.bucket(age),</span>
+<span class="fc" id="L220">                    b.slaDueAt(),</span>
+<span class="fc" id="L221">                    b.resolutionCode(),</span>
+<span class="fc" id="L222">                    proposal.map(Proposal::proposedBy).orElse(null),</span>
+<span class="fc" id="L223">                    proposal.map(Proposal::approvedBy).orElse(null)));</span>
+<span class="fc" id="L224">        }</span>
+<span class="fc" id="L225">        return ReportCsv.render(rows);</span>
+    }
+
+    /** The SHA-256 of the frozen report, once reviewed. */
+    @Transactional(readOnly = true)
+    public Optional&lt;String&gt; lockedSha256(UUID runId) {
+<span class="fc" id="L231">        return runs.findSignoff(runId).map(Signoff::reportSha256);</span>
+    }
+
+    // ---- sign-off ----------------------------------------------------------------------------------------------
+
+    /** The preparer vouches for a COMPLETED run's report. */
+    @Transactional
+    public void prepare(UUID runId, String actor) {
+<span class="fc" id="L239">        ReconRun run = run(runId);</span>
+<span class="fc bfc" id="L240" title="All 2 branches covered.">        if (run.status() != RunStatus.COMPLETED) {</span>
+<span class="fc" id="L241">            throw new ReconSignoffInvalidException(</span>
+<span class="fc" id="L242">                    &quot;run &quot; + runId + &quot; is &quot; + run.status() + &quot;; only a COMPLETED run's report can be prepared&quot;);</span>
+        }
+<span class="fc" id="L244">        Signoff signoff = signoffOf(runId);</span>
+<span class="fc bfc" id="L245" title="All 2 branches covered.">        if (signoff.preparedBy() != null) {</span>
+<span class="fc" id="L246">            throw new ReconSignoffInvalidException(&quot;the report was already prepared by &quot; + signoff.preparedBy());</span>
+        }
+<span class="fc bfc" id="L248" title="All 2 branches covered.">        if (!runs.prepare(runId, actor, clock.instant())) {</span>
+<span class="fc" id="L249">            throw new ReconSignoffInvalidException(&quot;the run changed while this request was handled; reload it&quot;);</span>
+        }
+<span class="fc" id="L251">        audit.append(PREPARED, actor, detail(run));</span>
+<span class="fc" id="L252">    }</span>
+
+    /**
+     * A second person reviews the prepared report: it is rendered with the sign-off filled in, frozen, and hashed.
+     *
+     * @throws FourEyesViolationException when the reviewer prepared it
+     */
+    @Transactional
+    public void review(UUID runId, String actor) {
+<span class="fc" id="L261">        ReconRun run = run(runId);</span>
+<span class="fc" id="L262">        Signoff signoff = signoffOf(runId);</span>
+<span class="fc bfc" id="L263" title="All 2 branches covered.">        if (signoff.preparedBy() == null) {</span>
+<span class="fc" id="L264">            throw new ReconSignoffInvalidException(&quot;the report has not been prepared yet&quot;);</span>
+        }
+<span class="fc bfc" id="L266" title="All 2 branches covered.">        if (signoff.reviewedBy() != null) {</span>
+<span class="fc" id="L267">            throw new ReconSignoffInvalidException(&quot;the report was already reviewed by &quot; + signoff.reviewedBy());</span>
+        }
+<span class="fc bfc" id="L269" title="All 2 branches covered.">        if (actor.equals(signoff.preparedBy())) {</span>
+<span class="fc" id="L270">            throw new FourEyesViolationException(&quot;reviewer must differ from preparer&quot;);</span>
+        }
+<span class="fc" id="L272">        Instant now = clock.instant();</span>
+<span class="fc" id="L273">        String markdown = ReportMarkdown.render(build(runId)</span>
+<span class="fc" id="L274">                .withSignOff(new ReportSignOff(signoff.preparedBy(), signoff.preparedAt(), actor, now, null, true))</span>
+<span class="fc" id="L275">                .toDocument());</span>
+<span class="fc" id="L276">        String sha = ReconAudit.sha256(markdown);</span>
+<span class="fc bfc" id="L277" title="All 2 branches covered.">        if (!runs.review(runId, actor, now, markdown, sha)) {</span>
+<span class="fc" id="L278">            throw new ReconSignoffInvalidException(&quot;the run changed while this request was handled; reload it&quot;);</span>
+        }
+<span class="fc" id="L280">        Map&lt;String, Object&gt; detail = detail(run);</span>
+<span class="fc" id="L281">        detail.put(&quot;sha256&quot;, sha);</span>
+<span class="fc" id="L282">        audit.append(REVIEWED, actor, detail);</span>
+<span class="fc" id="L283">    }</span>
+
+    // ---- sections ----------------------------------------------------------------------------------------------
+
+    private List&lt;ReportProof&gt; proofs(String account, List&lt;InvariantResult&gt; results, List&lt;StoredBreak&gt; runBreaks) {
+<span class="fc" id="L288">        Map&lt;String, LedgerQueries.TrialBalanceRow&gt; rows = ledger.trialBalance(account).stream()</span>
+<span class="fc" id="L289">                .collect(Collectors.toMap(LedgerQueries.TrialBalanceRow::accountCode, r -&gt; r));</span>
+<span class="fc" id="L290">        Map&lt;String, Long&gt; effects = breaks.openEffectsByAccount(account);</span>
+<span class="fc" id="L291">        List&lt;ReportProof&gt; proofs = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L292" title="All 2 branches covered.">        for (ProofSpec spec : PROOFS) {</span>
+<span class="fc" id="L293">            LedgerQueries.TrialBalanceRow row = rows.get(spec.accountCode());</span>
+<span class="fc bfc" id="L294" title="All 2 branches covered.">            long balance = row == null ? 0 : row.balanceMinor();</span>
+<span class="fc" id="L295">            long explained = effects.getOrDefault(spec.accountCode(), 0L);</span>
+<span class="fc" id="L296">            InvariantResult result = result(results, spec.invariant());</span>
+            Long external =
+<span class="fc bfc" id="L298" title="All 4 branches covered.">                    result == null || result.status() == InvariantStatus.NOT_APPLICABLE ? null : result.expectedMinor();</span>
+<span class="fc" id="L299">            int count = (int) runBreaks.stream()</span>
+<span class="fc" id="L300">                    .filter(ReconReportService::explains)</span>
+<span class="fc" id="L301">                    .filter(b -&gt; b.ledgerEffects().containsKey(spec.accountCode()))</span>
+<span class="fc" id="L302">                    .count();</span>
+<span class="fc" id="L303">            proofs.add(new ReportProof(</span>
+<span class="fc" id="L304">                    spec.accountCode(),</span>
+<span class="fc bfc" id="L305" title="All 2 branches covered.">                    row == null ? spec.accountCode() : row.name(),</span>
+                    balance,
+<span class="fc" id="L307">                    spec.externalLabel(),</span>
+                    external,
+                    explained,
+                    count,
+<span class="fc bfc" id="L311" title="All 2 branches covered.">                    external == null ? null : Math.subtractExact(Math.addExact(balance, explained), external)));</span>
+<span class="fc" id="L312">        }</span>
+<span class="fc" id="L313">        return proofs;</span>
+    }
+
+    /** Open breaks and outstanding claims keep their effects (ADR 0007, D9). */
+    static boolean explains(StoredBreak b) {
+<span class="fc bfc" id="L318" title="All 2 branches covered.">        return b.status().isOpen()</span>
+<span class="fc bfc" id="L319" title="All 2 branches covered.">                || (b.status() == BreakStatus.RESOLVED</span>
+<span class="fc bfc" id="L320" title="All 2 branches covered.">                        &amp;&amp; b.resolutionCode() != null</span>
+<span class="fc bfc" id="L321" title="All 2 branches covered.">                        &amp;&amp; b.resolutionCode().isClaim());</span>
+    }
+
+    private List&lt;ReportLayerResult&gt; matchResults(
+            String account,
+            List&lt;SettlementLine&gt; lines,
+            List&lt;MatchResult&gt; matches,
+            List&lt;StoredBreak&gt; runBreaks,
+            List&lt;InvariantResult&gt; results) {
+<span class="fc" id="L330">        Set&lt;String&gt; seen = new HashSet&lt;&gt;();</span>
+<span class="fc" id="L331">        long l1Eligible = lines.stream()</span>
+<span class="fc" id="L332">                .filter(l -&gt; seen.add(l.balanceTransactionId()))</span>
+<span class="fc" id="L333">                .filter(l -&gt; ReconStats.L1_CATEGORIES.contains(l.category()))</span>
+<span class="fc" id="L334">                .count();</span>
+<span class="fc" id="L335">        Set&lt;String&gt; inFile = lines.stream()</span>
+<span class="pc bpc" id="L336" title="1 of 4 branches missed.">                .filter(l -&gt; l.category() == ReportingCategory.PAYOUT &amp;&amp; l.payoutId() != null)</span>
+<span class="fc" id="L337">                .map(SettlementLine::payoutId)</span>
+<span class="fc" id="L338">                .collect(Collectors.toSet());</span>
+<span class="fc" id="L339">        long l2Eligible = settlements.payoutsForAccount(account).stream()</span>
+<span class="fc bfc" id="L340" title="All 4 branches covered.">                .filter(p -&gt; inFile.contains(p.payoutId()) &amp;&amp; p.status() == PayoutStatus.PAID)</span>
+<span class="fc" id="L341">                .map(SettlementPayout::payoutId)</span>
+<span class="fc" id="L342">                .count();</span>
+<span class="fc" id="L343">        long l3Eligible = results.stream()</span>
+<span class="fc bfc" id="L344" title="All 4 branches covered.">                .filter(r -&gt; L3_INVARIANTS.contains(r.code()) &amp;&amp; r.status() != InvariantStatus.NOT_APPLICABLE)</span>
+<span class="fc" id="L345">                .count();</span>
+<span class="fc" id="L346">        long l3Passed = results.stream()</span>
+<span class="fc bfc" id="L347" title="All 4 branches covered.">                .filter(r -&gt; L3_INVARIANTS.contains(r.code()) &amp;&amp; r.status() == InvariantStatus.PASS)</span>
+<span class="fc" id="L348">                .count();</span>
+<span class="fc" id="L349">        return List.of(</span>
+<span class="fc" id="L350">                layer(BreakLayer.L1, l1Eligible, matches, EnumSet.of(MatchRule.R1), runBreaks, null),</span>
+<span class="fc" id="L351">                layer(BreakLayer.L2, l2Eligible, matches, BANK_AUTO_RULES, runBreaks, null),</span>
+<span class="fc" id="L352">                layer(BreakLayer.L3, l3Eligible, matches, EnumSet.noneOf(MatchRule.class), runBreaks, l3Passed));</span>
+    }
+
+    /** @param provedCount for L3, the invariants that tie (there are no matches to count) */
+    private static ReportLayerResult layer(
+            BreakLayer layer,
+            long eligible,
+            List&lt;MatchResult&gt; matches,
+            Set&lt;MatchRule&gt; autoRules,
+            List&lt;StoredBreak&gt; runBreaks,
+            Long provedCount) {
+<span class="fc" id="L363">        long auto = 0;</span>
+<span class="fc" id="L364">        long autoMinor = 0;</span>
+<span class="fc" id="L365">        long manual = 0;</span>
+<span class="fc bfc" id="L366" title="All 2 branches covered.">        for (MatchResult m : matches) {</span>
+<span class="fc bfc" id="L367" title="All 4 branches covered.">            if (m.layer() == layer &amp;&amp; autoRules.contains(m.rule())) {</span>
+<span class="fc" id="L368">                auto++;</span>
+<span class="fc" id="L369">                autoMinor = Math.addExact(autoMinor, Math.absExact(m.amountMinor()));</span>
+<span class="fc bfc" id="L370" title="All 4 branches covered.">            } else if (m.layer() == layer &amp;&amp; m.rule() == MatchRule.MANUAL) {</span>
+<span class="fc" id="L371">                manual++;</span>
+            }
+<span class="fc" id="L373">        }</span>
+<span class="fc" id="L374">        long open = 0;</span>
+<span class="fc" id="L375">        long openMinor = 0;</span>
+<span class="fc bfc" id="L376" title="All 2 branches covered.">        for (StoredBreak b : runBreaks) {</span>
+<span class="fc bfc" id="L377" title="All 4 branches covered.">            if (b.layer() == layer &amp;&amp; b.status().isOpen()) {</span>
+<span class="fc" id="L378">                open++;</span>
+<span class="fc" id="L379">                openMinor = Math.addExact(openMinor, b.amountMinor());</span>
+            }
+<span class="fc" id="L381">        }</span>
+<span class="fc" id="L382">        return new ReportLayerResult(</span>
+<span class="fc bfc" id="L383" title="All 2 branches covered.">                layer, eligible, provedCount == null ? auto : provedCount, autoMinor, manual, open, openMinor);</span>
+    }
+
+    private List&lt;ReportAgingRow&gt; aging(List&lt;StoredBreak&gt; runBreaks, Instant now) {
+<span class="fc" id="L387">        Map&lt;BreakType, long[]&gt; buckets = new EnumMap&lt;&gt;(BreakType.class);</span>
+<span class="fc bfc" id="L388" title="All 2 branches covered.">        for (StoredBreak b : runBreaks) {</span>
+<span class="fc bfc" id="L389" title="All 2 branches covered.">            if (!b.status().isOpen()) {</span>
+<span class="fc" id="L390">                continue;</span>
+            }
+<span class="fc" id="L392">            long[] counts = buckets.computeIfAbsent(b.type(), t -&gt; new long[5]);</span>
+<span class="fc" id="L393">            int age = age(b, now);</span>
+<span class="fc" id="L394">            counts[AGING_BUCKETS.indexOf(BreakAging.bucket(age))]++;</span>
+<span class="fc" id="L395">        }</span>
+<span class="fc" id="L396">        List&lt;ReportAgingRow&gt; rows = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L397">        buckets.forEach((type, c) -&gt; rows.add(new ReportAgingRow(type, c[0], c[1], c[2], c[3], c[4])));</span>
+<span class="fc" id="L398">        return rows;</span>
+    }
+
+    /**
+     * Timing differences and outstanding money: captures after the cutoff and payouts in transit (as on the run),
+     * unidentified receipts in suspense, and breaks resolved as a claim.
+     */
+    private List&lt;ReportItem&gt; items(ReconRun run, List&lt;StoredBreak&gt; runBreaks) {
+<span class="fc" id="L406">        List&lt;ReportItem&gt; items = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L407">        queries.reconcilingItems(run)</span>
+<span class="fc" id="L408">                .forEach(i -&gt; items.add(new ReportItem(i.kind(), i.ref(), i.amountMinor(), i.expectedBy())));</span>
+<span class="fc bfc" id="L409" title="All 2 branches covered.">        for (JournalEntry e : journal.findByProcessorAccount(run.processorAccountId())) {</span>
+<span class="fc bfc" id="L410" title="All 2 branches covered.">            if (e.type() == EntryType.UNIDENTIFIED_RECEIPT) {</span>
+<span class="fc" id="L411">                LocalDate booked = LocalDate.ofInstant(e.effectiveAt(), ZoneOffset.UTC);</span>
+<span class="fc" id="L412">                items.add(new ReportItem(</span>
+                        &quot;SUSPENSE&quot;,
+<span class="fc" id="L414">                        &quot;bank line &quot; + e.sourceId(),</span>
+<span class="fc" id="L415">                        e.total().amountMinor(),</span>
+<span class="fc" id="L416">                        calendar.plusBusinessDays(booked, properties.suspenseMaxAgeBusinessDays())));</span>
+            }
+<span class="fc" id="L418">        }</span>
+<span class="fc bfc" id="L419" title="All 2 branches covered.">        for (StoredBreak b : runBreaks) {</span>
+<span class="fc bfc" id="L420" title="All 2 branches covered.">            if (b.status() == BreakStatus.RESOLVED</span>
+<span class="pc bpc" id="L421" title="1 of 2 branches missed.">                    &amp;&amp; b.resolutionCode() != null</span>
+<span class="pc bpc" id="L422" title="1 of 2 branches missed.">                    &amp;&amp; b.resolutionCode().isClaim()) {</span>
+<span class="fc" id="L423">                items.add(new ReportItem(&quot;CLAIM_OUTSTANDING&quot;, &quot;break &quot; + b.id(), b.amountMinor(), null));</span>
+            }
+<span class="fc" id="L425">        }</span>
+<span class="fc" id="L426">        items.sort(Comparator.comparing(ReportItem::kind).thenComparing(ReportItem::ref));</span>
+<span class="fc" id="L427">        return items;</span>
+    }
+
+    private List&lt;ReportOpenBreak&gt; topOpenBreaks(List&lt;StoredBreak&gt; runBreaks, Instant now) {
+<span class="fc" id="L431">        return runBreaks.stream()</span>
+<span class="fc" id="L432">                .filter(b -&gt; b.status().isOpen())</span>
+<span class="fc" id="L433">                .sorted(Comparator.comparingLong(StoredBreak::amountMinor)</span>
+<span class="fc" id="L434">                        .reversed()</span>
+<span class="fc" id="L435">                        .thenComparingLong(StoredBreak::id))</span>
+<span class="fc" id="L436">                .limit(TOP_BREAKS)</span>
+<span class="fc" id="L437">                .map(b -&gt; new ReportOpenBreak(</span>
+<span class="fc" id="L438">                        b.id(), b.type(), b.severity(), b.status(), ref(b), b.amountMinor(), age(b, now), b.slaDueAt()))</span>
+<span class="fc" id="L439">                .toList();</span>
+    }
+
+    private List&lt;ReportAdjustment&gt; adjustments(List&lt;StoredBreak&gt; runBreaks) {
+<span class="fc" id="L443">        List&lt;ReportAdjustment&gt; adjustments = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L444" title="All 2 branches covered.">        for (StoredBreak b : runBreaks) {</span>
+<span class="fc" id="L445">            Optional&lt;Proposal&gt; proposal = breaks.findProposal(b.id());</span>
+<span class="fc bfc" id="L446" title="All 4 branches covered.">            if (proposal.isEmpty() || proposal.get().adjustmentEntryId() == null) {</span>
+<span class="fc" id="L447">                continue;</span>
+            }
+<span class="fc" id="L449">            Proposal p = proposal.get();</span>
+<span class="fc" id="L450">            Optional&lt;JournalEntry&gt; entry = journal.findById(p.adjustmentEntryId());</span>
+<span class="fc" id="L451">            adjustments.add(new ReportAdjustment(</span>
+<span class="fc" id="L452">                    b.id(),</span>
+<span class="fc" id="L453">                    b.type(),</span>
+<span class="fc" id="L454">                    p.code(),</span>
+<span class="fc" id="L455">                    p.adjustmentEntryId(),</span>
+<span class="fc" id="L456">                    entry.map(JournalEntry::type).orElse(null),</span>
+<span class="fc" id="L457">                    entry.map(e -&gt; e.total().amountMinor()).orElse(0L),</span>
+<span class="fc" id="L458">                    p.proposedBy(),</span>
+<span class="fc" id="L459">                    p.proposedAt(),</span>
+<span class="fc" id="L460">                    p.approvedBy(),</span>
+<span class="fc" id="L461">                    p.approvedAt()));</span>
+<span class="fc" id="L462">        }</span>
+<span class="fc" id="L463">        return adjustments;</span>
+    }
+
+    private ReportSignOff signOff(UUID runId) {
+<span class="fc" id="L467">        Signoff s = signoffOf(runId);</span>
+<span class="fc" id="L468">        return new ReportSignOff(</span>
+<span class="fc" id="L469">                s.preparedBy(),</span>
+<span class="fc" id="L470">                s.preparedAt(),</span>
+<span class="fc" id="L471">                s.reviewedBy(),</span>
+<span class="fc" id="L472">                s.reviewedAt(),</span>
+<span class="fc" id="L473">                s.reportSha256(),</span>
+<span class="fc bfc" id="L474" title="All 2 branches covered.">                s.reviewedBy() != null);</span>
+    }
+
+    // ---- helpers -----------------------------------------------------------------------------------------------
+
+    private ReconRun run(UUID runId) {
+<span class="fc" id="L480">        return runs.findRun(runId).orElseThrow(() -&gt; new ReconRunNotFoundException(runId));</span>
+    }
+
+    private Signoff signoffOf(UUID runId) {
+<span class="fc" id="L484">        return runs.findSignoff(runId).orElse(new Signoff(null, null, null, null, null));</span>
+    }
+
+    private int age(StoredBreak b, Instant now) {
+<span class="pc bpc" id="L488" title="1 of 4 branches missed.">        Instant end = b.status().isOpen() || b.resolvedAt() == null ? now : b.resolvedAt();</span>
+<span class="fc" id="L489">        return BreakAging.ageBusinessDays(b.openedAt(), end, calendar);</span>
+    }
+
+    static boolean identityHolds(FileHeader f) {
+<span class="fc" id="L493">        return Math.subtractExact(</span>
+<span class="fc" id="L494">                        Math.addExact(f.summary().startingMinor(), f.summary().activityMinor()),</span>
+<span class="fc" id="L495">                        f.summary().payoutsMinor())</span>
+<span class="pc bpc" id="L496" title="1 of 2 branches missed.">                == f.summary().endingMinor();</span>
+    }
+
+    /** What a break is about: its payment, else its payout, else its bank line. */
+    static String ref(StoredBreak b) {
+<span class="fc bfc" id="L501" title="All 2 branches covered.">        if (b.paymentId() != null) {</span>
+<span class="fc" id="L502">            return b.paymentId();</span>
+        }
+<span class="fc bfc" id="L504" title="All 2 branches covered.">        if (b.payoutId() != null) {</span>
+<span class="fc" id="L505">            return b.payoutId();</span>
+        }
+<span class="fc bfc" id="L507" title="All 2 branches covered.">        return b.bankLineId() == null ? null : &quot;bank line &quot; + b.bankLineId();</span>
+    }
+
+    private static InvariantResult result(List&lt;InvariantResult&gt; results, InvariantCode code) {
+<span class="fc bfc" id="L511" title="All 2 branches covered.">        return results.stream().filter(r -&gt; r.code() == code).findFirst().orElse(null);</span>
+    }
+
+    private static Map&lt;String, Object&gt; detail(ReconRun run) {
+<span class="fc" id="L515">        Map&lt;String, Object&gt; detail = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L516">        detail.put(&quot;runId&quot;, run.id().toString());</span>
+<span class="fc" id="L517">        detail.put(&quot;processorAccountId&quot;, run.processorAccountId());</span>
+<span class="fc" id="L518">        return detail;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

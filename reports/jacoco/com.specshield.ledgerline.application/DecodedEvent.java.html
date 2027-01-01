@@ -9,11 +9,16 @@ import java.util.UUID;
  * @param type the provider's type string, as sent
  * @param orderId the order it refers to; null only if an unknown event type carries none
  * @param event the domain event, or null when {@code type} is not one Ledgerline understands
+ * @param paymentId the provider's payment id ({@code data.paymentId}), or null when the payload has none
  */
-<span class="fc" id="L13">public record DecodedEvent(String eventId, String type, UUID orderId, PaymentEvent event) {</span>
+<span class="fc" id="L14">public record DecodedEvent(String eventId, String type, UUID orderId, PaymentEvent event, String paymentId) {</span>
+
+    public DecodedEvent(String eventId, String type, UUID orderId, PaymentEvent event) {
+<span class="fc" id="L17">        this(eventId, type, orderId, event, null);</span>
+<span class="fc" id="L18">    }</span>
 
     public boolean knownType() {
-<span class="fc bfc" id="L16" title="All 2 branches covered.">        return event != null;</span>
+<span class="fc bfc" id="L21" title="All 2 branches covered.">        return event != null;</span>
     }
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

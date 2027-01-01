@@ -43,27 +43,36 @@ public final class ProblemTypes {
 <span class="fc" id="L43">    public static final URI TOO_MANY_SCENARIO_RUNS = of(&quot;too-many-scenario-runs&quot;);</span>
 <span class="fc" id="L44">    public static final URI CHAOS_UNAVAILABLE = of(&quot;chaos-unavailable&quot;);</span>
 <span class="fc" id="L45">    public static final URI RESET_IN_PROGRESS = of(&quot;reset-in-progress&quot;);</span>
-<span class="fc" id="L46">    public static final URI INTERNAL_ERROR = of(&quot;internal-error&quot;);</span>
+<span class="fc" id="L46">    public static final URI RECON_UNAVAILABLE = of(&quot;recon-unavailable&quot;);</span>
+<span class="fc" id="L47">    public static final URI RECON_SCENARIO_NOT_FOUND = of(&quot;recon-scenario-not-found&quot;);</span>
+<span class="fc" id="L48">    public static final URI RECON_RUN_NOT_FOUND = of(&quot;recon-run-not-found&quot;);</span>
+<span class="fc" id="L49">    public static final URI RECON_RUN_IN_PROGRESS = of(&quot;recon-run-in-progress&quot;);</span>
+<span class="fc" id="L50">    public static final URI RECON_BREAK_NOT_FOUND = of(&quot;recon-break-not-found&quot;);</span>
+<span class="fc" id="L51">    public static final URI RECON_BANK_DAY_UNAVAILABLE = of(&quot;recon-bank-day-unavailable&quot;);</span>
+<span class="fc" id="L52">    public static final URI RECON_BREAK_TRANSITION_INVALID = of(&quot;recon-break-transition-invalid&quot;);</span>
+<span class="fc" id="L53">    public static final URI RECON_FOUR_EYES_VIOLATION = of(&quot;recon-four-eyes-violation&quot;);</span>
+<span class="fc" id="L54">    public static final URI RECON_SIGNOFF_INVALID = of(&quot;recon-signoff-invalid&quot;);</span>
+<span class="fc" id="L55">    public static final URI INTERNAL_ERROR = of(&quot;internal-error&quot;);</span>
 
     private ProblemTypes() {}
 
     static URI of(String slug) {
-<span class="fc" id="L51">        return URI.create(PREFIX + slug);</span>
+<span class="fc" id="L60">        return URI.create(PREFIX + slug);</span>
     }
 
     /** The default type for a status when no specific kind applies. */
     static URI forStatus(int status) {
-<span class="pc bpc" id="L56" title="8 of 10 branches missed.">        return switch (status) {</span>
-<span class="fc" id="L57">            case 400 -&gt; MALFORMED_REQUEST;</span>
-<span class="nc" id="L58">            case 401 -&gt; UNAUTHORIZED;</span>
-<span class="nc" id="L59">            case 403 -&gt; FORBIDDEN;</span>
-<span class="nc" id="L60">            case 404 -&gt; NOT_FOUND;</span>
-<span class="nc" id="L61">            case 405 -&gt; METHOD_NOT_ALLOWED;</span>
-<span class="nc" id="L62">            case 406 -&gt; NOT_ACCEPTABLE;</span>
-<span class="nc" id="L63">            case 413 -&gt; PAYLOAD_TOO_LARGE;</span>
-<span class="nc" id="L64">            case 415 -&gt; UNSUPPORTED_MEDIA_TYPE;</span>
-<span class="nc" id="L65">            case 429 -&gt; RATE_LIMITED;</span>
-<span class="pc bpc" id="L66" title="1 of 2 branches missed.">            default -&gt; status &gt;= 500 ? INTERNAL_ERROR : of(&quot;http-&quot; + status);</span>
+<span class="pc bpc" id="L65" title="8 of 10 branches missed.">        return switch (status) {</span>
+<span class="fc" id="L66">            case 400 -&gt; MALFORMED_REQUEST;</span>
+<span class="nc" id="L67">            case 401 -&gt; UNAUTHORIZED;</span>
+<span class="nc" id="L68">            case 403 -&gt; FORBIDDEN;</span>
+<span class="nc" id="L69">            case 404 -&gt; NOT_FOUND;</span>
+<span class="nc" id="L70">            case 405 -&gt; METHOD_NOT_ALLOWED;</span>
+<span class="nc" id="L71">            case 406 -&gt; NOT_ACCEPTABLE;</span>
+<span class="nc" id="L72">            case 413 -&gt; PAYLOAD_TOO_LARGE;</span>
+<span class="nc" id="L73">            case 415 -&gt; UNSUPPORTED_MEDIA_TYPE;</span>
+<span class="nc" id="L74">            case 429 -&gt; RATE_LIMITED;</span>
+<span class="pc bpc" id="L75" title="1 of 2 branches missed.">            default -&gt; status &gt;= 500 ? INTERNAL_ERROR : of(&quot;http-&quot; + status);</span>
         };
     }
 }

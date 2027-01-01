@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>LedgerQueries.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">ledgerline-api</a> &gt; <a href="index.source.html" class="el_package">com.specshield.ledgerline.application</a> &gt; <span class="el_source">LedgerQueries.java</span></div><h1>LedgerQueries.java</h1><pre class="source lang-java linenums">package com.specshield.ledgerline.application;
+
+import com.specshield.ledgerline.domain.ledger.JournalEntry;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+/** Port: read-only questions about the journal, each answered by one SQL statement. */
+public interface LedgerQueries {
+
+    /** Entries with fewer than 2 lines or unequal debits and credits. */
+    List&lt;UUID&gt; unbalancedEntryIds();
+
+    /** Entries with a line that is not USD or not positive. */
+    List&lt;UUID&gt; entriesWithBadLines();
+
+    /** Whether the append-only triggers and the deferred balance trigger are installed and enabled. */
+    boolean appendOnlyTriggersPresent();
+
+    /** {@code [total debits, total credits]} over the whole journal, in cents. */
+    long[] totalDebitsCredits();
+
+    /**
+     * Paid or refunded orders that do not have exactly one unreversed CAPTURE, or whose captured revenue (4000 credit)
+     * differs from the order amount.
+     */
+    List&lt;UUID&gt; paidOrdersWithoutSingleCapture();
+
+    /** Orders whose unreversed refunds exceed their unreversed captured revenue. */
+    List&lt;UUID&gt; ordersRefundedBeyondCapture();
+
+    /** Debit-positive balance per account code, for one processor account. Accounts without lines are absent. */
+    Map&lt;String, Long&gt; accountBalances(String processorAccountId);
+
+    /** Every account of the chart with its debits, credits and debit-positive balance, for one processor account. */
+    List&lt;TrialBalanceRow&gt; trialBalance(String processorAccountId);
+
+    /** Entries newest first, each filter optional (null), at most {@code limit}. */
+    List&lt;JournalEntry&gt; entries(UUID orderId, String paymentId, String processorAccountId, int limit);
+
+    /** One row of a trial balance. {@code balanceMinor} is debits minus credits. */
+<span class="fc" id="L42">    record TrialBalanceRow(</span>
+            String accountCode,
+            String name,
+            String accountType,
+            String normalSide,
+            long debitsMinor,
+            long creditsMinor,
+            long balanceMinor) {}
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

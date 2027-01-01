@@ -115,7 +115,7 @@ public class MockPayGateway implements PaymentGateway {
 <span class="pc" id="L115">                                    : MockPayLedger.Status.FAILED,</span>
 <span class="fc" id="L116">                            clock.instant());</span>
                 }
-<span class="fc" id="L118">                sender.deliver(url, event.id(), body(event, order));</span>
+<span class="fc" id="L118">                sender.deliver(url, event.id(), body(paymentId, event, order));</span>
             }
 <span class="nc" id="L120">        } catch (InterruptedException e) {</span>
 <span class="nc" id="L121">            Thread.currentThread().interrupt();</span>
@@ -124,33 +124,34 @@ public class MockPayGateway implements PaymentGateway {
 <span class="pc" id="L124">        }</span>
 <span class="fc" id="L125">    }</span>
 
-    private byte[] body(Event event, Order order) {
+    private byte[] body(String paymentId, Event event, Order order) {
 <span class="fc" id="L128">        Map&lt;String, Object&gt; data = new LinkedHashMap&lt;&gt;();</span>
 <span class="fc" id="L129">        data.put(&quot;orderId&quot;, order.id().toString());</span>
 <span class="fc" id="L130">        data.put(&quot;amountMinor&quot;, order.amountMinor());</span>
 <span class="fc" id="L131">        data.put(&quot;currency&quot;, order.currency());</span>
-<span class="fc" id="L132">        Map&lt;String, Object&gt; body = new LinkedHashMap&lt;&gt;();</span>
-<span class="fc" id="L133">        body.put(&quot;id&quot;, event.id());</span>
-<span class="fc" id="L134">        body.put(&quot;type&quot;, event.type());</span>
-<span class="fc" id="L135">        body.put(&quot;created&quot;, clock.instant().getEpochSecond());</span>
-<span class="fc" id="L136">        body.put(&quot;sequence&quot;, event.sequence());</span>
-<span class="fc" id="L137">        body.put(&quot;data&quot;, data);</span>
-<span class="fc" id="L138">        return json.writeValueAsBytes(body);</span>
+<span class="fc" id="L132">        data.put(&quot;paymentId&quot;, paymentId);</span>
+<span class="fc" id="L133">        Map&lt;String, Object&gt; body = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L134">        body.put(&quot;id&quot;, event.id());</span>
+<span class="fc" id="L135">        body.put(&quot;type&quot;, event.type());</span>
+<span class="fc" id="L136">        body.put(&quot;created&quot;, clock.instant().getEpochSecond());</span>
+<span class="fc" id="L137">        body.put(&quot;sequence&quot;, event.sequence());</span>
+<span class="fc" id="L138">        body.put(&quot;data&quot;, data);</span>
+<span class="fc" id="L139">        return json.writeValueAsBytes(body);</span>
     }
 
     private String randomHex(int bytes) {
-<span class="fc" id="L142">        byte[] b = new byte[bytes];</span>
-<span class="fc" id="L143">        random.nextBytes(b);</span>
-<span class="fc" id="L144">        return HexFormat.of().formatHex(b);</span>
+<span class="fc" id="L143">        byte[] b = new byte[bytes];</span>
+<span class="fc" id="L144">        random.nextBytes(b);</span>
+<span class="fc" id="L145">        return HexFormat.of().formatHex(b);</span>
     }
 
     @PreDestroy
     void shutdown() throws InterruptedException {
-<span class="nc" id="L149">        executor.shutdown();</span>
-<span class="nc bnc" id="L150" title="All 2 branches missed.">        if (!executor.awaitTermination(5, TimeUnit.SECONDS)) {</span>
-<span class="nc" id="L151">            executor.shutdownNow();</span>
+<span class="nc" id="L150">        executor.shutdown();</span>
+<span class="nc bnc" id="L151" title="All 2 branches missed.">        if (!executor.awaitTermination(5, TimeUnit.SECONDS)) {</span>
+<span class="nc" id="L152">            executor.shutdownNow();</span>
         }
-<span class="nc" id="L153">        http.close();</span>
-<span class="nc" id="L154">    }</span>
+<span class="nc" id="L154">        http.close();</span>
+<span class="nc" id="L155">    }</span>
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

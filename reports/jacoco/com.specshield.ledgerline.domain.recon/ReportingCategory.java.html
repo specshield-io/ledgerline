@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ReportingCategory.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">ledgerline-api</a> &gt; <a href="index.source.html" class="el_package">com.specshield.ledgerline.domain.recon</a> &gt; <span class="el_source">ReportingCategory.java</span></div><h1>ReportingCategory.java</h1><pre class="source lang-java linenums">package com.specshield.ledgerline.domain.recon;
+
+/** The settlement file's {@code reporting_category} values (ADR 0007, D6a), modelled on Stripe's. */
+<span class="fc" id="L4">public enum ReportingCategory {</span>
+<span class="fc" id="L5">    CHARGE(&quot;charge&quot;),</span>
+<span class="fc" id="L6">    REFUND(&quot;refund&quot;),</span>
+<span class="fc" id="L7">    DISPUTE(&quot;dispute&quot;),</span>
+<span class="fc" id="L8">    FEE(&quot;fee&quot;),</span>
+<span class="fc" id="L9">    PAYOUT(&quot;payout&quot;),</span>
+<span class="fc" id="L10">    PAYOUT_REVERSAL(&quot;payout_reversal&quot;);</span>
+
+    private final String wire;
+
+<span class="fc" id="L14">    ReportingCategory(String wire) {</span>
+<span class="fc" id="L15">        this.wire = wire;</span>
+<span class="fc" id="L16">    }</span>
+
+    /** The value in the CSV and in {@code settlement_lines.reporting_category}. */
+    public String wire() {
+<span class="fc" id="L20">        return wire;</span>
+    }
+
+    /** @throws IllegalArgumentException for an unknown category */
+    public static ReportingCategory fromWire(String wire) {
+<span class="fc bfc" id="L25" title="All 2 branches covered.">        for (ReportingCategory category : values()) {</span>
+<span class="fc bfc" id="L26" title="All 2 branches covered.">            if (category.wire.equals(wire)) {</span>
+<span class="fc" id="L27">                return category;</span>
+            }
+        }
+<span class="fc" id="L30">        throw new IllegalArgumentException(&quot;unknown reporting_category: &quot; + wire);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

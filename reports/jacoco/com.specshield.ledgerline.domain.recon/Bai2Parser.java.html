@@ -1,0 +1,342 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Bai2Parser.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">ledgerline-api</a> &gt; <a href="index.source.html" class="el_package">com.specshield.ledgerline.domain.recon</a> &gt; <span class="el_source">Bai2Parser.java</span></div><h1>Bai2Parser.java</h1><pre class="source lang-java linenums">package com.specshield.ledgerline.domain.recon;
+
+import com.specshield.ledgerline.domain.recon.Bai2ValidationException.Reason;
+import java.time.DateTimeException;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * Parses the BAI2 subset of ADR 0007, D6c and enforces its control totals. Accepts CRLF, an optional trailing slash on
+ * 16 and 88 records, zero-padded and {@code +}-signed amounts, and 88 continuations. Requires exactly one group and one
+ * account, in the order 01, 02, 03, (16|88)*, 49, 98, 99.
+ */
+public final class Bai2Parser {
+
+<span class="fc" id="L21">    private static final Set&lt;String&gt; KNOWN = Set.of(&quot;01&quot;, &quot;02&quot;, &quot;03&quot;, &quot;16&quot;, &quot;88&quot;, &quot;49&quot;, &quot;98&quot;, &quot;99&quot;);</span>
+
+    private Bai2Parser() {}
+
+    /** @throws Bai2ValidationException with a reason code and the 1-based record of the first problem */
+    public static BankStatement parse(String content) {
+<span class="fc" id="L27">        return new State(Csv.lines(content)).parse();</span>
+    }
+
+    /** One amount and item count from the 03 record. */
+<span class="fc" id="L31">    private record Summary(long amount, long count) {}</span>
+
+    private static final class State {
+        private final List&lt;String&gt; records;
+        private int pos;
+
+<span class="fc" id="L37">        State(List&lt;String&gt; records) {</span>
+<span class="fc" id="L38">            this.records = records;</span>
+<span class="fc" id="L39">        }</span>
+
+        BankStatement parse() {
+            // 01 file header
+<span class="fc" id="L43">            String[] header = fields(expect(&quot;01&quot;));</span>
+<span class="fc bfc" id="L44" title="All 4 branches covered.">            if (header.length &lt; 9 || !header[8].equals(&quot;2&quot;)) {</span>
+<span class="fc" id="L45">                throw malformed(pos, &quot;01 must have 9 fields and version 2&quot;);</span>
+            }
+<span class="fc" id="L47">            String sender = header[1];</span>
+<span class="fc" id="L48">            String receiver = header[2];</span>
+<span class="fc" id="L49">            LocalDate creationDate = date(header[3], pos);</span>
+<span class="fc" id="L50">            LocalTime creationTime = time(header[4], pos);</span>
+<span class="fc" id="L51">            String fileId = header[5];</span>
+
+            // 02 group header
+<span class="fc" id="L54">            String[] group = fields(expect(&quot;02&quot;));</span>
+<span class="fc bfc" id="L55" title="All 2 branches covered.">            if (group.length &lt; 8) {</span>
+<span class="fc" id="L56">                throw malformed(pos, &quot;02 must have 8 fields&quot;);</span>
+            }
+<span class="fc" id="L58">            Integer groupStatus = optionalInt(group[3], pos);</span>
+<span class="fc" id="L59">            LocalDate asOfDate = date(group[4], pos);</span>
+<span class="fc" id="L60">            Integer asOfModifier = optionalInt(group[7], pos);</span>
+<span class="pc bpc" id="L61" title="1 of 4 branches missed.">            if (!group[6].isEmpty() &amp;&amp; !group[6].equals(&quot;USD&quot;)) {</span>
+<span class="fc" id="L62">                throw malformed(pos, &quot;currency must be USD&quot;);</span>
+            }
+
+            // 03 account identifier and summary, possibly continued by 88 records
+<span class="fc" id="L66">            int accountStart = pos + 1;</span>
+<span class="fc" id="L67">            StringBuilder account = new StringBuilder(stripSlash(expect(&quot;03&quot;)));</span>
+<span class="fc bfc" id="L68" title="All 2 branches covered.">            while (peek(&quot;88&quot;)) {</span>
+<span class="fc" id="L69">                account.append(',').append(continuation(records.get(pos)));</span>
+<span class="fc" id="L70">                pos++;</span>
+            }
+<span class="fc" id="L72">            String[] acct = account.toString().split(&quot;,&quot;, -1);</span>
+<span class="fc bfc" id="L73" title="All 2 branches covered.">            if (acct.length &lt; 3) {</span>
+<span class="fc" id="L74">                throw malformed(accountStart, &quot;03 must name an account and currency&quot;);</span>
+            }
+<span class="fc" id="L76">            String accountRef = acct[1];</span>
+<span class="fc" id="L77">            Map&lt;String, Summary&gt; summaries = summaries(acct, accountStart);</span>
+<span class="fc" id="L78">            long accountTotal = 0;</span>
+<span class="fc bfc" id="L79" title="All 2 branches covered.">            for (Summary summary : summaries.values()) {</span>
+<span class="fc" id="L80">                accountTotal = Math.addExact(accountTotal, summary.amount());</span>
+<span class="fc" id="L81">            }</span>
+
+            // 16 transaction details, each with its 88 continuations
+<span class="fc" id="L84">            List&lt;BankStatementLine&gt; lines = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L85" title="All 2 branches covered.">            while (peek(&quot;16&quot;)) {</span>
+<span class="fc" id="L86">                int recordNo = pos + 1;</span>
+<span class="fc" id="L87">                BankStatementLine line = detail(records.get(pos), lines.size() + 1, asOfDate, recordNo);</span>
+<span class="fc" id="L88">                pos++;</span>
+<span class="fc" id="L89">                List&lt;String&gt; continuations = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L90" title="All 2 branches covered.">                while (peek(&quot;88&quot;)) {</span>
+<span class="fc" id="L91">                    continuations.add(continuation(records.get(pos)));</span>
+<span class="fc" id="L92">                    pos++;</span>
+                }
+<span class="fc" id="L94">                lines.add(new BankStatementLine(</span>
+                        null,
+<span class="fc" id="L96">                        line.lineNo(),</span>
+<span class="fc" id="L97">                        line.typeCode(),</span>
+<span class="fc" id="L98">                        line.direction(),</span>
+<span class="fc" id="L99">                        line.amountMinor(),</span>
+<span class="fc" id="L100">                        line.valueDate(),</span>
+<span class="fc" id="L101">                        line.bankRef(),</span>
+<span class="fc" id="L102">                        line.customerRef(),</span>
+<span class="fc" id="L103">                        line.text(),</span>
+                        continuations));
+<span class="fc" id="L105">                accountTotal = Math.addExact(accountTotal, line.amountMinor());</span>
+<span class="fc" id="L106">            }</span>
+
+            // 49 account trailer
+<span class="fc" id="L109">            String[] trailer = fields(expect(&quot;49&quot;));</span>
+<span class="fc" id="L110">            int accountRecords = pos - accountStart + 1;</span>
+<span class="fc bfc" id="L111" title="All 2 branches covered.">            if (peek(&quot;03&quot;)) {</span>
+<span class="fc" id="L112">                throw new Bai2ValidationException(</span>
+                        Reason.MULTI_ACCOUNT_UNSUPPORTED, pos + 1, &quot;multi-account files are not supported in the demo&quot;);
+            }
+<span class="fc" id="L115">            String[] groupTrailer = fields(expect(&quot;98&quot;));</span>
+<span class="fc" id="L116">            int groupRecords = pos - 1;</span>
+<span class="fc bfc" id="L117" title="All 2 branches covered.">            if (peek(&quot;02&quot;)) {</span>
+<span class="fc" id="L118">                throw new Bai2ValidationException(</span>
+                        Reason.MULTI_ACCOUNT_UNSUPPORTED, pos + 1, &quot;multi-account files are not supported in the demo&quot;);
+            }
+<span class="fc" id="L121">            String[] fileTrailer = fields(expect(&quot;99&quot;));</span>
+<span class="fc" id="L122">            int fileRecords = pos;</span>
+<span class="fc bfc" id="L123" title="All 2 branches covered.">            if (pos &lt; records.size()) {</span>
+<span class="fc" id="L124">                throw malformed(pos + 1, &quot;nothing may follow the 99 record&quot;);</span>
+            }
+
+<span class="fc" id="L127">            long opening = required(summaries, &quot;010&quot;, accountStart).amount();</span>
+<span class="fc" id="L128">            long closing = required(summaries, &quot;015&quot;, accountStart).amount();</span>
+<span class="fc" id="L129">            Summary credits = required(summaries, &quot;100&quot;, accountStart);</span>
+<span class="fc" id="L130">            Summary debits = required(summaries, &quot;400&quot;, accountStart);</span>
+<span class="fc" id="L131">            long creditTotal = BankStatement.creditsMinor(lines);</span>
+<span class="fc" id="L132">            long debitTotal = BankStatement.debitsMinor(lines);</span>
+<span class="fc" id="L133">            long creditCount = lines.stream()</span>
+<span class="fc bfc" id="L134" title="All 2 branches covered.">                    .filter(l -&gt; l.direction() == Direction.CREDIT)</span>
+<span class="fc" id="L135">                    .count();</span>
+<span class="fc" id="L136">            long debitCount = lines.size() - creditCount;</span>
+<span class="fc bfc" id="L137" title="All 4 branches covered.">            if (credits.amount() != creditTotal || credits.count() != creditCount) {</span>
+<span class="fc" id="L138">                throw new Bai2ValidationException(</span>
+                        Reason.SUMMARY_MISMATCH_100,
+                        accountStart,
+<span class="fc" id="L141">                        &quot;100 says &quot; + credits.amount() + &quot; in &quot; + credits.count() + &quot; items, the 16 records have &quot;</span>
+                                + creditTotal + &quot; in &quot; + creditCount);
+            }
+<span class="fc bfc" id="L144" title="All 4 branches covered.">            if (debits.amount() != debitTotal || debits.count() != debitCount) {</span>
+<span class="fc" id="L145">                throw new Bai2ValidationException(</span>
+                        Reason.SUMMARY_MISMATCH_400,
+                        accountStart,
+<span class="fc" id="L148">                        &quot;400 says &quot; + debits.amount() + &quot; in &quot; + debits.count() + &quot; items, the 16 records have &quot;</span>
+                                + debitTotal + &quot; in &quot; + debitCount);
+            }
+<span class="fc" id="L151">            long expectedClosing = Math.subtractExact(Math.addExact(opening, creditTotal), debitTotal);</span>
+<span class="fc bfc" id="L152" title="All 2 branches covered.">            if (expectedClosing != closing) {</span>
+<span class="fc" id="L153">                throw new Bai2ValidationException(</span>
+                        Reason.BALANCE_IDENTITY_FAILED,
+                        accountStart,
+                        &quot;opening &quot; + opening + &quot; + credits - debits = &quot; + expectedClosing + &quot;, closing is &quot; + closing);
+            }
+<span class="fc" id="L158">            int trailerRecord = accountStart + accountRecords - 1;</span>
+<span class="fc" id="L159">            check(trailer, 1, accountTotal, Reason.CONTROL_TOTAL_MISMATCH_49, trailerRecord);</span>
+<span class="fc" id="L160">            check(trailer, 2, accountRecords, Reason.RECORD_COUNT_MISMATCH_49, trailerRecord);</span>
+<span class="fc" id="L161">            check(groupTrailer, 1, accountTotal, Reason.CONTROL_TOTAL_MISMATCH_98, trailerRecord + 1);</span>
+<span class="fc" id="L162">            check(groupTrailer, 3, groupRecords, Reason.RECORD_COUNT_MISMATCH_98, trailerRecord + 1);</span>
+<span class="fc" id="L163">            check(fileTrailer, 1, accountTotal, Reason.CONTROL_TOTAL_MISMATCH_99, fileRecords);</span>
+<span class="fc" id="L164">            check(fileTrailer, 3, fileRecords, Reason.RECORD_COUNT_MISMATCH_99, fileRecords);</span>
+
+<span class="fc" id="L166">            return new BankStatement(</span>
+                    BankFormat.BAI2,
+                    sender,
+                    receiver,
+                    creationDate,
+                    creationTime,
+                    fileId,
+                    accountRef,
+                    asOfDate,
+                    groupStatus,
+                    asOfModifier,
+                    opening,
+                    closing,
+                    lines);
+        }
+
+        /** The next record, which must have this code; advances past it. */
+        private String expect(String code) {
+<span class="fc bfc" id="L184" title="All 2 branches covered.">            if (pos &gt;= records.size()) {</span>
+<span class="fc" id="L185">                throw malformed(pos + 1, &quot;expected a &quot; + code + &quot; record, the file ended&quot;);</span>
+            }
+<span class="fc" id="L187">            String record = records.get(pos);</span>
+<span class="fc" id="L188">            String actual = code(record);</span>
+<span class="fc bfc" id="L189" title="All 2 branches covered.">            if (!KNOWN.contains(actual)) {</span>
+<span class="fc" id="L190">                throw new Bai2ValidationException(Reason.UNKNOWN_RECORD, pos + 1, &quot;unknown record type &quot; + actual);</span>
+            }
+<span class="fc bfc" id="L192" title="All 2 branches covered.">            if (!actual.equals(code)) {</span>
+<span class="fc" id="L193">                throw malformed(pos + 1, &quot;expected a &quot; + code + &quot; record, found &quot; + actual);</span>
+            }
+<span class="fc" id="L195">            pos++;</span>
+<span class="fc" id="L196">            return record;</span>
+        }
+
+        private boolean peek(String code) {
+<span class="fc bfc" id="L200" title="All 4 branches covered.">            return pos &lt; records.size() &amp;&amp; code(records.get(pos)).equals(code);</span>
+        }
+
+        private static String code(String record) {
+<span class="fc" id="L204">            int comma = record.indexOf(',');</span>
+<span class="fc bfc" id="L205" title="All 2 branches covered.">            return comma &lt; 0 ? record : record.substring(0, comma);</span>
+        }
+
+        private static String[] fields(String record) {
+<span class="fc" id="L209">            return stripSlash(record).split(&quot;,&quot;, -1);</span>
+        }
+
+        private Map&lt;String, Summary&gt; summaries(String[] acct, int recordNo) {
+<span class="fc" id="L213">            Map&lt;String, Summary&gt; summaries = new HashMap&lt;&gt;();</span>
+            try {
+<span class="fc" id="L215">                int i = 3;</span>
+<span class="pc bpc" id="L216" title="1 of 4 branches missed.">                while (i &lt; acct.length &amp;&amp; !acct[i].isEmpty()) {</span>
+                    // A summary is type, amount, item count, then the funds type: all three must be present.
+<span class="fc bfc" id="L218" title="All 2 branches covered.">                    if (i + 2 &gt;= acct.length) {</span>
+<span class="fc" id="L219">                        throw malformed(recordNo, &quot;03 summary is truncated&quot;);</span>
+                    }
+<span class="fc" id="L221">                    String type = acct[i];</span>
+<span class="fc" id="L222">                    long amount = amount(acct[i + 1], recordNo, true);</span>
+<span class="fc bfc" id="L223" title="All 2 branches covered.">                    long count = acct[i + 2].isEmpty() ? 0 : amount(acct[i + 2], recordNo, false);</span>
+<span class="fc" id="L224">                    i = afterFundsType(acct, i + 3, recordNo);</span>
+<span class="fc" id="L225">                    summaries.put(type, new Summary(amount, count));</span>
+<span class="fc" id="L226">                }</span>
+<span class="nc" id="L227">            } catch (ArrayIndexOutOfBoundsException e) {</span>
+<span class="nc" id="L228">                throw malformed(recordNo, &quot;03 summary is truncated&quot;);</span>
+<span class="fc" id="L229">            }</span>
+<span class="fc" id="L230">            return summaries;</span>
+        }
+
+        private BankStatementLine detail(String record, int lineNo, LocalDate asOfDate, int recordNo) {
+<span class="fc" id="L234">            String[] f = stripSlash(record).split(&quot;,&quot;, -1);</span>
+            try {
+<span class="fc" id="L236">                String typeCode = f[1];</span>
+                Direction direction;
+                try {
+<span class="fc" id="L239">                    direction = Direction.ofTypeCode(typeCode);</span>
+<span class="fc" id="L240">                } catch (IllegalArgumentException e) {</span>
+<span class="fc" id="L241">                    throw malformed(recordNo, e.getMessage());</span>
+<span class="fc" id="L242">                }</span>
+<span class="fc" id="L243">                long amount = amount(f[2], recordNo, false);</span>
+<span class="fc bfc" id="L244" title="All 2 branches covered.">                LocalDate valueDate = f[3].equals(&quot;V&quot;) ? date(f[4], recordNo) : asOfDate;</span>
+<span class="fc" id="L245">                int i = afterFundsType(f, 3, recordNo);</span>
+<span class="fc" id="L246">                String bankRef = f[i];</span>
+<span class="fc bfc" id="L247" title="All 2 branches covered.">                String customerRef = f[i + 1].isEmpty() ? null : f[i + 1];</span>
+                // Reading f[i + 1] above guarantees f.length &gt;= i + 2; the text is everything after it, commas kept.
+<span class="fc" id="L249">                String text = String.join(&quot;,&quot;, Arrays.copyOfRange(f, i + 2, f.length));</span>
+<span class="fc bfc" id="L250" title="All 2 branches covered.">                if (amount == 0) {</span>
+<span class="fc" id="L251">                    throw malformed(recordNo, &quot;16 amount must be positive&quot;);</span>
+                }
+<span class="fc" id="L253">                return new BankStatementLine(</span>
+<span class="fc" id="L254">                        null, lineNo, typeCode, direction, amount, valueDate, bankRef, customerRef, text, List.of());</span>
+<span class="fc" id="L255">            } catch (ArrayIndexOutOfBoundsException e) {</span>
+<span class="fc" id="L256">                throw malformed(recordNo, &quot;16 record is truncated&quot;);</span>
+            }
+        }
+
+        /** The index after a funds type and its extra fields: V has a date and time, S three amounts, D pairs. */
+        private int afterFundsType(String[] f, int at, int recordNo) {
+<span class="fc" id="L262">            String funds = f[at];</span>
+<span class="fc bfc" id="L263" title="All 5 branches covered.">            return switch (funds) {</span>
+<span class="fc" id="L264">                case &quot;&quot;, &quot;0&quot;, &quot;1&quot;, &quot;2&quot;, &quot;Z&quot; -&gt; at + 1;</span>
+<span class="fc" id="L265">                case &quot;V&quot; -&gt; at + 3;</span>
+<span class="fc" id="L266">                case &quot;S&quot; -&gt; at + 4;</span>
+<span class="fc" id="L267">                case &quot;D&quot; -&gt; at + 2 + 2 * (int) amount(f[at + 1], recordNo, false);</span>
+<span class="fc" id="L268">                default -&gt; throw malformed(recordNo, &quot;unknown funds type &quot; + funds);</span>
+            };
+        }
+
+        private static Summary required(Map&lt;String, Summary&gt; summaries, String type, int recordNo) {
+<span class="fc" id="L273">            Summary summary = summaries.get(type);</span>
+<span class="fc bfc" id="L274" title="All 2 branches covered.">            if (summary == null) {</span>
+<span class="fc" id="L275">                throw malformed(recordNo, &quot;03 has no &quot; + type + &quot; summary&quot;);</span>
+            }
+<span class="fc" id="L277">            return summary;</span>
+        }
+
+        private static void check(String[] f, int index, long expected, Reason reason, int recordNo) {
+            long declared;
+            try {
+<span class="fc" id="L283">                declared = amount(f[index], recordNo, true);</span>
+<span class="fc" id="L284">            } catch (ArrayIndexOutOfBoundsException e) {</span>
+<span class="fc" id="L285">                throw malformed(recordNo, &quot;trailer is truncated&quot;);</span>
+<span class="fc" id="L286">            }</span>
+<span class="fc bfc" id="L287" title="All 2 branches covered.">            if (declared != expected) {</span>
+<span class="fc" id="L288">                throw new Bai2ValidationException(</span>
+                        reason, recordNo, &quot;declared &quot; + declared + &quot;, recomputed &quot; + expected);
+            }
+<span class="fc" id="L291">        }</span>
+
+        /** Integer cents; leading zeros and a {@code +} are accepted, a minus sign only where signed. */
+        private static long amount(String value, int recordNo, boolean signed) {
+<span class="fc bfc" id="L295" title="All 4 branches covered.">            if (!value.matches(signed ? &quot;[+-]?[0-9]+&quot; : &quot;\\+?[0-9]+&quot;)) {</span>
+<span class="fc" id="L296">                throw malformed(recordNo, &quot;not an amount: '&quot; + value + &quot;'&quot;);</span>
+            }
+            try {
+<span class="fc" id="L299">                return Long.parseLong(value);</span>
+<span class="fc" id="L300">            } catch (NumberFormatException e) {</span>
+<span class="fc" id="L301">                throw malformed(recordNo, &quot;amount out of range: &quot; + value);</span>
+            }
+        }
+
+        private static Integer optionalInt(String value, int recordNo) {
+<span class="pc bpc" id="L306" title="1 of 2 branches missed.">            return value.isEmpty() ? null : (int) amount(value, recordNo, false);</span>
+        }
+
+        private static LocalDate date(String yymmdd, int recordNo) {
+            try {
+<span class="fc" id="L311">                return LocalDate.parse(yymmdd, Bai2Writer.YYMMDD);</span>
+<span class="fc" id="L312">            } catch (DateTimeException e) {</span>
+<span class="fc" id="L313">                throw malformed(recordNo, &quot;not a YYMMDD date: &quot; + yymmdd);</span>
+            }
+        }
+
+        private static LocalTime time(String hhmm, int recordNo) {
+<span class="pc bpc" id="L318" title="1 of 2 branches missed.">            if (hhmm.isEmpty()) {</span>
+<span class="nc" id="L319">                return null;</span>
+            }
+            try {
+<span class="fc" id="L322">                return LocalTime.parse(hhmm, Bai2Writer.HHMM);</span>
+<span class="fc" id="L323">            } catch (DateTimeException e) {</span>
+<span class="fc" id="L324">                throw malformed(recordNo, &quot;not an HHMM time: &quot; + hhmm);</span>
+            }
+        }
+
+        /** The payload of an 88 record, after {@code &quot;88,&quot;} and without an optional trailing slash. */
+        private static String continuation(String record) {
+<span class="fc bfc" id="L330" title="All 2 branches covered.">            return record.startsWith(&quot;88,&quot;) ? stripSlash(record.substring(3)) : &quot;&quot;;</span>
+        }
+
+        private static String stripSlash(String record) {
+<span class="fc bfc" id="L334" title="All 2 branches covered.">            return record.endsWith(&quot;/&quot;) ? record.substring(0, record.length() - 1) : record;</span>
+        }
+
+        private static Bai2ValidationException malformed(int recordNo, String message) {
+<span class="fc" id="L338">            return new Bai2ValidationException(Reason.MALFORMED_RECORD, recordNo, message);</span>
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

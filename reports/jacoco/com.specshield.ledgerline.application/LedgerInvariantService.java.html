@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>LedgerInvariantService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">ledgerline-api</a> &gt; <a href="index.source.html" class="el_package">com.specshield.ledgerline.application</a> &gt; <span class="el_source">LedgerInvariantService.java</span></div><h1>LedgerInvariantService.java</h1><pre class="source lang-java linenums">package com.specshield.ledgerline.application;
+
+import com.specshield.ledgerline.domain.ledger.AccountCode;
+import com.specshield.ledgerline.domain.ledger.EntryType;
+import com.specshield.ledgerline.domain.ledger.InvariantResult;
+import com.specshield.ledgerline.domain.ledger.LedgerFigures;
+import com.specshield.ledgerline.domain.ledger.LedgerInvariants;
+import com.specshield.ledgerline.domain.recon.BusinessCalendar;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/** Gathers the ledger figures for one processor account and evaluates invariants I1 to I10 (ADR 0007, D11). */
+@Service
+public class LedgerInvariantService {
+
+    private final LedgerQueries queries;
+    private final JournalStore journal;
+    private final SettlementStore settlements;
+    private final BankStatementStore statements;
+    private final BusinessCalendar calendar;
+    private final ReconProperties properties;
+    private final BreakStore breaks;
+
+    public LedgerInvariantService(
+            LedgerQueries queries,
+            JournalStore journal,
+            SettlementStore settlements,
+            BankStatementStore statements,
+            BusinessCalendar calendar,
+            ReconProperties properties,
+<span class="fc" id="L36">            BreakStore breaks) {</span>
+<span class="fc" id="L37">        this.breaks = breaks;</span>
+<span class="fc" id="L38">        this.queries = queries;</span>
+<span class="fc" id="L39">        this.journal = journal;</span>
+<span class="fc" id="L40">        this.settlements = settlements;</span>
+<span class="fc" id="L41">        this.statements = statements;</span>
+<span class="fc" id="L42">        this.calendar = calendar;</span>
+<span class="fc" id="L43">        this.properties = properties;</span>
+<span class="fc" id="L44">    }</span>
+
+    /**
+     * All figures are read in one read-only transaction, so they describe one consistent snapshot. I7 and I8 are not
+     * applicable until a settlement file exists for the account, I9 until a bank statement does.
+     */
+    @Transactional(readOnly = true)
+    public List&lt;InvariantResult&gt; evaluate(String processorAccountId) {
+<span class="fc" id="L52">        long[] totals = queries.totalDebitsCredits();</span>
+<span class="fc" id="L53">        Map&lt;String, Long&gt; balances = queries.accountBalances(processorAccountId);</span>
+<span class="fc" id="L54">        Long processorEnding =</span>
+<span class="fc" id="L55">                settlements.latestEndingBalance(processorAccountId).orElse(null);</span>
+<span class="fc" id="L56">        LedgerFigures figures = new LedgerFigures(</span>
+<span class="fc" id="L57">                queries.unbalancedEntryIds(),</span>
+<span class="fc" id="L58">                queries.entriesWithBadLines(),</span>
+<span class="fc" id="L59">                queries.appendOnlyTriggersPresent(),</span>
+                totals[0],
+                totals[1],
+<span class="fc" id="L62">                queries.paidOrdersWithoutSingleCapture(),</span>
+<span class="fc" id="L63">                queries.ordersRefundedBeyondCapture(),</span>
+                balances,
+<span class="fc" id="L65">                openBreakEffects(processorAccountId),</span>
+                processorEnding,
+<span class="fc bfc" id="L67" title="All 2 branches covered.">                processorEnding == null ? null : settlements.unmatchedPaidPayoutsMinor(processorAccountId),</span>
+<span class="fc" id="L68">                statements.latestClosingLedger(processorAccountId).orElse(null),</span>
+<span class="fc" id="L69">                agedSuspenseRefs(processorAccountId, balances));</span>
+<span class="fc" id="L70">        return LedgerInvariants.evaluate(figures);</span>
+    }
+
+    /** The ledger effects of the account's open breaks and outstanding claims (ADR 0007, D9). */
+    private Map&lt;String, Long&gt; openBreakEffects(String processorAccountId) {
+<span class="fc" id="L75">        return breaks.openEffectsByAccount(processorAccountId);</span>
+    }
+
+    /**
+     * While suspense (1900) is not zero: the account's unidentified receipts booked more than the allowed number of
+     * business days before the latest bank statement's as-of date.
+     */
+    private List&lt;String&gt; agedSuspenseRefs(String processorAccountId, Map&lt;String, Long&gt; balances) {
+<span class="fc bfc" id="L83" title="All 2 branches covered.">        if (balances.getOrDefault(AccountCode.SUSPENSE.code(), 0L) == 0L) {</span>
+<span class="fc" id="L84">            return List.of();</span>
+        }
+<span class="fc" id="L86">        Optional&lt;LocalDate&gt; asOf = statements.latestAsOfDate(processorAccountId);</span>
+<span class="fc bfc" id="L87" title="All 2 branches covered.">        if (asOf.isEmpty()) {</span>
+<span class="fc" id="L88">            return List.of();</span>
+        }
+<span class="fc" id="L90">        return journal.findByProcessorAccount(processorAccountId).stream()</span>
+<span class="fc bfc" id="L91" title="All 2 branches covered.">                .filter(e -&gt; e.type() == EntryType.UNIDENTIFIED_RECEIPT)</span>
+<span class="fc" id="L92">                .filter(e -&gt;</span>
+<span class="fc" id="L93">                        calendar.businessDaysBetween(LocalDate.ofInstant(e.effectiveAt(), ZoneOffset.UTC), asOf.get())</span>
+<span class="fc bfc" id="L94" title="All 2 branches covered.">                                &gt; properties.suspenseMaxAgeBusinessDays())</span>
+<span class="fc" id="L95">                .map(e -&gt; e.id().toString())</span>
+<span class="fc" id="L96">                .toList();</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

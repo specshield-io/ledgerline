@@ -35,44 +35,50 @@ public class MockPayLedger implements ProviderLedger {
 <span class="fc" id="L35">                .single();</span>
     }
 
+    @Override
     public void record(
             String paymentId, UUID orderId, long amountMinor, String currency, long lastSequence, Instant at) {
-<span class="fc" id="L40">        jdbc.sql(&quot;&quot;&quot;</span>
+<span class="fc" id="L41">        jdbc.sql(&quot;&quot;&quot;</span>
                         INSERT INTO mockpay_ledger (payment_id, order_id, amount_minor, currency, status, last_sequence, created_at)
                         VALUES (:paymentId, :orderId, :amount, :currency, 'PENDING', :seq, :at)
                         &quot;&quot;&quot;)
-<span class="fc" id="L44">                .param(&quot;paymentId&quot;, paymentId)</span>
-<span class="fc" id="L45">                .param(&quot;orderId&quot;, orderId)</span>
-<span class="fc" id="L46">                .param(&quot;amount&quot;, amountMinor)</span>
-<span class="fc" id="L47">                .param(&quot;currency&quot;, currency)</span>
-<span class="fc" id="L48">                .param(&quot;seq&quot;, lastSequence)</span>
-<span class="fc" id="L49">                .param(&quot;at&quot;, Timestamp.from(at))</span>
-<span class="fc" id="L50">                .update();</span>
-<span class="fc" id="L51">    }</span>
+<span class="fc" id="L45">                .param(&quot;paymentId&quot;, paymentId)</span>
+<span class="fc" id="L46">                .param(&quot;orderId&quot;, orderId)</span>
+<span class="fc" id="L47">                .param(&quot;amount&quot;, amountMinor)</span>
+<span class="fc" id="L48">                .param(&quot;currency&quot;, currency)</span>
+<span class="fc" id="L49">                .param(&quot;seq&quot;, lastSequence)</span>
+<span class="fc" id="L50">                .param(&quot;at&quot;, Timestamp.from(at))</span>
+<span class="fc" id="L51">                .update();</span>
+<span class="fc" id="L52">    }</span>
+
+    @Override
+    public void settleSucceeded(String paymentId, Instant at) {
+<span class="fc" id="L56">        settle(paymentId, Status.SUCCEEDED, at);</span>
+<span class="fc" id="L57">    }</span>
 
     public void settle(String paymentId, Status status, Instant at) {
-<span class="fc" id="L54">        jdbc.sql(&quot;UPDATE mockpay_ledger SET status = :status, settled_at = :at WHERE payment_id = :paymentId&quot;)</span>
-<span class="fc" id="L55">                .param(&quot;status&quot;, status.name())</span>
-<span class="fc" id="L56">                .param(&quot;at&quot;, Timestamp.from(at))</span>
-<span class="fc" id="L57">                .param(&quot;paymentId&quot;, paymentId)</span>
-<span class="fc" id="L58">                .update();</span>
-<span class="fc" id="L59">    }</span>
+<span class="fc" id="L60">        jdbc.sql(&quot;UPDATE mockpay_ledger SET status = :status, settled_at = :at WHERE payment_id = :paymentId&quot;)</span>
+<span class="fc" id="L61">                .param(&quot;status&quot;, status.name())</span>
+<span class="fc" id="L62">                .param(&quot;at&quot;, Timestamp.from(at))</span>
+<span class="fc" id="L63">                .param(&quot;paymentId&quot;, paymentId)</span>
+<span class="fc" id="L64">                .update();</span>
+<span class="fc" id="L65">    }</span>
 
     @Override
     public List&lt;SettledPayment&gt; latestSettledPayments(Instant settledBefore) {
-<span class="fc" id="L63">        return jdbc.sql(&quot;&quot;&quot;</span>
+<span class="fc" id="L69">        return jdbc.sql(&quot;&quot;&quot;</span>
                         SELECT DISTINCT ON (order_id) payment_id, order_id, status, settled_at
                           FROM mockpay_ledger
                          WHERE status &lt;&gt; 'PENDING' AND settled_at &lt;= :before
                          ORDER BY order_id, created_at DESC
                         &quot;&quot;&quot;)
-<span class="fc" id="L69">                .param(&quot;before&quot;, Timestamp.from(settledBefore))</span>
-<span class="fc" id="L70">                .query((rs, n) -&gt; new SettledPayment(</span>
-<span class="fc" id="L71">                        rs.getString(&quot;payment_id&quot;),</span>
-<span class="fc" id="L72">                        rs.getObject(&quot;order_id&quot;, UUID.class),</span>
-<span class="fc" id="L73">                        rs.getString(&quot;status&quot;),</span>
-<span class="fc" id="L74">                        rs.getTimestamp(&quot;settled_at&quot;).toInstant()))</span>
-<span class="fc" id="L75">                .list();</span>
+<span class="fc" id="L75">                .param(&quot;before&quot;, Timestamp.from(settledBefore))</span>
+<span class="fc" id="L76">                .query((rs, n) -&gt; new SettledPayment(</span>
+<span class="fc" id="L77">                        rs.getString(&quot;payment_id&quot;),</span>
+<span class="fc" id="L78">                        rs.getObject(&quot;order_id&quot;, UUID.class),</span>
+<span class="fc" id="L79">                        rs.getString(&quot;status&quot;),</span>
+<span class="fc" id="L80">                        rs.getTimestamp(&quot;settled_at&quot;).toInstant()))</span>
+<span class="fc" id="L81">                .list();</span>
     }
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

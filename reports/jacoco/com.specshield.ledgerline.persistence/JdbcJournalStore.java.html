@@ -1,0 +1,380 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>JdbcJournalStore.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">ledgerline-api</a> &gt; <a href="index.source.html" class="el_package">com.specshield.ledgerline.persistence</a> &gt; <span class="el_source">JdbcJournalStore.java</span></div><h1>JdbcJournalStore.java</h1><pre class="source lang-java linenums">package com.specshield.ledgerline.persistence;
+
+import com.specshield.ledgerline.application.JournalStore;
+import com.specshield.ledgerline.application.LedgerQueries;
+import com.specshield.ledgerline.domain.Money;
+import com.specshield.ledgerline.domain.ledger.AccountCode;
+import com.specshield.ledgerline.domain.ledger.EntryType;
+import com.specshield.ledgerline.domain.ledger.JournalEntry;
+import com.specshield.ledgerline.domain.ledger.JournalLine;
+import com.specshield.ledgerline.domain.ledger.Side;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Timestamp;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.TreeMap;
+import java.util.UUID;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Repository;
+
+/**
+ * The journal tables with plain SQL. Writes join the caller's transaction (JpaTransactionManager shares the
+ * connection), so an entry commits atomically with the order change; the deferred trigger journal_lines_balanced
+ * checks the balance at that commit.
+ */
+@Repository
+public class JdbcJournalStore implements JournalStore, LedgerQueries {
+
+    private static final String ENTRY_COLUMNS = &quot;&quot;&quot;
+            e.id, e.entry_type, e.source_type, e.source_id, e.processor_account_id, e.order_id, e.payment_id,
+            e.payout_id, e.reverses_entry_id, e.description, e.effective_at&quot;&quot;&quot;;
+
+    /** Unreversed entries: no REVERSAL points at them. */
+    private static final String NOT_REVERSED =
+            &quot;NOT EXISTS (SELECT 1 FROM journal_entries r WHERE r.reverses_entry_id = e.id)&quot;;
+
+    private final JdbcClient jdbc;
+
+<span class="fc" id="L43">    JdbcJournalStore(JdbcClient jdbc) {</span>
+<span class="fc" id="L44">        this.jdbc = jdbc;</span>
+<span class="fc" id="L45">    }</span>
+
+    @Override
+    public boolean insertIfAbsent(JournalEntry entry, String createdBy, Instant createdAt) {
+<span class="fc" id="L49">        Optional&lt;UUID&gt; inserted = jdbc.sql(&quot;&quot;&quot;</span>
+                        INSERT INTO journal_entries (id, entry_type, source_type, source_id, processor_account_id,
+                            order_id, payment_id, payout_id, reverses_entry_id, description, effective_at, created_at,
+                            created_by)
+                        VALUES (:id, :entryType, :sourceType, :sourceId, :account, :orderId, :paymentId, :payoutId,
+                            :reverses, :description, :effectiveAt, :createdAt, :createdBy)
+                        ON CONFLICT ON CONSTRAINT journal_entries_source_unique DO NOTHING
+                        RETURNING id
+                        &quot;&quot;&quot;)
+<span class="fc" id="L58">                .param(&quot;id&quot;, entry.id())</span>
+<span class="fc" id="L59">                .param(&quot;entryType&quot;, entry.type().name())</span>
+<span class="fc" id="L60">                .param(&quot;sourceType&quot;, entry.sourceType())</span>
+<span class="fc" id="L61">                .param(&quot;sourceId&quot;, entry.sourceId())</span>
+<span class="fc" id="L62">                .param(&quot;account&quot;, entry.processorAccountId())</span>
+<span class="fc" id="L63">                .param(&quot;orderId&quot;, entry.orderId())</span>
+<span class="fc" id="L64">                .param(&quot;paymentId&quot;, entry.paymentId())</span>
+<span class="fc" id="L65">                .param(&quot;payoutId&quot;, entry.payoutId())</span>
+<span class="fc" id="L66">                .param(&quot;reverses&quot;, entry.reversesEntryId())</span>
+<span class="fc" id="L67">                .param(&quot;description&quot;, entry.description())</span>
+<span class="fc" id="L68">                .param(&quot;effectiveAt&quot;, Timestamp.from(entry.effectiveAt()))</span>
+<span class="fc" id="L69">                .param(&quot;createdAt&quot;, Timestamp.from(createdAt))</span>
+<span class="fc" id="L70">                .param(&quot;createdBy&quot;, createdBy)</span>
+<span class="fc" id="L71">                .query(UUID.class)</span>
+<span class="fc" id="L72">                .optional();</span>
+<span class="pc bpc" id="L73" title="1 of 2 branches missed.">        if (inserted.isEmpty()) {</span>
+<span class="nc" id="L74">            return false;</span>
+        }
+<span class="fc" id="L76">        insertLines(entry);</span>
+<span class="fc" id="L77">        return true;</span>
+    }
+
+    /** All lines in one multi-row INSERT, numbered 1..n in the entry's order. */
+    private void insertLines(JournalEntry entry) {
+<span class="fc" id="L82">        StringBuilder sql = new StringBuilder(</span>
+                &quot;INSERT INTO journal_lines (entry_id, line_no, account_code, side, amount_minor, currency) VALUES &quot;);
+<span class="fc" id="L84">        List&lt;JournalLine&gt; lines = entry.lines();</span>
+<span class="fc bfc" id="L85" title="All 2 branches covered.">        for (int i = 0; i &lt; lines.size(); i++) {</span>
+<span class="fc bfc" id="L86" title="All 2 branches covered.">            sql.append(i == 0 ? &quot;&quot; : &quot;, &quot;)</span>
+<span class="fc" id="L87">                    .append(&quot;(:entryId, :lineNo&quot;)</span>
+<span class="fc" id="L88">                    .append(i)</span>
+<span class="fc" id="L89">                    .append(&quot;, :account&quot;)</span>
+<span class="fc" id="L90">                    .append(i)</span>
+<span class="fc" id="L91">                    .append(&quot;, :side&quot;)</span>
+<span class="fc" id="L92">                    .append(i)</span>
+<span class="fc" id="L93">                    .append(&quot;, :amount&quot;)</span>
+<span class="fc" id="L94">                    .append(i)</span>
+<span class="fc" id="L95">                    .append(&quot;, :currency&quot;)</span>
+<span class="fc" id="L96">                    .append(i)</span>
+<span class="fc" id="L97">                    .append(&quot;)&quot;);</span>
+        }
+<span class="fc" id="L99">        JdbcClient.StatementSpec statement = jdbc.sql(sql.toString()).param(&quot;entryId&quot;, entry.id());</span>
+<span class="fc bfc" id="L100" title="All 2 branches covered.">        for (int i = 0; i &lt; lines.size(); i++) {</span>
+<span class="fc" id="L101">            JournalLine line = lines.get(i);</span>
+<span class="fc" id="L102">            statement = statement</span>
+<span class="fc" id="L103">                    .param(&quot;lineNo&quot; + i, (short) (i + 1))</span>
+<span class="fc" id="L104">                    .param(&quot;account&quot; + i, line.account().code())</span>
+<span class="fc" id="L105">                    .param(&quot;side&quot; + i, line.side().code())</span>
+<span class="fc" id="L106">                    .param(&quot;amount&quot; + i, line.amount().amountMinor())</span>
+<span class="fc" id="L107">                    .param(&quot;currency&quot; + i, line.amount().currency());</span>
+        }
+<span class="fc" id="L109">        statement.update();</span>
+<span class="fc" id="L110">    }</span>
+
+    @Override
+    public Optional&lt;JournalEntry&gt; findBySource(String sourceType, String sourceId) {
+<span class="fc" id="L114">        return find(&quot;e.source_type = :a AND e.source_id = :b&quot;, Map.of(&quot;a&quot;, sourceType, &quot;b&quot;, sourceId)).stream()</span>
+<span class="fc" id="L115">                .findFirst();</span>
+    }
+
+    @Override
+    public Optional&lt;JournalEntry&gt; findById(UUID entryId) {
+<span class="fc" id="L120">        return find(&quot;e.id = :a&quot;, Map.of(&quot;a&quot;, entryId)).stream().findFirst();</span>
+    }
+
+    @Override
+    public List&lt;JournalEntry&gt; findByOrderId(UUID orderId) {
+<span class="fc" id="L125">        return find(&quot;e.order_id = :a&quot;, Map.of(&quot;a&quot;, orderId));</span>
+    }
+
+    @Override
+    public List&lt;JournalEntry&gt; findByPaymentId(String paymentId) {
+<span class="nc" id="L130">        return find(&quot;e.payment_id = :a&quot;, Map.of(&quot;a&quot;, paymentId));</span>
+    }
+
+    @Override
+    public boolean existsByPayout(String payoutId, EntryType type) {
+<span class="fc" id="L135">        return jdbc.sql(</span>
+                        &quot;SELECT EXISTS (SELECT 1 FROM journal_entries WHERE payout_id = :payoutId AND entry_type = :type)&quot;)
+<span class="fc" id="L137">                .param(&quot;payoutId&quot;, payoutId)</span>
+<span class="fc" id="L138">                .param(&quot;type&quot;, type.name())</span>
+<span class="fc" id="L139">                .query(Boolean.class)</span>
+<span class="fc" id="L140">                .single();</span>
+    }
+
+    @Override
+    public List&lt;JournalEntry&gt; findByProcessorAccount(String processorAccountId) {
+<span class="fc" id="L145">        return find(&quot;e.processor_account_id = :a&quot;, Map.of(&quot;a&quot;, processorAccountId));</span>
+    }
+
+    /** Entries matching {@code where}, oldest first, each with its lines in line_no order. */
+    private List&lt;JournalEntry&gt; find(String where, Map&lt;String, Object&gt; params) {
+<span class="fc" id="L150">        List&lt;EntryRow&gt; entries = jdbc.sql(&quot;SELECT &quot; + ENTRY_COLUMNS + &quot; FROM journal_entries e WHERE &quot; + where</span>
+                        + &quot; ORDER BY e.effective_at, e.created_at, e.id&quot;)
+<span class="fc" id="L152">                .params(params)</span>
+<span class="fc" id="L153">                .query(JdbcJournalStore::mapEntry)</span>
+<span class="fc" id="L154">                .list();</span>
+<span class="fc bfc" id="L155" title="All 2 branches covered.">        if (entries.isEmpty()) {</span>
+<span class="fc" id="L156">            return List.of();</span>
+        }
+<span class="fc" id="L158">        Map&lt;UUID, List&lt;JournalLine&gt;&gt; lines = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L159">        jdbc.sql(&quot;&quot;&quot;</span>
+                        SELECT l.entry_id, l.account_code, l.side, l.amount_minor, l.currency
+                          FROM journal_lines l JOIN journal_entries e ON e.id = l.entry_id
+                         WHERE\s&quot;&quot;&quot; + where + &quot; ORDER BY l.entry_id, l.line_no&quot;)
+<span class="fc" id="L163">                .params(params)</span>
+<span class="fc" id="L164">                .query((rs, n) -&gt; {</span>
+<span class="fc" id="L165">                    lines.computeIfAbsent(rs.getObject(&quot;entry_id&quot;, UUID.class), k -&gt; new ArrayList&lt;&gt;())</span>
+<span class="fc" id="L166">                            .add(new JournalLine(</span>
+<span class="fc" id="L167">                                    AccountCode.fromCode(rs.getString(&quot;account_code&quot;)),</span>
+<span class="fc" id="L168">                                    Side.fromCode(rs.getString(&quot;side&quot;)),</span>
+<span class="fc" id="L169">                                    new Money(rs.getLong(&quot;amount_minor&quot;), rs.getString(&quot;currency&quot;))));</span>
+<span class="fc" id="L170">                    return n;</span>
+                })
+<span class="fc" id="L172">                .list();</span>
+<span class="fc" id="L173">        return entries.stream()</span>
+<span class="fc" id="L174">                .map(e -&gt; e.toEntry(lines.getOrDefault(e.id(), List.of())))</span>
+<span class="fc" id="L175">                .toList();</span>
+    }
+
+    // ---- LedgerQueries: read-only, one statement each ----------------------------------------------------------
+
+    @Override
+    public List&lt;UUID&gt; unbalancedEntryIds() {
+<span class="fc" id="L182">        return jdbc.sql(&quot;&quot;&quot;</span>
+                        SELECT e.id FROM journal_entries e LEFT JOIN journal_lines l ON l.entry_id = e.id
+                         GROUP BY e.id
+                        HAVING count(l.id) &lt; 2
+                            OR coalesce(sum(l.amount_minor) FILTER (WHERE l.side = 'D'), 0)
+                               &lt;&gt; coalesce(sum(l.amount_minor) FILTER (WHERE l.side = 'C'), 0)
+                         ORDER BY e.id
+<span class="fc" id="L189">                        &quot;&quot;&quot;).query(UUID.class).list();</span>
+    }
+
+    @Override
+    public List&lt;UUID&gt; entriesWithBadLines() {
+<span class="fc" id="L194">        return jdbc.sql(&quot;&quot;&quot;</span>
+                        SELECT DISTINCT entry_id FROM journal_lines
+                         WHERE amount_minor &lt;= 0 OR currency &lt;&gt; 'USD'
+                         ORDER BY entry_id
+<span class="fc" id="L198">                        &quot;&quot;&quot;).query(UUID.class).list();</span>
+    }
+
+    @Override
+    public boolean appendOnlyTriggersPresent() {
+        // tgenabled 'D' means disabled (ALTER TABLE ... DISABLE TRIGGER).
+<span class="fc" id="L204">        return jdbc.sql(&quot;&quot;&quot;</span>
+                        SELECT count(DISTINCT tgname) = 3 FROM pg_trigger
+                         WHERE tgname IN ('journal_entries_append_only', 'journal_lines_append_only',
+                                          'journal_lines_balanced')
+                           AND tgenabled &lt;&gt; 'D'
+<span class="fc" id="L209">                        &quot;&quot;&quot;).query(Boolean.class).single();</span>
+    }
+
+    @Override
+    public long[] totalDebitsCredits() {
+<span class="fc" id="L214">        return jdbc.sql(&quot;&quot;&quot;</span>
+                        SELECT coalesce(sum(amount_minor) FILTER (WHERE side = 'D'), 0) AS debits,
+                               coalesce(sum(amount_minor) FILTER (WHERE side = 'C'), 0) AS credits
+                          FROM journal_lines
+                        &quot;&quot;&quot;)
+<span class="fc" id="L219">                .query((rs, n) -&gt; new long[] {rs.getLong(&quot;debits&quot;), rs.getLong(&quot;credits&quot;)})</span>
+<span class="fc" id="L220">                .single();</span>
+    }
+
+    @Override
+    public List&lt;UUID&gt; paidOrdersWithoutSingleCapture() {
+<span class="fc" id="L225">        return jdbc.sql(&quot;&quot;&quot;</span>
+                        WITH captures AS (
+                            SELECT e.order_id,
+                                   count(DISTINCT e.id) AS n,
+                                   coalesce(sum(l.amount_minor)
+                                       FILTER (WHERE l.account_code = '4000' AND l.side = 'C'), 0) AS revenue
+                              FROM journal_entries e JOIN journal_lines l ON l.entry_id = e.id
+                             WHERE e.entry_type = 'CAPTURE' AND e.order_id IS NOT NULL AND\s&quot;&quot;&quot; + NOT_REVERSED + &quot;&quot;&quot;
+
+                             GROUP BY e.order_id)
+                        SELECT o.id FROM orders o LEFT JOIN captures c ON c.order_id = o.id
+                         WHERE o.status IN ('PAID', 'PARTIALLY_REFUNDED', 'REFUNDED')
+                           AND (coalesce(c.n, 0) &lt;&gt; 1 OR coalesce(c.revenue, 0) &lt;&gt; o.amount_minor)
+                         ORDER BY o.id
+<span class="fc" id="L239">                        &quot;&quot;&quot;).query(UUID.class).list();</span>
+    }
+
+    @Override
+    public List&lt;UUID&gt; ordersRefundedBeyondCapture() {
+<span class="fc" id="L244">        return jdbc.sql(&quot;&quot;&quot;</span>
+                        SELECT e.order_id FROM journal_entries e JOIN journal_lines l ON l.entry_id = e.id
+                         WHERE e.order_id IS NOT NULL AND e.entry_type IN ('CAPTURE', 'REFUND') AND\s&quot;&quot;&quot; + NOT_REVERSED + &quot;&quot;&quot;
+
+                         GROUP BY e.order_id
+                        HAVING coalesce(sum(l.amount_minor)
+                                   FILTER (WHERE e.entry_type = 'REFUND' AND l.account_code = '4900' AND l.side = 'D'), 0)
+                             &gt; coalesce(sum(l.amount_minor)
+                                   FILTER (WHERE e.entry_type = 'CAPTURE' AND l.account_code = '4000' AND l.side = 'C'), 0)
+                         ORDER BY e.order_id
+<span class="fc" id="L254">                        &quot;&quot;&quot;).query(UUID.class).list();</span>
+    }
+
+    @Override
+    public Map&lt;String, Long&gt; accountBalances(String processorAccountId) {
+<span class="fc" id="L259">        Map&lt;String, Long&gt; balances = new TreeMap&lt;&gt;();</span>
+<span class="fc" id="L260">        jdbc.sql(&quot;&quot;&quot;</span>
+                        SELECT l.account_code,
+                               sum(CASE l.side WHEN 'D' THEN l.amount_minor ELSE -l.amount_minor END) AS balance
+                          FROM journal_lines l JOIN journal_entries e ON e.id = l.entry_id
+                         WHERE e.processor_account_id = :account
+                         GROUP BY l.account_code
+                        &quot;&quot;&quot;)
+<span class="fc" id="L267">                .param(&quot;account&quot;, processorAccountId)</span>
+<span class="fc" id="L268">                .query((rs, n) -&gt; balances.put(rs.getString(&quot;account_code&quot;), rs.getLong(&quot;balance&quot;)))</span>
+<span class="fc" id="L269">                .list();</span>
+<span class="fc" id="L270">        return balances;</span>
+    }
+
+    @Override
+    public List&lt;TrialBalanceRow&gt; trialBalance(String processorAccountId) {
+<span class="fc" id="L275">        return jdbc.sql(&quot;&quot;&quot;</span>
+                        SELECT a.code, a.name, a.account_type, a.normal_side,
+                               coalesce(sum(l.amount_minor) FILTER (WHERE l.side = 'D'), 0) AS debits,
+                               coalesce(sum(l.amount_minor) FILTER (WHERE l.side = 'C'), 0) AS credits
+                          FROM ledger_accounts a
+                          LEFT JOIN (journal_lines l JOIN journal_entries e
+                                         ON e.id = l.entry_id AND e.processor_account_id = :account)
+                                 ON l.account_code = a.code
+                         GROUP BY a.code, a.name, a.account_type, a.normal_side
+                         ORDER BY a.code
+                        &quot;&quot;&quot;)
+<span class="fc" id="L286">                .param(&quot;account&quot;, processorAccountId)</span>
+<span class="fc" id="L287">                .query((rs, n) -&gt; {</span>
+<span class="fc" id="L288">                    long debits = rs.getLong(&quot;debits&quot;);</span>
+<span class="fc" id="L289">                    long credits = rs.getLong(&quot;credits&quot;);</span>
+<span class="fc" id="L290">                    return new TrialBalanceRow(</span>
+<span class="fc" id="L291">                            rs.getString(&quot;code&quot;),</span>
+<span class="fc" id="L292">                            rs.getString(&quot;name&quot;),</span>
+<span class="fc" id="L293">                            rs.getString(&quot;account_type&quot;),</span>
+<span class="fc" id="L294">                            rs.getString(&quot;normal_side&quot;),</span>
+                            debits,
+                            credits,
+<span class="fc" id="L297">                            Math.subtractExact(debits, credits));</span>
+                })
+<span class="fc" id="L299">                .list();</span>
+    }
+
+    @Override
+    public List&lt;JournalEntry&gt; entries(UUID orderId, String paymentId, String processorAccountId, int limit) {
+<span class="fc" id="L304">        Map&lt;UUID, EntryRow&gt; rows = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L305">        Map&lt;UUID, List&lt;JournalLine&gt;&gt; lines = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L306">        jdbc.sql(&quot;WITH page AS (SELECT &quot; + ENTRY_COLUMNS + &quot;&quot;&quot;</span>
+                         FROM journal_entries e
+                        WHERE (CAST(:orderId AS uuid) IS NULL OR e.order_id = CAST(:orderId AS uuid))
+                          AND (CAST(:paymentId AS varchar) IS NULL OR e.payment_id = CAST(:paymentId AS varchar))
+                          AND (CAST(:account AS varchar) IS NULL OR e.processor_account_id = CAST(:account AS varchar))
+                        ORDER BY e.effective_at DESC, e.id DESC
+                        LIMIT :limit)
+                        SELECT page.*, l.account_code, l.side, l.amount_minor, l.currency
+                          FROM page JOIN journal_lines l ON l.entry_id = page.id
+                         ORDER BY page.effective_at DESC, page.id DESC, l.line_no
+                        &quot;&quot;&quot;)
+<span class="fc" id="L317">                .param(&quot;orderId&quot;, orderId)</span>
+<span class="fc" id="L318">                .param(&quot;paymentId&quot;, paymentId)</span>
+<span class="fc" id="L319">                .param(&quot;account&quot;, processorAccountId)</span>
+<span class="fc" id="L320">                .param(&quot;limit&quot;, limit)</span>
+<span class="fc" id="L321">                .query((rs, n) -&gt; {</span>
+<span class="fc" id="L322">                    EntryRow row = mapEntry(rs, n);</span>
+<span class="fc" id="L323">                    rows.putIfAbsent(row.id(), row);</span>
+<span class="fc" id="L324">                    lines.computeIfAbsent(row.id(), k -&gt; new ArrayList&lt;&gt;())</span>
+<span class="fc" id="L325">                            .add(new JournalLine(</span>
+<span class="fc" id="L326">                                    AccountCode.fromCode(rs.getString(&quot;account_code&quot;)),</span>
+<span class="fc" id="L327">                                    Side.fromCode(rs.getString(&quot;side&quot;)),</span>
+<span class="fc" id="L328">                                    new Money(rs.getLong(&quot;amount_minor&quot;), rs.getString(&quot;currency&quot;))));</span>
+<span class="fc" id="L329">                    return n;</span>
+                })
+<span class="fc" id="L331">                .list();</span>
+<span class="fc" id="L332">        return rows.values().stream().map(r -&gt; r.toEntry(lines.get(r.id()))).toList();</span>
+    }
+
+<span class="fc" id="L335">    private record EntryRow(</span>
+            UUID id,
+            EntryType type,
+            String sourceType,
+            String sourceId,
+            String processorAccountId,
+            UUID orderId,
+            String paymentId,
+            String payoutId,
+            UUID reversesEntryId,
+            String description,
+            Instant effectiveAt) {
+
+        JournalEntry toEntry(List&lt;JournalLine&gt; lines) {
+<span class="fc" id="L349">            return new JournalEntry(</span>
+                    id,
+                    type,
+                    sourceType,
+                    sourceId,
+                    processorAccountId,
+                    orderId,
+                    paymentId,
+                    payoutId,
+                    reversesEntryId,
+                    description,
+                    effectiveAt,
+                    lines);
+        }
+    }
+
+    private static EntryRow mapEntry(ResultSet rs, int rowNum) throws SQLException {
+<span class="fc" id="L366">        return new EntryRow(</span>
+<span class="fc" id="L367">                rs.getObject(&quot;id&quot;, UUID.class),</span>
+<span class="fc" id="L368">                EntryType.valueOf(rs.getString(&quot;entry_type&quot;)),</span>
+<span class="fc" id="L369">                rs.getString(&quot;source_type&quot;),</span>
+<span class="fc" id="L370">                rs.getString(&quot;source_id&quot;),</span>
+<span class="fc" id="L371">                rs.getString(&quot;processor_account_id&quot;),</span>
+<span class="fc" id="L372">                rs.getObject(&quot;order_id&quot;, UUID.class),</span>
+<span class="fc" id="L373">                rs.getString(&quot;payment_id&quot;),</span>
+<span class="fc" id="L374">                rs.getString(&quot;payout_id&quot;),</span>
+<span class="fc" id="L375">                rs.getObject(&quot;reverses_entry_id&quot;, UUID.class),</span>
+<span class="fc" id="L376">                rs.getString(&quot;description&quot;),</span>
+<span class="fc" id="L377">                rs.getTimestamp(&quot;effective_at&quot;).toInstant());</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

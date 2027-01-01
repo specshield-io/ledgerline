@@ -1,0 +1,342 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ReportMarkdown.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">ledgerline-api</a> &gt; <a href="index.source.html" class="el_package">com.specshield.ledgerline.domain.recon</a> &gt; <span class="el_source">ReportMarkdown.java</span></div><h1>ReportMarkdown.java</h1><pre class="source lang-java linenums">package com.specshield.ledgerline.domain.recon;
+
+import com.specshield.ledgerline.domain.ledger.InvariantCode;
+import com.specshield.ledgerline.domain.ledger.InvariantResult;
+import java.time.Instant;
+import java.util.EnumSet;
+import java.util.Set;
+
+/**
+ * Renders a {@link ReportDocument} as Markdown. Deterministic: the document's order is kept, money goes through
+ * {@link MinorUnits#usd(long)}, rates through {@link MinorUnits#percent(long)}, instants as ISO-8601 UTC, and nothing
+ * depends on the locale. The same document always gives the same bytes, which is what the reviewer's SHA-256 covers.
+ */
+public final class ReportMarkdown {
+
+    public static final String DISCLAIMER = &quot;Synthetic demo data. Not a production payment system.&quot;;
+    static final String NONE = &quot;None.&quot;;
+    static final String DASH = &quot;—&quot;;
+
+    /** Invariants whose figures are cents; the others count offending items. */
+<span class="fc" id="L21">    static final Set&lt;InvariantCode&gt; MONEY_INVARIANTS = EnumSet.of(</span>
+            InvariantCode.TRIAL_BALANCE_ZERO,
+            InvariantCode.PROCESSOR_RECEIVABLE_TIES,
+            InvariantCode.IN_TRANSIT_TIES,
+            InvariantCode.CASH_TIES_TO_BANK);
+
+    private ReportMarkdown() {}
+
+    public static String render(ReportDocument d) {
+<span class="fc" id="L30">        StringBuilder md = new StringBuilder();</span>
+<span class="fc" id="L31">        ReportDocument.ReportHeader h = d.header();</span>
+<span class="fc" id="L32">        md.append(&quot;# Ledgerline daily reconciliation — &quot;)</span>
+<span class="fc" id="L33">                .append(h.processorAccountId())</span>
+<span class="fc" id="L34">                .append(&quot; — business date &quot;)</span>
+<span class="fc" id="L35">                .append(h.businessDate())</span>
+<span class="fc" id="L36">                .append(&quot;\n\n&quot;);</span>
+<span class="fc" id="L37">        md.append(DISCLAIMER).append(&quot;\n\n&quot;);</span>
+<span class="fc" id="L38">        md.append(&quot;Run `&quot;)</span>
+<span class="fc" id="L39">                .append(h.runId())</span>
+<span class="fc" id="L40">                .append(&quot;` · scenario `&quot;)</span>
+<span class="fc bfc" id="L41" title="All 2 branches covered.">                .append(h.scenario() == null ? DASH : h.scenario())</span>
+<span class="fc" id="L42">                .append(&quot;` · status &quot;)</span>
+<span class="fc" id="L43">                .append(h.status())</span>
+<span class="fc" id="L44">                .append(&quot; · generated &quot;)</span>
+<span class="fc" id="L45">                .append(h.generatedAt())</span>
+<span class="fc" id="L46">                .append(&quot;\n\n&quot;);</span>
+<span class="fc bfc" id="L47" title="All 2 branches covered.">        if (h.settlementFile() == null) {</span>
+<span class="fc" id="L48">            md.append(&quot;- Settlement file: none\n&quot;);</span>
+        } else {
+<span class="fc" id="L50">            ReportDocument.ReportFileRef f = h.settlementFile();</span>
+<span class="fc" id="L51">            md.append(&quot;- Settlement file: `&quot;)</span>
+<span class="fc" id="L52">                    .append(f.name())</span>
+<span class="fc" id="L53">                    .append(&quot;`, SHA-256 `&quot;)</span>
+<span class="fc" id="L54">                    .append(f.sha256())</span>
+<span class="fc" id="L55">                    .append(&quot;`, received &quot;)</span>
+<span class="fc" id="L56">                    .append(f.receivedAt())</span>
+<span class="fc" id="L57">                    .append('\n');</span>
+        }
+<span class="fc bfc" id="L59" title="All 2 branches covered.">        if (h.bankFile() == null) {</span>
+<span class="fc" id="L60">            md.append(&quot;- Bank statement: none\n&quot;);</span>
+        } else {
+<span class="fc" id="L62">            ReportDocument.ReportBankFileRef b = h.bankFile();</span>
+<span class="fc" id="L63">            md.append(&quot;- Bank statement: `&quot;)</span>
+<span class="fc" id="L64">                    .append(b.name())</span>
+<span class="fc" id="L65">                    .append(&quot;`, &quot;)</span>
+<span class="fc" id="L66">                    .append(b.format())</span>
+<span class="fc" id="L67">                    .append(&quot;, account &quot;)</span>
+<span class="fc" id="L68">                    .append(b.accountRef())</span>
+<span class="fc" id="L69">                    .append(&quot;, as of &quot;)</span>
+<span class="fc" id="L70">                    .append(b.asOfDate())</span>
+<span class="fc bfc" id="L71" title="All 2 branches covered.">                    .append(b.asOfModifier() == null ? &quot;&quot; : &quot;, as-of modifier &quot; + b.asOfModifier())</span>
+<span class="fc" id="L72">                    .append(&quot;, SHA-256 `&quot;)</span>
+<span class="fc" id="L73">                    .append(b.sha256())</span>
+<span class="fc" id="L74">                    .append(&quot;`, received &quot;)</span>
+<span class="fc" id="L75">                    .append(b.receivedAt())</span>
+<span class="fc" id="L76">                    .append('\n');</span>
+        }
+
+<span class="fc" id="L79">        proofs(md, d);</span>
+<span class="fc" id="L80">        rollForward(md, d.rollForward());</span>
+<span class="fc" id="L81">        matchResults(md, d);</span>
+<span class="fc" id="L82">        aging(md, d);</span>
+<span class="fc" id="L83">        items(md, d);</span>
+<span class="fc" id="L84">        topBreaks(md, d);</span>
+<span class="fc" id="L85">        adjustments(md, d);</span>
+<span class="fc" id="L86">        invariants(md, d);</span>
+<span class="fc" id="L87">        signOff(md, d.signOff());</span>
+<span class="fc" id="L88">        return md.toString();</span>
+    }
+
+    private static void section(StringBuilder md, String title) {
+<span class="fc" id="L92">        md.append(&quot;\n## &quot;).append(title).append(&quot;\n\n&quot;);</span>
+<span class="fc" id="L93">    }</span>
+
+    private static void proofs(StringBuilder md, ReportDocument d) {
+<span class="fc" id="L96">        section(md, &quot;1. Three-way proof&quot;);</span>
+<span class="fc" id="L97">        md.append(&quot;| Account | Ledger balance | Outside figure | Outside amount | Explained by open breaks |&quot;)</span>
+<span class="fc" id="L98">                .append(&quot; Open breaks | Unexplained |\n&quot;);</span>
+<span class="fc" id="L99">        md.append(&quot;|---|---:|---|---:|---:|---:|---:|\n&quot;);</span>
+<span class="fc" id="L100">        boolean tied = true;</span>
+<span class="fc bfc" id="L101" title="All 2 branches covered.">        for (ReportDocument.ReportProof p : d.proofs()) {</span>
+<span class="fc" id="L102">            md.append(&quot;| &quot;)</span>
+<span class="fc" id="L103">                    .append(p.accountCode())</span>
+<span class="fc" id="L104">                    .append(' ')</span>
+<span class="fc" id="L105">                    .append(p.name())</span>
+<span class="fc" id="L106">                    .append(&quot; | &quot;)</span>
+<span class="fc" id="L107">                    .append(MinorUnits.usd(p.ledgerBalanceMinor()))</span>
+<span class="fc" id="L108">                    .append(&quot; | &quot;)</span>
+<span class="fc" id="L109">                    .append(p.externalLabel())</span>
+<span class="fc" id="L110">                    .append(&quot; | &quot;)</span>
+<span class="fc" id="L111">                    .append(money(p.externalMinor()))</span>
+<span class="fc" id="L112">                    .append(&quot; | &quot;)</span>
+<span class="fc" id="L113">                    .append(MinorUnits.usd(p.explainedByOpenBreaksMinor()))</span>
+<span class="fc" id="L114">                    .append(&quot; | &quot;)</span>
+<span class="fc" id="L115">                    .append(p.openBreakCount())</span>
+<span class="fc" id="L116">                    .append(&quot; | &quot;)</span>
+<span class="fc" id="L117">                    .append(money(p.unexplainedMinor()))</span>
+<span class="fc" id="L118">                    .append(&quot; |\n&quot;);</span>
+<span class="fc bfc" id="L119" title="All 4 branches covered.">            tied &amp;= p.unexplainedMinor() == null || p.unexplainedMinor() == 0;</span>
+<span class="fc" id="L120">        }</span>
+<span class="fc" id="L121">        md.append('\n')</span>
+<span class="fc" id="L122">                .append(</span>
+<span class="fc bfc" id="L123" title="All 2 branches covered.">                        tied</span>
+                                ? &quot;Every difference on the clearing accounts is explained by an open break: unexplained &quot;
+<span class="fc" id="L125">                                        + MinorUnits.usd(0) + &quot;.&quot;</span>
+<span class="fc" id="L126">                                : &quot;Some difference on a clearing account is not explained by any open break.&quot;)</span>
+<span class="fc" id="L127">                .append('\n');</span>
+<span class="fc" id="L128">    }</span>
+
+    private static void rollForward(StringBuilder md, ReportDocument.ReportRollForward r) {
+<span class="fc" id="L131">        section(md, &quot;2. MockPay balance roll-forward&quot;);</span>
+<span class="fc bfc" id="L132" title="All 2 branches covered.">        if (r == null) {</span>
+<span class="fc" id="L133">            md.append(&quot;No settlement file.\n&quot;);</span>
+<span class="fc" id="L134">            return;</span>
+        }
+<span class="fc" id="L136">        md.append(</span>
+                &quot;| Starting balance | Activity | Payouts | Ending balance | Starting + activity − payouts = ending |\n&quot;);
+<span class="fc" id="L138">        md.append(&quot;|---:|---:|---:|---:|---|\n&quot;);</span>
+<span class="fc" id="L139">        md.append(&quot;| &quot;)</span>
+<span class="fc" id="L140">                .append(MinorUnits.usd(r.startingMinor()))</span>
+<span class="fc" id="L141">                .append(&quot; | &quot;)</span>
+<span class="fc" id="L142">                .append(MinorUnits.usd(r.activityMinor()))</span>
+<span class="fc" id="L143">                .append(&quot; | &quot;)</span>
+<span class="fc" id="L144">                .append(MinorUnits.usd(r.payoutsMinor()))</span>
+<span class="fc" id="L145">                .append(&quot; | &quot;)</span>
+<span class="fc" id="L146">                .append(MinorUnits.usd(r.endingMinor()))</span>
+<span class="fc" id="L147">                .append(&quot; | &quot;)</span>
+<span class="fc bfc" id="L148" title="All 2 branches covered.">                .append(r.identityHolds() ? &quot;holds&quot; : &quot;does not hold&quot;)</span>
+<span class="fc" id="L149">                .append(&quot; |\n&quot;);</span>
+<span class="fc" id="L150">    }</span>
+
+    private static void matchResults(StringBuilder md, ReportDocument d) {
+<span class="fc" id="L153">        section(md, &quot;3. Match results&quot;);</span>
+<span class="fc" id="L154">        md.append(&quot;| Layer | Eligible | Auto-matched | Auto-matched amount | Manual | Open breaks | Open amount |\n&quot;);</span>
+<span class="fc" id="L155">        md.append(&quot;|---|---:|---:|---:|---:|---:|---:|\n&quot;);</span>
+<span class="fc bfc" id="L156" title="All 2 branches covered.">        for (ReportDocument.ReportLayerResult l : d.matchResults()) {</span>
+<span class="fc" id="L157">            md.append(&quot;| &quot;)</span>
+<span class="fc" id="L158">                    .append(l.layer())</span>
+<span class="fc" id="L159">                    .append(&quot; | &quot;)</span>
+<span class="fc" id="L160">                    .append(l.eligibleCount())</span>
+<span class="fc" id="L161">                    .append(&quot; | &quot;)</span>
+<span class="fc" id="L162">                    .append(l.autoMatchedCount())</span>
+<span class="fc" id="L163">                    .append(&quot; | &quot;)</span>
+<span class="fc" id="L164">                    .append(MinorUnits.usd(l.autoMatchedMinor()))</span>
+<span class="fc" id="L165">                    .append(&quot; | &quot;)</span>
+<span class="fc" id="L166">                    .append(l.manualCount())</span>
+<span class="fc" id="L167">                    .append(&quot; | &quot;)</span>
+<span class="fc" id="L168">                    .append(l.openBreakCount())</span>
+<span class="fc" id="L169">                    .append(&quot; | &quot;)</span>
+<span class="fc" id="L170">                    .append(MinorUnits.usd(l.openBreakMinor()))</span>
+<span class="fc" id="L171">                    .append(&quot; |\n&quot;);</span>
+<span class="fc" id="L172">        }</span>
+<span class="fc" id="L173">        md.append(&quot;\nAuto-match rate: &quot;)</span>
+<span class="fc" id="L174">                .append(MinorUnits.percent(d.autoMatchRateCountBps()))</span>
+<span class="fc" id="L175">                .append(&quot; by count, &quot;)</span>
+<span class="fc" id="L176">                .append(MinorUnits.percent(d.autoMatchRateValueBps()))</span>
+<span class="fc" id="L177">                .append(&quot; by value.\n&quot;);</span>
+<span class="fc" id="L178">    }</span>
+
+    private static void aging(StringBuilder md, ReportDocument d) {
+<span class="fc" id="L181">        section(md, &quot;4. Breaks by type and age&quot;);</span>
+<span class="fc bfc" id="L182" title="All 2 branches covered.">        if (d.breaksByTypeAndAge().isEmpty()) {</span>
+<span class="fc" id="L183">            md.append(&quot;No open breaks.\n&quot;);</span>
+<span class="fc" id="L184">            return;</span>
+        }
+<span class="fc" id="L186">        md.append(&quot;Open breaks by age in business days.\n\n&quot;);</span>
+<span class="fc" id="L187">        md.append(&quot;| Type | 0-1 | 2-3 | 4-7 | 8-30 | &gt;30 | Total |\n&quot;);</span>
+<span class="fc" id="L188">        md.append(&quot;|---|---:|---:|---:|---:|---:|---:|\n&quot;);</span>
+<span class="fc bfc" id="L189" title="All 2 branches covered.">        for (ReportDocument.ReportAgingRow r : d.breaksByTypeAndAge()) {</span>
+<span class="fc" id="L190">            md.append(&quot;| `&quot;)</span>
+<span class="fc" id="L191">                    .append(r.type())</span>
+<span class="fc" id="L192">                    .append(&quot;` | &quot;)</span>
+<span class="fc" id="L193">                    .append(r.days0to1())</span>
+<span class="fc" id="L194">                    .append(&quot; | &quot;)</span>
+<span class="fc" id="L195">                    .append(r.days2to3())</span>
+<span class="fc" id="L196">                    .append(&quot; | &quot;)</span>
+<span class="fc" id="L197">                    .append(r.days4to7())</span>
+<span class="fc" id="L198">                    .append(&quot; | &quot;)</span>
+<span class="fc" id="L199">                    .append(r.days8to30())</span>
+<span class="fc" id="L200">                    .append(&quot; | &quot;)</span>
+<span class="fc" id="L201">                    .append(r.over30())</span>
+<span class="fc" id="L202">                    .append(&quot; | &quot;)</span>
+<span class="fc" id="L203">                    .append(r.total())</span>
+<span class="fc" id="L204">                    .append(&quot; |\n&quot;);</span>
+<span class="fc" id="L205">        }</span>
+<span class="fc" id="L206">    }</span>
+
+    private static void items(StringBuilder md, ReportDocument d) {
+<span class="fc" id="L209">        section(md, &quot;5. Reconciling items&quot;);</span>
+<span class="fc bfc" id="L210" title="All 2 branches covered.">        if (d.reconcilingItems().isEmpty()) {</span>
+<span class="fc" id="L211">            md.append(NONE).append('\n');</span>
+<span class="fc" id="L212">            return;</span>
+        }
+<span class="fc" id="L214">        md.append(&quot;| Kind | Reference | Amount | Expected by |\n&quot;);</span>
+<span class="fc" id="L215">        md.append(&quot;|---|---|---:|---|\n&quot;);</span>
+<span class="fc bfc" id="L216" title="All 2 branches covered.">        for (ReportDocument.ReportItem i : d.reconcilingItems()) {</span>
+<span class="fc" id="L217">            md.append(&quot;| &quot;)</span>
+<span class="fc" id="L218">                    .append(i.kind())</span>
+<span class="fc" id="L219">                    .append(&quot; | `&quot;)</span>
+<span class="fc" id="L220">                    .append(i.ref())</span>
+<span class="fc" id="L221">                    .append(&quot;` | &quot;)</span>
+<span class="fc" id="L222">                    .append(MinorUnits.usd(i.amountMinor()))</span>
+<span class="fc" id="L223">                    .append(&quot; | &quot;)</span>
+<span class="fc bfc" id="L224" title="All 2 branches covered.">                    .append(i.expectedBy() == null ? DASH : i.expectedBy().toString())</span>
+<span class="fc" id="L225">                    .append(&quot; |\n&quot;);</span>
+<span class="fc" id="L226">        }</span>
+<span class="fc" id="L227">    }</span>
+
+    private static void topBreaks(StringBuilder md, ReportDocument d) {
+<span class="fc" id="L230">        section(md, &quot;6. Top 10 open breaks&quot;);</span>
+<span class="fc bfc" id="L231" title="All 2 branches covered.">        if (d.topOpenBreaks().isEmpty()) {</span>
+<span class="fc" id="L232">            md.append(&quot;No open breaks.\n&quot;);</span>
+<span class="fc" id="L233">            return;</span>
+        }
+<span class="fc" id="L235">        md.append(&quot;| Break | Type | Severity | Status | Reference | Amount | Age (business days) | SLA due |\n&quot;);</span>
+<span class="fc" id="L236">        md.append(&quot;|---:|---|---|---|---|---:|---:|---|\n&quot;);</span>
+<span class="fc bfc" id="L237" title="All 2 branches covered.">        for (ReportDocument.ReportOpenBreak b : d.topOpenBreaks()) {</span>
+<span class="fc" id="L238">            md.append(&quot;| &quot;)</span>
+<span class="fc" id="L239">                    .append(b.id())</span>
+<span class="fc" id="L240">                    .append(&quot; | `&quot;)</span>
+<span class="fc" id="L241">                    .append(b.type())</span>
+<span class="fc" id="L242">                    .append(&quot;` | &quot;)</span>
+<span class="fc" id="L243">                    .append(b.severity())</span>
+<span class="fc" id="L244">                    .append(&quot; | &quot;)</span>
+<span class="fc" id="L245">                    .append(b.status())</span>
+<span class="fc" id="L246">                    .append(&quot; | &quot;)</span>
+<span class="fc bfc" id="L247" title="All 2 branches covered.">                    .append(b.ref() == null ? DASH : &quot;`&quot; + b.ref() + &quot;`&quot;)</span>
+<span class="fc" id="L248">                    .append(&quot; | &quot;)</span>
+<span class="fc" id="L249">                    .append(MinorUnits.usd(b.amountMinor()))</span>
+<span class="fc" id="L250">                    .append(&quot; | &quot;)</span>
+<span class="fc" id="L251">                    .append(b.ageBusinessDays())</span>
+<span class="fc" id="L252">                    .append(&quot; | &quot;)</span>
+<span class="fc" id="L253">                    .append(b.slaDueAt())</span>
+<span class="fc" id="L254">                    .append(&quot; |\n&quot;);</span>
+<span class="fc" id="L255">        }</span>
+<span class="fc" id="L256">    }</span>
+
+    private static void adjustments(StringBuilder md, ReportDocument d) {
+<span class="fc" id="L259">        section(md, &quot;7. Adjustments and write-offs&quot;);</span>
+<span class="fc bfc" id="L260" title="All 2 branches covered.">        if (d.adjustments().isEmpty()) {</span>
+<span class="fc" id="L261">            md.append(NONE).append('\n');</span>
+<span class="fc" id="L262">            return;</span>
+        }
+<span class="fc" id="L264">        md.append(&quot;| Break | Type | Resolution | Entry | Amount | Proposed by | Approved by |\n&quot;);</span>
+<span class="fc" id="L265">        md.append(&quot;|---:|---|---|---|---:|---|---|\n&quot;);</span>
+<span class="fc bfc" id="L266" title="All 2 branches covered.">        for (ReportDocument.ReportAdjustment a : d.adjustments()) {</span>
+<span class="fc" id="L267">            md.append(&quot;| &quot;)</span>
+<span class="fc" id="L268">                    .append(a.breakId())</span>
+<span class="fc" id="L269">                    .append(&quot; | `&quot;)</span>
+<span class="fc" id="L270">                    .append(a.type())</span>
+<span class="fc" id="L271">                    .append(&quot;` | &quot;)</span>
+<span class="fc" id="L272">                    .append(a.resolutionCode())</span>
+<span class="fc" id="L273">                    .append(&quot; | &quot;)</span>
+<span class="fc bfc" id="L274" title="All 2 branches covered.">                    .append(a.entryType() == null ? DASH : a.entryType().toString())</span>
+<span class="fc" id="L275">                    .append(&quot; | &quot;)</span>
+<span class="fc" id="L276">                    .append(MinorUnits.usd(a.amountMinor()))</span>
+<span class="fc" id="L277">                    .append(&quot; | &quot;)</span>
+<span class="fc" id="L278">                    .append(person(a.proposedBy(), a.proposedAt()))</span>
+<span class="fc" id="L279">                    .append(&quot; | &quot;)</span>
+<span class="fc" id="L280">                    .append(person(a.approvedBy(), a.approvedAt()))</span>
+<span class="fc" id="L281">                    .append(&quot; |\n&quot;);</span>
+<span class="fc" id="L282">        }</span>
+<span class="fc" id="L283">    }</span>
+
+    private static void invariants(StringBuilder md, ReportDocument d) {
+<span class="fc" id="L286">        section(md, &quot;8. Ledger invariants&quot;);</span>
+<span class="fc" id="L287">        md.append(&quot;| Code | Check | Status | Expected | Actual |\n&quot;);</span>
+<span class="fc" id="L288">        md.append(&quot;|---|---|---|---:|---:|\n&quot;);</span>
+<span class="fc bfc" id="L289" title="All 2 branches covered.">        for (InvariantResult r : d.invariants()) {</span>
+<span class="fc" id="L290">            boolean money = MONEY_INVARIANTS.contains(r.code());</span>
+<span class="fc" id="L291">            md.append(&quot;| &quot;)</span>
+<span class="fc" id="L292">                    .append(r.code().id())</span>
+<span class="fc" id="L293">                    .append(&quot; | &quot;)</span>
+<span class="fc" id="L294">                    .append(r.code().title())</span>
+<span class="fc" id="L295">                    .append(&quot; | &quot;)</span>
+<span class="fc" id="L296">                    .append(r.status())</span>
+<span class="fc" id="L297">                    .append(&quot; | &quot;)</span>
+<span class="fc" id="L298">                    .append(figure(r.expectedMinor(), money))</span>
+<span class="fc" id="L299">                    .append(&quot; | &quot;)</span>
+<span class="fc" id="L300">                    .append(figure(r.actualMinor(), money))</span>
+<span class="fc" id="L301">                    .append(&quot; |\n&quot;);</span>
+<span class="fc" id="L302">        }</span>
+<span class="fc" id="L303">    }</span>
+
+    private static void signOff(StringBuilder md, ReportDocument.ReportSignOff s) {
+<span class="fc" id="L306">        section(md, &quot;9. Sign-off&quot;);</span>
+<span class="fc" id="L307">        md.append(&quot;| Role | Who | When |\n&quot;);</span>
+<span class="fc" id="L308">        md.append(&quot;|---|---|---|\n&quot;);</span>
+<span class="fc" id="L309">        md.append(&quot;| Preparer | &quot;)</span>
+<span class="fc bfc" id="L310" title="All 2 branches covered.">                .append(s.preparedBy() == null ? DASH : s.preparedBy())</span>
+<span class="fc" id="L311">                .append(&quot; | &quot;)</span>
+<span class="fc bfc" id="L312" title="All 2 branches covered.">                .append(s.preparedAt() == null ? DASH : s.preparedAt().toString())</span>
+<span class="fc" id="L313">                .append(&quot; |\n&quot;);</span>
+<span class="fc" id="L314">        md.append(&quot;| Reviewer | &quot;)</span>
+<span class="fc bfc" id="L315" title="All 2 branches covered.">                .append(s.reviewedBy() == null ? DASH : s.reviewedBy())</span>
+<span class="fc" id="L316">                .append(&quot; | &quot;)</span>
+<span class="fc bfc" id="L317" title="All 2 branches covered.">                .append(s.reviewedAt() == null ? DASH : s.reviewedAt().toString())</span>
+<span class="fc" id="L318">                .append(&quot; |\n\n&quot;);</span>
+<span class="fc" id="L319">        md.append(</span>
+<span class="fc bfc" id="L320" title="All 2 branches covered.">                        s.reviewedBy() == null</span>
+<span class="fc" id="L321">                                ? &quot;Not reviewed yet: this report is rendered live and may change.&quot;</span>
+<span class="fc" id="L322">                                : &quot;Reviewed: this text is frozen. Its SHA-256 is returned in the X-Report-SHA256 header&quot;</span>
+                                        + &quot; and in the JSON report's sign-off.&quot;)
+<span class="fc" id="L324">                .append('\n');</span>
+<span class="fc" id="L325">    }</span>
+
+    private static String money(Long minor) {
+<span class="fc bfc" id="L328" title="All 2 branches covered.">        return minor == null ? DASH : MinorUnits.usd(minor);</span>
+    }
+
+    private static String figure(Long value, boolean money) {
+<span class="fc bfc" id="L332" title="All 2 branches covered.">        if (value == null) {</span>
+<span class="fc" id="L333">            return DASH;</span>
+        }
+<span class="fc bfc" id="L335" title="All 2 branches covered.">        return money ? MinorUnits.usd(value) : Long.toString(value);</span>
+    }
+
+    private static String person(String who, Instant at) {
+<span class="fc bfc" id="L339" title="All 2 branches covered.">        return who == null ? DASH : who + &quot; (&quot; + at + &quot;)&quot;;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

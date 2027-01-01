@@ -1,0 +1,156 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>MockPaySettlementCsv.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">ledgerline-api</a> &gt; <a href="index.source.html" class="el_package">com.specshield.ledgerline.domain.recon</a> &gt; <span class="el_source">MockPaySettlementCsv.java</span></div><h1>MockPaySettlementCsv.java</h1><pre class="source lang-java linenums">package com.specshield.ledgerline.domain.recon;
+
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+
+/**
+ * Writes and parses MockPay's synthetic settlement files (ADR 0007, D6a and D6b): the itemized CSV, modelled on Stripe's
+ * itemized payout reconciliation report, and the balance summary CSV. Deterministic: the same lines always give the
+ * same bytes. Instants are ISO-8601 UTC, amounts signed decimals with 2 places, currency {@code usd}.
+ */
+public final class MockPaySettlementCsv {
+
+    public static final String ITEMIZED_HEADER =
+            &quot;automatic_payout_id,automatic_payout_effective_at,balance_transaction_id,&quot;
+                    + &quot;created_utc,available_on_utc,reporting_category,payment_id,order_id,currency,gross,fee,net,description,&quot;
+                    + &quot;trace_id,related_payout_id&quot;;
+    public static final String BALANCE_HEADER = &quot;category,currency,description,net_amount&quot;;
+
+    private static final int ITEMIZED_COLUMNS = 15;
+    private static final String CURRENCY = &quot;usd&quot;;
+
+    private MockPaySettlementCsv() {}
+
+    public static String writeItemized(List&lt;SettlementLine&gt; lines) {
+<span class="fc" id="L29">        StringBuilder sb = new StringBuilder(ITEMIZED_HEADER).append('\n');</span>
+<span class="fc bfc" id="L30" title="All 2 branches covered.">        for (SettlementLine l : lines) {</span>
+<span class="fc" id="L31">            sb.append(Csv.row(</span>
+<span class="fc" id="L32">                    l.payoutId(),</span>
+<span class="fc bfc" id="L33" title="All 2 branches covered.">                    l.payoutEffectiveAt() == null ? null : l.payoutEffectiveAt().toString(),</span>
+<span class="fc" id="L34">                    l.balanceTransactionId(),</span>
+<span class="fc" id="L35">                    l.createdAt().toString(),</span>
+<span class="fc" id="L36">                    l.availableOn().toString(),</span>
+<span class="fc" id="L37">                    l.category().wire(),</span>
+<span class="fc" id="L38">                    l.paymentId(),</span>
+<span class="fc bfc" id="L39" title="All 2 branches covered.">                    l.orderId() == null ? null : l.orderId().toString(),</span>
+                    CURRENCY,
+<span class="fc" id="L41">                    MinorUnits.format(l.grossMinor()),</span>
+<span class="fc" id="L42">                    MinorUnits.format(l.feeMinor()),</span>
+<span class="fc" id="L43">                    MinorUnits.format(l.netMinor()),</span>
+<span class="fc" id="L44">                    l.description(),</span>
+<span class="fc" id="L45">                    l.traceId(),</span>
+<span class="fc" id="L46">                    l.relatedPayoutId()));</span>
+<span class="fc" id="L47">        }</span>
+<span class="fc" id="L48">        return sb.toString();</span>
+    }
+
+    public static String writeBalance(SettlementBalanceSummary summary, LocalDate start, LocalDate end) {
+<span class="fc" id="L52">        return BALANCE_HEADER</span>
+                + '\n'
+<span class="fc" id="L54">                + Csv.row(</span>
+                        &quot;starting_balance&quot;,
+                        CURRENCY,
+                        &quot;Starting balance (&quot; + start + &quot;)&quot;,
+<span class="fc" id="L58">                        MinorUnits.format(summary.startingMinor()))</span>
+<span class="fc" id="L59">                + Csv.row(&quot;activity&quot;, CURRENCY, &quot;Activity&quot;, MinorUnits.format(summary.activityMinor()))</span>
+<span class="fc" id="L60">                + Csv.row(&quot;payouts&quot;, CURRENCY, &quot;Total payouts&quot;, MinorUnits.format(summary.payoutsMinor()))</span>
+<span class="fc" id="L61">                + Csv.row(</span>
+                        &quot;ending_balance&quot;,
+                        CURRENCY,
+                        &quot;Ending balance (&quot; + end + &quot;)&quot;,
+<span class="fc" id="L65">                        MinorUnits.format(summary.endingMinor()));</span>
+    }
+
+    /** @throws SettlementFormatException naming the file and line of the first problem */
+    public static SettlementFile parse(
+            String processorAccountId, LocalDate businessDate, String fileName, String itemized, String balance) {
+<span class="fc" id="L71">        return new SettlementFile(</span>
+                processorAccountId,
+                businessDate,
+                fileName,
+<span class="fc" id="L75">                parseItemized(fileName, itemized),</span>
+<span class="fc" id="L76">                parseBalance(fileName, balance));</span>
+    }
+
+    private static List&lt;SettlementLine&gt; parseItemized(String fileName, String content) {
+<span class="fc" id="L80">        List&lt;String&gt; rows = Csv.lines(content);</span>
+<span class="fc bfc" id="L81" title="All 4 branches covered.">        if (rows.isEmpty() || !rows.getFirst().equals(ITEMIZED_HEADER)) {</span>
+<span class="fc" id="L82">            throw new SettlementFormatException(fileName + &quot; line 1: unknown header&quot;);</span>
+        }
+<span class="fc" id="L84">        List&lt;SettlementLine&gt; lines = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L85" title="All 2 branches covered.">        for (int i = 1; i &lt; rows.size(); i++) {</span>
+<span class="fc" id="L86">            int lineNo = i + 1;</span>
+            try {
+<span class="fc" id="L88">                List&lt;String&gt; f = Csv.split(rows.get(i));</span>
+<span class="fc bfc" id="L89" title="All 2 branches covered.">                if (f.size() != ITEMIZED_COLUMNS) {</span>
+<span class="fc" id="L90">                    throw new IllegalArgumentException(&quot;expected &quot; + ITEMIZED_COLUMNS + &quot; columns, found &quot; + f.size());</span>
+                }
+<span class="fc bfc" id="L92" title="All 2 branches covered.">                if (!CURRENCY.equalsIgnoreCase(f.get(8))) {</span>
+<span class="fc" id="L93">                    throw new IllegalArgumentException(&quot;currency must be usd, was &quot; + f.get(8));</span>
+                }
+<span class="fc" id="L95">                lines.add(new SettlementLine(</span>
+                        null,
+                        i,
+<span class="fc" id="L98">                        f.get(2),</span>
+<span class="fc" id="L99">                        Csv.emptyToNull(f.get(0)),</span>
+<span class="fc bfc" id="L100" title="All 2 branches covered.">                        f.get(1).isEmpty() ? null : Instant.parse(f.get(1)),</span>
+<span class="fc" id="L101">                        ReportingCategory.fromWire(f.get(5)),</span>
+<span class="fc" id="L102">                        Csv.emptyToNull(f.get(6)),</span>
+<span class="fc bfc" id="L103" title="All 2 branches covered.">                        f.get(7).isEmpty() ? null : UUID.fromString(f.get(7)),</span>
+<span class="fc" id="L104">                        MinorUnits.parse(f.get(9)),</span>
+<span class="fc" id="L105">                        MinorUnits.parse(f.get(10)),</span>
+<span class="fc" id="L106">                        MinorUnits.parse(f.get(11)),</span>
+<span class="fc" id="L107">                        Instant.parse(f.get(3)),</span>
+<span class="fc" id="L108">                        LocalDate.parse(f.get(4)),</span>
+<span class="fc" id="L109">                        f.get(12),</span>
+<span class="fc" id="L110">                        Csv.emptyToNull(f.get(13)),</span>
+<span class="fc" id="L111">                        Csv.emptyToNull(f.get(14))));</span>
+<span class="fc" id="L112">            } catch (IllegalArgumentException | ArithmeticException | DateTimeParseException e) {</span>
+<span class="fc" id="L113">                throw new SettlementFormatException(fileName + &quot; line &quot; + lineNo + &quot;: &quot; + e.getMessage());</span>
+<span class="fc" id="L114">            }</span>
+        }
+<span class="fc" id="L116">        return lines;</span>
+    }
+
+    private static SettlementBalanceSummary parseBalance(String fileName, String content) {
+<span class="fc" id="L120">        String name = &quot;balance summary for &quot; + fileName;</span>
+<span class="fc" id="L121">        List&lt;String&gt; rows = Csv.lines(content);</span>
+<span class="fc bfc" id="L122" title="All 4 branches covered.">        if (rows.isEmpty() || !rows.getFirst().equals(BALANCE_HEADER)) {</span>
+<span class="fc" id="L123">            throw new SettlementFormatException(name + &quot; line 1: unknown header&quot;);</span>
+        }
+<span class="fc" id="L125">        List&lt;String&gt; expected = List.of(&quot;starting_balance&quot;, &quot;activity&quot;, &quot;payouts&quot;, &quot;ending_balance&quot;);</span>
+<span class="fc bfc" id="L126" title="All 2 branches covered.">        if (rows.size() != expected.size() + 1) {</span>
+<span class="fc" id="L127">            throw new SettlementFormatException(</span>
+<span class="fc" id="L128">                    name + &quot;: expected &quot; + expected.size() + &quot; rows, found &quot; + (rows.size() - 1));</span>
+        }
+<span class="fc" id="L130">        long[] amounts = new long[expected.size()];</span>
+<span class="fc bfc" id="L131" title="All 2 branches covered.">        for (int i = 0; i &lt; expected.size(); i++) {</span>
+<span class="fc" id="L132">            int lineNo = i + 2;</span>
+            try {
+<span class="fc" id="L134">                List&lt;String&gt; f = Csv.split(rows.get(i + 1));</span>
+<span class="fc bfc" id="L135" title="All 2 branches covered.">                if (f.size() != 4) {</span>
+<span class="fc" id="L136">                    throw new IllegalArgumentException(&quot;expected 4 columns, found &quot; + f.size());</span>
+                }
+<span class="fc bfc" id="L138" title="All 2 branches covered.">                if (!f.get(0).equals(expected.get(i))) {</span>
+<span class="fc" id="L139">                    throw new IllegalArgumentException(&quot;expected category &quot; + expected.get(i) + &quot;, found &quot; + f.get(0));</span>
+                }
+<span class="fc bfc" id="L141" title="All 2 branches covered.">                if (!CURRENCY.equalsIgnoreCase(f.get(1))) {</span>
+<span class="fc" id="L142">                    throw new IllegalArgumentException(&quot;currency must be usd, was &quot; + f.get(1));</span>
+                }
+<span class="fc" id="L144">                amounts[i] = MinorUnits.parse(f.get(3));</span>
+<span class="fc" id="L145">            } catch (IllegalArgumentException | ArithmeticException e) {</span>
+<span class="fc" id="L146">                throw new SettlementFormatException(name + &quot; line &quot; + lineNo + &quot;: &quot; + e.getMessage());</span>
+<span class="fc" id="L147">            }</span>
+        }
+        try {
+<span class="fc" id="L150">            return new SettlementBalanceSummary(amounts[0], amounts[1], amounts[2], amounts[3]);</span>
+<span class="fc" id="L151">        } catch (IllegalArgumentException e) {</span>
+<span class="fc" id="L152">            throw new SettlementFormatException(name + &quot; lines 2-5: balance identity broken: &quot; + e.getMessage());</span>
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

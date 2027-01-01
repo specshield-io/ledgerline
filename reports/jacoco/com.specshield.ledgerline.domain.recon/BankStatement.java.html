@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>BankStatement.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">ledgerline-api</a> &gt; <a href="index.source.html" class="el_package">com.specshield.ledgerline.domain.recon</a> &gt; <span class="el_source">BankStatement.java</span></div><h1>BankStatement.java</h1><pre class="source lang-java linenums">package com.specshield.ledgerline.domain.recon;
+
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.util.List;
+import java.util.Objects;
+
+/**
+ * A synthetic bank statement for one account and day (ADR 0007, D6c and D6d). Balances are signed cents. The file
+ * header fields ({@code senderId} to {@code fileId}) and the group fields are null for a CSV statement.
+ */
+public record BankStatement(
+        BankFormat format,
+        String senderId,
+        String receiverId,
+        LocalDate creationDate,
+        LocalTime creationTime,
+        String fileId,
+        String accountRef,
+        LocalDate asOfDate,
+        Integer groupStatus,
+        Integer asOfModifier,
+        long openingLedgerMinor,
+        long closingLedgerMinor,
+        List&lt;BankStatementLine&gt; lines) {
+
+<span class="fc" id="L27">    public BankStatement {</span>
+<span class="fc" id="L28">        Objects.requireNonNull(format, &quot;format&quot;);</span>
+<span class="fc" id="L29">        Objects.requireNonNull(accountRef, &quot;accountRef&quot;);</span>
+<span class="fc" id="L30">        Objects.requireNonNull(asOfDate, &quot;asOfDate&quot;);</span>
+<span class="fc" id="L31">        lines = List.copyOf(lines);</span>
+<span class="fc" id="L32">        long expected = Math.subtractExact(Math.addExact(openingLedgerMinor, creditsMinor(lines)), debitsMinor(lines));</span>
+<span class="fc bfc" id="L33" title="All 2 branches covered.">        if (expected != closingLedgerMinor) {</span>
+<span class="fc" id="L34">            throw new IllegalArgumentException(&quot;opening &quot; + openingLedgerMinor + &quot; + credits - debits = &quot; + expected</span>
+                    + &quot;, but closing is &quot; + closingLedgerMinor);
+        }
+<span class="fc" id="L37">    }</span>
+
+    public long creditsMinor() {
+<span class="fc" id="L40">        return creditsMinor(lines);</span>
+    }
+
+    public long debitsMinor() {
+<span class="fc" id="L44">        return debitsMinor(lines);</span>
+    }
+
+    public long creditCount() {
+<span class="fc bfc" id="L48" title="All 2 branches covered.">        return lines.stream().filter(l -&gt; l.direction() == Direction.CREDIT).count();</span>
+    }
+
+    public long debitCount() {
+<span class="fc bfc" id="L52" title="All 2 branches covered.">        return lines.stream().filter(l -&gt; l.direction() == Direction.DEBIT).count();</span>
+    }
+
+    static long creditsMinor(List&lt;BankStatementLine&gt; lines) {
+<span class="fc" id="L56">        return sum(lines, Direction.CREDIT);</span>
+    }
+
+    static long debitsMinor(List&lt;BankStatementLine&gt; lines) {
+<span class="fc" id="L60">        return sum(lines, Direction.DEBIT);</span>
+    }
+
+    private static long sum(List&lt;BankStatementLine&gt; lines, Direction direction) {
+<span class="fc" id="L64">        long total = 0;</span>
+<span class="fc bfc" id="L65" title="All 2 branches covered.">        for (BankStatementLine line : lines) {</span>
+<span class="fc bfc" id="L66" title="All 2 branches covered.">            if (line.direction() == direction) {</span>
+<span class="fc" id="L67">                total = Math.addExact(total, line.amountMinor());</span>
+            }
+<span class="fc" id="L69">        }</span>
+<span class="fc" id="L70">        return total;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

@@ -1,0 +1,328 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>BreakQueueService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">ledgerline-api</a> &gt; <a href="index.source.html" class="el_package">com.specshield.ledgerline.application</a> &gt; <span class="el_source">BreakQueueService.java</span></div><h1>BreakQueueService.java</h1><pre class="source lang-java linenums">package com.specshield.ledgerline.application;
+
+import com.specshield.ledgerline.application.BreakStore.BreakFilter;
+import com.specshield.ledgerline.application.BreakStore.Proposal;
+import com.specshield.ledgerline.application.BreakStore.StoredBreak;
+import com.specshield.ledgerline.application.ReconRunStore.ReconRun;
+import com.specshield.ledgerline.domain.Money;
+import com.specshield.ledgerline.domain.OrderStore;
+import com.specshield.ledgerline.domain.ledger.AccountCode;
+import com.specshield.ledgerline.domain.ledger.EntrySource;
+import com.specshield.ledgerline.domain.ledger.JournalEntry;
+import com.specshield.ledgerline.domain.ledger.PostingRules;
+import com.specshield.ledgerline.domain.recon.BankStatementLine;
+import com.specshield.ledgerline.domain.recon.BreakLayer;
+import com.specshield.ledgerline.domain.recon.BreakLifecycle;
+import com.specshield.ledgerline.domain.recon.BreakStatus;
+import com.specshield.ledgerline.domain.recon.BreakTransitionException;
+import com.specshield.ledgerline.domain.recon.BreakType;
+import com.specshield.ledgerline.domain.recon.LifecycleDecision;
+import com.specshield.ledgerline.domain.recon.MatchCandidate;
+import com.specshield.ledgerline.domain.recon.MatchResult;
+import com.specshield.ledgerline.domain.recon.MatchRule;
+import com.specshield.ledgerline.domain.recon.OwnerTeam;
+import com.specshield.ledgerline.domain.recon.ResolutionCode;
+import com.specshield.ledgerline.domain.recon.SettlementLine;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * Operator work on reconciliation breaks (ADR 0007, D10): assign, propose a resolution, approve (four eyes) or reject.
+ * Each call is one transaction that checks the break's optimistic {@code version}, applies {@link BreakLifecycle},
+ * writes one break event and one audit row ({@code RECON_BREAK_*}, actor {@code operator:&lt;username&gt;}), and, when the
+ * break resolves, books its correction through {@link LedgerService} (source {@code RECON_BREAK}) and re-proves the
+ * run's L3.
+ */
+@Service
+public class BreakQueueService {
+
+    public static final String SOURCE_RECON_BREAK = &quot;RECON_BREAK&quot;;
+    static final String SOURCE_BANK_LINE = &quot;BANK_LINE&quot;;
+    static final String MATCH_REMAINING = &quot;MATCH_REMAINING_CANDIDATE&quot;;
+
+    private final BreakStore breaks;
+    private final ReconRunStore runs;
+    private final SettlementStore settlements;
+    private final BankStatementStore statements;
+    private final OrderStore orders;
+    private final LedgerService ledger;
+    private final ReconRunService recon;
+    private final ReconAudit audit;
+    private final ReconProperties properties;
+    private final Clock clock;
+
+    public BreakQueueService(
+            BreakStore breaks,
+            ReconRunStore runs,
+            SettlementStore settlements,
+            BankStatementStore statements,
+            OrderStore orders,
+            LedgerService ledger,
+            ReconRunService recon,
+            ReconAudit audit,
+            ReconProperties properties,
+<span class="fc" id="L71">            Clock clock) {</span>
+<span class="fc" id="L72">        this.breaks = breaks;</span>
+<span class="fc" id="L73">        this.runs = runs;</span>
+<span class="fc" id="L74">        this.settlements = settlements;</span>
+<span class="fc" id="L75">        this.statements = statements;</span>
+<span class="fc" id="L76">        this.orders = orders;</span>
+<span class="fc" id="L77">        this.ledger = ledger;</span>
+<span class="fc" id="L78">        this.recon = recon;</span>
+<span class="fc" id="L79">        this.audit = audit;</span>
+<span class="fc" id="L80">        this.properties = properties;</span>
+<span class="fc" id="L81">        this.clock = clock;</span>
+<span class="fc" id="L82">    }</span>
+
+    /** Routes an OPEN break to a team and starts the investigation. */
+    @Transactional
+    public void assign(long breakId, long version, OwnerTeam team, String note, String actor) {
+<span class="fc" id="L87">        StoredBreak b = current(breakId, version);</span>
+<span class="fc" id="L88">        LifecycleDecision d = BreakLifecycle.assign(b.status());</span>
+<span class="fc" id="L89">        Instant now = clock.instant();</span>
+<span class="fc" id="L90">        changed(breaks.assign(breakId, version, b.status(), d.next(), team, actor, note, now));</span>
+<span class="fc" id="L91">        audited(&quot;RECON_BREAK_ASSIGNED&quot;, b, d.next(), null, note, actor);</span>
+<span class="fc" id="L92">    }</span>
+
+    /**
+     * Records a resolution. One that needs no approval (neither an adjustment nor a write-off, and below the
+     * threshold) is applied at once.
+     *
+     * @param candidateRef the bank line id a MATCHED_MANUALLY proposal picks
+     */
+    @Transactional
+    public void propose(
+            long breakId, long version, ResolutionCode code, String note, String candidateRef, String actor) {
+<span class="fc" id="L103">        StoredBreak b = current(breakId, version);</span>
+<span class="fc" id="L104">        LifecycleDecision d = BreakLifecycle.propose(</span>
+<span class="fc" id="L105">                b.type(),</span>
+<span class="fc" id="L106">                b.status(),</span>
+                code,
+<span class="fc" id="L108">                b.amountMinor(),</span>
+<span class="fc" id="L109">                properties.approvalThresholdMinor(),</span>
+<span class="fc" id="L110">                b.ledgerEffects(),</span>
+                candidateRef);
+<span class="fc bfc" id="L112" title="All 2 branches covered.">        if (ResolutionCode.MATCHED_MANUALLY == code) {</span>
+<span class="fc" id="L113">            candidate(b, candidateRef);</span>
+        }
+<span class="fc" id="L115">        Instant now = clock.instant();</span>
+<span class="fc bfc" id="L116" title="All 2 branches covered.">        UUID entry = d.requiresApproval() ? null : apply(b, code, candidateRef, actor, now);</span>
+<span class="fc" id="L117">        changed(breaks.propose(breakId, version, b.status(), d.next(), code, note, candidateRef, actor, now, entry));</span>
+<span class="fc" id="L118">        audited(&quot;RECON_BREAK_PROPOSED&quot;, b, d.next(), code, note, actor);</span>
+<span class="fc bfc" id="L119" title="All 2 branches covered.">        if (!d.requiresApproval()) {</span>
+<span class="fc" id="L120">            recon.refreshL3(b.runId());</span>
+        }
+<span class="fc" id="L122">    }</span>
+
+    /** A second person approves the pending resolution, which is then applied. */
+    @Transactional
+    public void approve(long breakId, long version, String note, String actor) {
+<span class="fc" id="L127">        StoredBreak b = current(breakId, version);</span>
+<span class="fc" id="L128">        Proposal proposal = breaks.findProposal(breakId).orElseThrow();</span>
+<span class="fc" id="L129">        LifecycleDecision d = BreakLifecycle.approve(b.status(), proposal.code(), proposal.proposedBy(), actor);</span>
+<span class="fc" id="L130">        Instant now = clock.instant();</span>
+<span class="fc" id="L131">        UUID entry = apply(b, proposal.code(), proposal.candidateRef(), actor, now);</span>
+<span class="fc" id="L132">        changed(breaks.approve(breakId, version, d.next(), actor, note, now, entry));</span>
+<span class="fc" id="L133">        audited(&quot;RECON_BREAK_APPROVED&quot;, b, d.next(), proposal.code(), note, actor);</span>
+<span class="fc" id="L134">        recon.refreshL3(b.runId());</span>
+<span class="fc" id="L135">    }</span>
+
+    /** Sends the pending resolution back for more investigation. */
+    @Transactional
+    public void reject(long breakId, long version, String note, String actor) {
+<span class="fc" id="L140">        StoredBreak b = current(breakId, version);</span>
+<span class="fc" id="L141">        Proposal proposal = breaks.findProposal(breakId).orElseThrow();</span>
+<span class="fc" id="L142">        LifecycleDecision d = BreakLifecycle.reject(b.status(), note);</span>
+<span class="fc" id="L143">        changed(breaks.reject(breakId, version, actor, note, clock.instant()));</span>
+<span class="fc" id="L144">        audited(&quot;RECON_BREAK_REJECTED&quot;, b, d.next(), proposal.code(), note, actor);</span>
+<span class="fc" id="L145">    }</span>
+
+    // ---- applying a resolution ---------------------------------------------------------------------------------
+
+    /** Books what the resolution means for the ledger and returns the entry, or null when nothing is booked. */
+    UUID apply(StoredBreak b, ResolutionCode code, String candidateRef, String actor, Instant now) {
+<span class="fc bfc" id="L151" title="All 4 branches covered.">        return switch (code) {</span>
+<span class="fc" id="L152">            case BOOKED_ADJUSTMENT -&gt; post(adjustment(b, now), actor);</span>
+<span class="fc" id="L153">            case WRITE_OFF -&gt; post(writeOff(b, now), actor);</span>
+<span class="fc" id="L154">            case MATCHED_MANUALLY -&gt; matchManually(b, candidateRef, actor, now);</span>
+<span class="fc" id="L155">            case PSP_ERROR_CLAIMED, BANK_ERROR_CLAIMED, DUPLICATE_IGNORED, MATCHED_LATE -&gt; null;</span>
+        };
+    }
+
+    private UUID post(JournalEntry entry, String actor) {
+<span class="fc" id="L160">        return ledger.post(entry, actor).entryId();</span>
+    }
+
+    private EntrySource source(StoredBreak b, ResolutionCode code, Instant at) {
+<span class="fc" id="L164">        return new EntrySource(ledger.newEntryId(), SOURCE_RECON_BREAK, b.id() + &quot;:&quot; + code, account(b), at);</span>
+    }
+
+    private String account(StoredBreak b) {
+<span class="fc" id="L168">        return runs.findRun(b.runId()).map(ReconRun::processorAccountId).orElseThrow();</span>
+    }
+
+    private JournalEntry adjustment(StoredBreak b, Instant now) {
+<span class="fc" id="L172">        EntrySource source = source(b, ResolutionCode.BOOKED_ADJUSTMENT, now);</span>
+<span class="fc bfc" id="L173" title="All 7 branches covered.">        return switch (b.type()) {</span>
+            case MISSING_IN_LEDGER -&gt; {
+<span class="fc" id="L175">                SettlementLine line = line(b);</span>
+<span class="fc" id="L176">                yield PostingRules.capture(</span>
+                        source,
+<span class="fc" id="L178">                        knownOrder(line),</span>
+<span class="fc" id="L179">                        line.paymentId(),</span>
+<span class="fc" id="L180">                        Money.usd(line.grossMinor()),</span>
+<span class="fc" id="L181">                        Money.usd(line.feeMinor()));</span>
+            }
+            case FEE_MISMATCH -&gt; {
+<span class="fc" id="L184">                long delta = Math.subtractExact(b.actualMinor(), b.expectedMinor());</span>
+<span class="fc" id="L185">                yield PostingRules.feeAdjustment(source, b.orderId(), b.paymentId(), delta);</span>
+            }
+            case REFUND_NOT_BOOKED -&gt; {
+<span class="fc" id="L188">                SettlementLine line = line(b);</span>
+<span class="fc" id="L189">                yield PostingRules.refund(</span>
+<span class="fc" id="L190">                        source, knownOrder(line), line.paymentId(), Money.usd(Math.absExact(line.grossMinor())));</span>
+            }
+            case DISPUTE_NOT_BOOKED -&gt; {
+<span class="fc" id="L193">                SettlementLine line = line(b);</span>
+<span class="fc" id="L194">                yield PostingRules.dispute(</span>
+                        source,
+<span class="fc" id="L196">                        knownOrder(line),</span>
+<span class="fc" id="L197">                        line.paymentId(),</span>
+<span class="fc" id="L198">                        Money.usd(Math.absExact(line.grossMinor())),</span>
+<span class="fc" id="L199">                        Money.usd(line.feeMinor()));</span>
+            }
+            case PAYOUT_REVERSAL_NOT_BOOKED -&gt; {
+<span class="fc" id="L202">                SettlementLine line = line(b);</span>
+<span class="fc" id="L203">                yield PostingRules.payoutReversal(source, line.relatedPayoutId(), Money.usd(line.grossMinor()));</span>
+            }
+            case UNEXPECTED_BANK_DEBIT -&gt;
+<span class="fc" id="L206">                PostingRules.bankFee(source, Money.usd(bankLine(b).amountMinor()));</span>
+<span class="fc" id="L207">            default -&gt; throw new BreakTransitionException(&quot;no adjustment is defined for &quot; + b.type());</span>
+        };
+    }
+
+    private JournalEntry writeOff(StoredBreak b, Instant now) {
+<span class="fc" id="L212">        Map.Entry&lt;String, Long&gt; effect = b.ledgerEffects().entrySet().iterator().next();</span>
+<span class="fc" id="L213">        return PostingRules.writeOff(</span>
+<span class="fc" id="L214">                source(b, ResolutionCode.WRITE_OFF, now), AccountCode.fromCode(effect.getKey()), effect.getValue());</span>
+    }
+
+    /**
+     * Deposits the payout from the picked bank line, records the MANUAL match, and takes that line out of the other
+     * open AMBIGUOUS_MATCH breaks of the run; one left with a single candidate is told to match it.
+     */
+    private UUID matchManually(StoredBreak b, String candidateRef, String actor, Instant now) {
+<span class="fc" id="L222">        MatchCandidate picked = candidate(b, candidateRef);</span>
+<span class="fc" id="L223">        long bankLineId = Long.parseLong(picked.ref());</span>
+<span class="fc" id="L224">        BankStatementLine line = statements</span>
+<span class="fc" id="L225">                .findLine(bankLineId)</span>
+<span class="fc" id="L226">                .orElseThrow(() -&gt; new BreakTransitionException(&quot;bank line &quot; + bankLineId + &quot; not found&quot;));</span>
+<span class="fc" id="L227">        UUID entry = post(</span>
+<span class="fc" id="L228">                PostingRules.bankDeposit(</span>
+                        new EntrySource(
+<span class="fc" id="L230">                                ledger.newEntryId(),</span>
+                                SOURCE_BANK_LINE,
+<span class="fc" id="L232">                                String.valueOf(bankLineId),</span>
+<span class="fc" id="L233">                                account(b),</span>
+<span class="fc" id="L234">                                line.valueDate().atStartOfDay(ZoneOffset.UTC).toInstant()),</span>
+<span class="fc" id="L235">                        b.payoutId(),</span>
+<span class="fc" id="L236">                        Money.usd(line.amountMinor())),</span>
+                actor);
+<span class="fc" id="L238">        runs.insertMatches(</span>
+<span class="fc" id="L239">                b.runId(),</span>
+<span class="fc" id="L240">                List.of(new MatchResult(</span>
+                        BreakLayer.L2,
+                        MatchRule.MANUAL,
+                        null,
+                        null,
+<span class="fc" id="L245">                        b.payoutId(),</span>
+<span class="fc" id="L246">                        bankLineId,</span>
+<span class="fc" id="L247">                        line.amountMinor(),</span>
+<span class="fc" id="L248">                        picked.score(),</span>
+<span class="fc" id="L249">                        Map.of(&quot;candidate&quot;, picked.ref(), &quot;breakId&quot;, b.id()))),</span>
+                actor,
+                now);
+        for (StoredBreak sibling :
+<span class="fc bfc" id="L253" title="All 2 branches covered.">                breaks.findByRun(b.runId(), new BreakFilter(null, BreakType.AMBIGUOUS_MATCH, null))) {</span>
+<span class="fc bfc" id="L254" title="All 4 branches covered.">            if (sibling.id() == b.id() || !sibling.status().isOpen()) {</span>
+<span class="fc" id="L255">                continue;</span>
+            }
+<span class="fc" id="L257">            List&lt;MatchCandidate&gt; left = sibling.candidates().stream()</span>
+<span class="fc bfc" id="L258" title="All 2 branches covered.">                    .filter(c -&gt; !c.ref().equals(picked.ref()))</span>
+<span class="fc" id="L259">                    .toList();</span>
+<span class="fc bfc" id="L260" title="All 2 branches covered.">            if (left.size() != sibling.candidates().size()) {</span>
+<span class="fc" id="L261">                breaks.replaceCandidates(</span>
+<span class="fc bfc" id="L262" title="All 2 branches covered.">                        sibling.id(), left, left.size() == 1 ? MATCH_REMAINING : sibling.suggestedAction());</span>
+            }
+<span class="fc" id="L264">        }</span>
+<span class="fc" id="L265">        return entry;</span>
+    }
+
+    private static MatchCandidate candidate(StoredBreak b, String candidateRef) {
+<span class="fc" id="L269">        return b.candidates().stream()</span>
+<span class="fc" id="L270">                .filter(c -&gt; c.ref().equals(candidateRef))</span>
+<span class="fc" id="L271">                .findFirst()</span>
+<span class="fc" id="L272">                .orElseThrow(() -&gt; new BreakTransitionException(</span>
+<span class="fc" id="L273">                        &quot;candidate &quot; + candidateRef + &quot; is not one of break &quot; + b.id() + &quot;'s candidates&quot;));</span>
+    }
+
+    private SettlementLine line(StoredBreak b) {
+<span class="fc bfc" id="L277" title="All 2 branches covered.">        if (b.settlementLineId() == null) {</span>
+<span class="fc" id="L278">            throw new BreakTransitionException(&quot;break &quot; + b.id() + &quot; has no settlement line to book from&quot;);</span>
+        }
+<span class="fc" id="L280">        return settlements.findLine(b.settlementLineId()).orElseThrow();</span>
+    }
+
+    private BankStatementLine bankLine(StoredBreak b) {
+<span class="fc bfc" id="L284" title="All 2 branches covered.">        if (b.bankLineId() == null) {</span>
+<span class="fc" id="L285">            throw new BreakTransitionException(&quot;break &quot; + b.id() + &quot; has no bank line to book from&quot;);</span>
+        }
+<span class="fc" id="L287">        return statements.findLine(b.bankLineId()).orElseThrow();</span>
+    }
+
+    /** The line's order when Ledgerline knows it; processor data can name orders it never saw. */
+    private UUID knownOrder(SettlementLine line) {
+<span class="pc bpc" id="L292" title="1 of 4 branches missed.">        return line.orderId() != null &amp;&amp; orders.findById(line.orderId()).isPresent() ? line.orderId() : null;</span>
+    }
+
+    // ---- shared --------------------------------------------------------------------------------------------------
+
+    private StoredBreak current(long breakId, long version) {
+<span class="fc" id="L298">        StoredBreak b = breaks.findById(breakId).orElseThrow(() -&gt; new ReconBreakNotFoundException(breakId));</span>
+<span class="fc bfc" id="L299" title="All 2 branches covered.">        if (b.version() != version) {</span>
+<span class="fc" id="L300">            throw stale(breakId, version, b.version());</span>
+        }
+<span class="fc" id="L302">        return b;</span>
+    }
+
+    private static BreakTransitionException stale(long breakId, long given, long actual) {
+<span class="fc" id="L306">        return new BreakTransitionException(</span>
+                &quot;break &quot; + breakId + &quot; has changed: version &quot; + given + &quot; is stale, the current version is &quot; + actual);
+    }
+
+    private static void changed(boolean updated) {
+<span class="fc bfc" id="L311" title="All 2 branches covered.">        if (!updated) {</span>
+<span class="fc" id="L312">            throw new BreakTransitionException(&quot;the break changed while this request was handled; reload it&quot;);</span>
+        }
+<span class="fc" id="L314">    }</span>
+
+    private void audited(String kind, StoredBreak b, BreakStatus to, ResolutionCode code, String note, String actor) {
+<span class="fc" id="L317">        Map&lt;String, Object&gt; detail = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L318">        detail.put(&quot;breakId&quot;, b.id());</span>
+<span class="fc" id="L319">        detail.put(&quot;runId&quot;, b.runId().toString());</span>
+<span class="fc" id="L320">        detail.put(&quot;breakType&quot;, b.type().name());</span>
+<span class="fc" id="L321">        detail.put(&quot;from&quot;, b.status().name());</span>
+<span class="fc" id="L322">        detail.put(&quot;to&quot;, to.name());</span>
+<span class="fc bfc" id="L323" title="All 2 branches covered.">        detail.put(&quot;code&quot;, code == null ? null : code.name());</span>
+<span class="fc" id="L324">        detail.put(&quot;note&quot;, note);</span>
+<span class="fc" id="L325">        audit.append(kind, actor, detail);</span>
+<span class="fc" id="L326">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

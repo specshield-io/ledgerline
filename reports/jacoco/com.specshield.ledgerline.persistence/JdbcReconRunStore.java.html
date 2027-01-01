@@ -1,0 +1,615 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>JdbcReconRunStore.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">ledgerline-api</a> &gt; <a href="index.source.html" class="el_package">com.specshield.ledgerline.persistence</a> &gt; <span class="el_source">JdbcReconRunStore.java</span></div><h1>JdbcReconRunStore.java</h1><pre class="source lang-java linenums">package com.specshield.ledgerline.persistence;
+
+import com.specshield.ledgerline.application.BreakStore;
+import com.specshield.ledgerline.application.ReconRunStore;
+import com.specshield.ledgerline.domain.recon.BreakDraft;
+import com.specshield.ledgerline.domain.recon.BreakLayer;
+import com.specshield.ledgerline.domain.recon.BreakStatus;
+import com.specshield.ledgerline.domain.recon.BreakType;
+import com.specshield.ledgerline.domain.recon.MatchCandidate;
+import com.specshield.ledgerline.domain.recon.MatchResult;
+import com.specshield.ledgerline.domain.recon.MatchRule;
+import com.specshield.ledgerline.domain.recon.OwnerTeam;
+import com.specshield.ledgerline.domain.recon.ResolutionCode;
+import com.specshield.ledgerline.domain.recon.RuleAttempt;
+import com.specshield.ledgerline.domain.recon.Severity;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Timestamp;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.TreeMap;
+import java.util.UUID;
+import java.util.stream.Collectors;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Repository;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * Reconciliation runs, matches, breaks and break events (V9) with plain SQL. JSON columns are written with the
+ * application's {@link JsonMapper} and cast to jsonb.
+ */
+@Repository
+public class JdbcReconRunStore implements ReconRunStore, BreakStore {
+
+<span class="fc" id="L41">    private static final TypeReference&lt;Map&lt;String, Long&gt;&gt; LONG_MAP = new TypeReference&lt;&gt;() {};</span>
+<span class="fc" id="L42">    private static final TypeReference&lt;Map&lt;String, Object&gt;&gt; OBJECT_MAP = new TypeReference&lt;&gt;() {};</span>
+<span class="fc" id="L43">    private static final TypeReference&lt;List&lt;MatchCandidate&gt;&gt; CANDIDATES = new TypeReference&lt;&gt;() {};</span>
+<span class="fc" id="L44">    private static final TypeReference&lt;List&lt;RuleAttempt&gt;&gt; ATTEMPTS = new TypeReference&lt;&gt;() {};</span>
+
+<span class="fc" id="L46">    private static final String OPEN_STATUSES = Arrays.stream(BreakStatus.values())</span>
+<span class="fc" id="L47">            .filter(BreakStatus::isOpen)</span>
+<span class="fc" id="L48">            .map(s -&gt; &quot;'&quot; + s.name() + &quot;'&quot;)</span>
+<span class="fc" id="L49">            .collect(Collectors.joining(&quot;, &quot;));</span>
+<span class="fc" id="L50">    private static final String CLAIM_CODES = Arrays.stream(ResolutionCode.values())</span>
+<span class="fc" id="L51">            .filter(ResolutionCode::isClaim)</span>
+<span class="fc" id="L52">            .map(c -&gt; &quot;'&quot; + c.name() + &quot;'&quot;)</span>
+<span class="fc" id="L53">            .collect(Collectors.joining(&quot;, &quot;));</span>
+
+    private static final String RUN_COLUMNS = &quot;&quot;&quot;
+            id, scenario, processor_account_id, business_date, status, started_at, finished_at, triggered_by,
+            settlement_file_id, bank_statement_id, stats, failure_detail&quot;&quot;&quot;;
+
+    private final JdbcClient jdbc;
+    private final JsonMapper json;
+
+<span class="fc" id="L62">    JdbcReconRunStore(JdbcClient jdbc, JsonMapper json) {</span>
+<span class="fc" id="L63">        this.jdbc = jdbc;</span>
+<span class="fc" id="L64">        this.json = json;</span>
+<span class="fc" id="L65">    }</span>
+
+    // ---- runs -------------------------------------------------------------------------------------------------
+
+    @Override
+    public void createRun(ReconRun run) {
+<span class="fc" id="L71">        jdbc.sql(&quot;&quot;&quot;</span>
+                        INSERT INTO recon_runs (id, scenario, processor_account_id, business_date, status, started_at,
+                            triggered_by, stats)
+                        VALUES (:id, :scenario, :account, :businessDate, :status, :startedAt, :triggeredBy,
+                            CAST(:stats AS jsonb))
+                        &quot;&quot;&quot;)
+<span class="fc" id="L77">                .param(&quot;id&quot;, run.id())</span>
+<span class="fc" id="L78">                .param(&quot;scenario&quot;, run.scenario())</span>
+<span class="fc" id="L79">                .param(&quot;account&quot;, run.processorAccountId())</span>
+<span class="fc" id="L80">                .param(&quot;businessDate&quot;, run.businessDate())</span>
+<span class="fc" id="L81">                .param(&quot;status&quot;, run.status().name())</span>
+<span class="fc" id="L82">                .param(&quot;startedAt&quot;, Timestamp.from(run.startedAt()))</span>
+<span class="fc" id="L83">                .param(&quot;triggeredBy&quot;, run.triggeredBy())</span>
+<span class="fc" id="L84">                .param(&quot;stats&quot;, json.writeValueAsString(run.stats()))</span>
+<span class="fc" id="L85">                .update();</span>
+<span class="fc" id="L86">    }</span>
+
+    @Override
+    public void complete(
+            UUID runId, Map&lt;String, Long&gt; stats, UUID settlementFileId, UUID bankStatementId, Instant finishedAt) {
+<span class="fc" id="L91">        jdbc.sql(&quot;&quot;&quot;</span>
+                        UPDATE recon_runs SET status = 'COMPLETED', stats = stats || CAST(:stats AS jsonb),
+                            settlement_file_id = :fileId, bank_statement_id = :statementId, finished_at = :at,
+                            failure_detail = NULL
+                        WHERE id = :id
+                        &quot;&quot;&quot;)
+<span class="fc" id="L97">                .param(&quot;stats&quot;, json.writeValueAsString(stats))</span>
+<span class="fc" id="L98">                .param(&quot;fileId&quot;, settlementFileId)</span>
+<span class="fc" id="L99">                .param(&quot;statementId&quot;, bankStatementId)</span>
+<span class="fc" id="L100">                .param(&quot;at&quot;, Timestamp.from(finishedAt))</span>
+<span class="fc" id="L101">                .param(&quot;id&quot;, runId)</span>
+<span class="fc" id="L102">                .update();</span>
+<span class="fc" id="L103">    }</span>
+
+    @Override
+    public Optional&lt;Signoff&gt; findSignoff(UUID runId) {
+<span class="fc" id="L107">        return jdbc.sql(&quot;&quot;&quot;</span>
+                        SELECT prepared_by, prepared_at, reviewed_by, reviewed_at, report_sha256
+                        FROM recon_runs WHERE id = :id
+                        &quot;&quot;&quot;)
+<span class="fc" id="L111">                .param(&quot;id&quot;, runId)</span>
+<span class="fc" id="L112">                .query((rs, n) -&gt; new Signoff(</span>
+<span class="fc" id="L113">                        rs.getString(&quot;prepared_by&quot;),</span>
+<span class="fc" id="L114">                        instant(rs, &quot;prepared_at&quot;),</span>
+<span class="fc" id="L115">                        rs.getString(&quot;reviewed_by&quot;),</span>
+<span class="fc" id="L116">                        instant(rs, &quot;reviewed_at&quot;),</span>
+<span class="fc" id="L117">                        rs.getString(&quot;report_sha256&quot;)))</span>
+<span class="fc" id="L118">                .optional();</span>
+    }
+
+    @Override
+    public Optional&lt;String&gt; reportMarkdown(UUID runId) {
+<span class="fc" id="L123">        return jdbc.sql(&quot;SELECT report_markdown FROM recon_runs WHERE id = :id AND report_markdown IS NOT NULL&quot;)</span>
+<span class="fc" id="L124">                .param(&quot;id&quot;, runId)</span>
+<span class="fc" id="L125">                .query(String.class)</span>
+<span class="fc" id="L126">                .optional();</span>
+    }
+
+    @Override
+    public boolean prepare(UUID runId, String preparedBy, Instant at) {
+<span class="fc" id="L131">        return jdbc.sql(&quot;&quot;&quot;</span>
+                        UPDATE recon_runs SET prepared_by = :by, prepared_at = :at
+                        WHERE id = :id AND status = 'COMPLETED' AND prepared_by IS NULL
+                        &quot;&quot;&quot;)
+<span class="fc" id="L135">                        .param(&quot;by&quot;, preparedBy)</span>
+<span class="fc" id="L136">                        .param(&quot;at&quot;, Timestamp.from(at))</span>
+<span class="fc" id="L137">                        .param(&quot;id&quot;, runId)</span>
+<span class="pc bpc" id="L138" title="1 of 2 branches missed.">                        .update()</span>
+                == 1;
+    }
+
+    @Override
+    public boolean review(UUID runId, String reviewedBy, Instant at, String markdown, String sha256) {
+<span class="fc" id="L144">        return jdbc.sql(&quot;&quot;&quot;</span>
+                        UPDATE recon_runs SET reviewed_by = :by, reviewed_at = :at, report_markdown = :markdown,
+                            report_sha256 = :sha
+                        WHERE id = :id AND prepared_by IS NOT NULL AND reviewed_by IS NULL AND prepared_by &lt;&gt; :by
+                        &quot;&quot;&quot;)
+<span class="fc" id="L149">                        .param(&quot;by&quot;, reviewedBy)</span>
+<span class="fc" id="L150">                        .param(&quot;at&quot;, Timestamp.from(at))</span>
+<span class="fc" id="L151">                        .param(&quot;markdown&quot;, markdown)</span>
+<span class="fc" id="L152">                        .param(&quot;sha&quot;, sha256)</span>
+<span class="fc" id="L153">                        .param(&quot;id&quot;, runId)</span>
+<span class="pc bpc" id="L154" title="1 of 2 branches missed.">                        .update()</span>
+                == 1;
+    }
+
+    @Override
+    public void mergeStats(UUID runId, Map&lt;String, Long&gt; stats) {
+<span class="fc" id="L160">        jdbc.sql(&quot;UPDATE recon_runs SET stats = stats || CAST(:stats AS jsonb) WHERE id = :id&quot;)</span>
+<span class="fc" id="L161">                .param(&quot;stats&quot;, json.writeValueAsString(stats))</span>
+<span class="fc" id="L162">                .param(&quot;id&quot;, runId)</span>
+<span class="fc" id="L163">                .update();</span>
+<span class="fc" id="L164">    }</span>
+
+    @Override
+    public void fail(UUID runId, String detail, Instant finishedAt) {
+<span class="fc" id="L168">        jdbc.sql(&quot;UPDATE recon_runs SET status = 'FAILED', failure_detail = :detail, finished_at = :at WHERE id = :id&quot;)</span>
+<span class="fc" id="L169">                .param(&quot;detail&quot;, detail)</span>
+<span class="fc" id="L170">                .param(&quot;at&quot;, Timestamp.from(finishedAt))</span>
+<span class="fc" id="L171">                .param(&quot;id&quot;, runId)</span>
+<span class="fc" id="L172">                .update();</span>
+<span class="fc" id="L173">    }</span>
+
+    @Override
+    public Optional&lt;ReconRun&gt; findRun(UUID runId) {
+<span class="fc" id="L177">        return jdbc.sql(&quot;SELECT &quot; + RUN_COLUMNS + &quot; FROM recon_runs WHERE id = :id&quot;)</span>
+<span class="fc" id="L178">                .param(&quot;id&quot;, runId)</span>
+<span class="fc" id="L179">                .query(this::mapRun)</span>
+<span class="fc" id="L180">                .optional();</span>
+    }
+
+    @Override
+    public List&lt;ReconRun&gt; listRecent(int limit) {
+<span class="fc" id="L185">        return jdbc.sql(&quot;SELECT &quot; + RUN_COLUMNS + &quot; FROM recon_runs ORDER BY started_at DESC, id DESC LIMIT :limit&quot;)</span>
+<span class="fc" id="L186">                .param(&quot;limit&quot;, limit)</span>
+<span class="fc" id="L187">                .query(this::mapRun)</span>
+<span class="fc" id="L188">                .list();</span>
+    }
+
+    @Override
+    public void insertMatches(UUID runId, List&lt;MatchResult&gt; matches, String matchedBy, Instant matchedAt) {
+<span class="fc bfc" id="L193" title="All 2 branches covered.">        for (MatchResult m : matches) {</span>
+<span class="fc" id="L194">            jdbc.sql(&quot;&quot;&quot;</span>
+                            INSERT INTO recon_matches (run_id, layer, rule_id, journal_entry_id, settlement_line_id,
+                                settlement_payout_id, bank_line_id, amount_minor, score, explanation, matched_at,
+                                matched_by)
+                            VALUES (:runId, :layer, :rule, :entryId, :lineId, :payoutId, :bankLineId, :amount, :score,
+                                CAST(:explanation AS jsonb), :at, :by)
+                            &quot;&quot;&quot;)
+<span class="fc" id="L201">                    .param(&quot;runId&quot;, runId)</span>
+<span class="fc" id="L202">                    .param(&quot;layer&quot;, m.layer().name())</span>
+<span class="fc" id="L203">                    .param(&quot;rule&quot;, m.rule().name())</span>
+<span class="fc" id="L204">                    .param(&quot;entryId&quot;, m.journalEntryId())</span>
+<span class="fc" id="L205">                    .param(&quot;lineId&quot;, m.settlementLineId())</span>
+<span class="fc" id="L206">                    .param(&quot;payoutId&quot;, m.payoutId())</span>
+<span class="fc" id="L207">                    .param(&quot;bankLineId&quot;, m.bankLineId())</span>
+<span class="fc" id="L208">                    .param(&quot;amount&quot;, m.amountMinor())</span>
+<span class="fc" id="L209">                    .param(&quot;score&quot;, m.score())</span>
+<span class="fc" id="L210">                    .param(&quot;explanation&quot;, json.writeValueAsString(m.explanation()))</span>
+<span class="fc" id="L211">                    .param(&quot;at&quot;, Timestamp.from(matchedAt))</span>
+<span class="fc" id="L212">                    .param(&quot;by&quot;, matchedBy)</span>
+<span class="fc" id="L213">                    .update();</span>
+<span class="fc" id="L214">        }</span>
+<span class="fc" id="L215">    }</span>
+
+    @Override
+    public List&lt;MatchResult&gt; findMatches(UUID runId) {
+<span class="fc" id="L219">        return jdbc.sql(&quot;&quot;&quot;</span>
+                        SELECT layer, rule_id, journal_entry_id, settlement_line_id, settlement_payout_id,
+                            bank_line_id, amount_minor, score, explanation
+                        FROM recon_matches WHERE run_id = :runId ORDER BY id
+                        &quot;&quot;&quot;)
+<span class="fc" id="L224">                .param(&quot;runId&quot;, runId)</span>
+<span class="fc" id="L225">                .query((rs, n) -&gt; new MatchResult(</span>
+<span class="fc" id="L226">                        BreakLayer.valueOf(rs.getString(&quot;layer&quot;)),</span>
+<span class="fc" id="L227">                        MatchRule.valueOf(rs.getString(&quot;rule_id&quot;)),</span>
+<span class="fc" id="L228">                        rs.getObject(&quot;journal_entry_id&quot;, UUID.class),</span>
+<span class="fc" id="L229">                        nullableLong(rs, &quot;settlement_line_id&quot;),</span>
+<span class="fc" id="L230">                        rs.getString(&quot;settlement_payout_id&quot;),</span>
+<span class="fc" id="L231">                        nullableLong(rs, &quot;bank_line_id&quot;),</span>
+<span class="fc" id="L232">                        rs.getLong(&quot;amount_minor&quot;),</span>
+<span class="fc" id="L233">                        rs.getInt(&quot;score&quot;),</span>
+<span class="fc" id="L234">                        json.readValue(rs.getString(&quot;explanation&quot;), OBJECT_MAP)))</span>
+<span class="fc" id="L235">                .list();</span>
+    }
+
+    // ---- breaks -----------------------------------------------------------------------------------------------
+
+    @Override
+    public List&lt;Long&gt; insertBreaks(UUID runId, List&lt;NewBreak&gt; breaks, String actor, Instant openedAt) {
+<span class="fc" id="L242">        List&lt;Long&gt; ids = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L243" title="All 2 branches covered.">        for (NewBreak nb : breaks) {</span>
+<span class="fc" id="L244">            BreakDraft d = nb.draft();</span>
+<span class="fc" id="L245">            long id = jdbc.sql(&quot;&quot;&quot;</span>
+                            INSERT INTO recon_breaks (run_id, layer, break_type, severity, status, owner_team, order_id,
+                                payment_id, payout_id, journal_entry_id, settlement_line_id, bank_line_id,
+                                expected_minor, actual_minor, ledger_effects, opened_at, expected_by, sla_due_at,
+                                suggested_action, candidates, rules_tried)
+                            VALUES (:runId, :layer, :type, :severity, :status, :owner, :orderId, :paymentId, :payoutId,
+                                :entryId, :lineId, :bankLineId, :expected, :actual, CAST(:effects AS jsonb), :openedAt,
+                                :expectedBy, :slaDueAt, :action, CAST(:candidates AS jsonb), CAST(:rules AS jsonb))
+                            RETURNING id
+                            &quot;&quot;&quot;)
+<span class="fc" id="L255">                    .param(&quot;runId&quot;, runId)</span>
+<span class="fc" id="L256">                    .param(&quot;layer&quot;, d.layer().name())</span>
+<span class="fc" id="L257">                    .param(&quot;type&quot;, d.type().name())</span>
+<span class="fc" id="L258">                    .param(&quot;severity&quot;, d.severity().name())</span>
+<span class="fc" id="L259">                    .param(&quot;status&quot;, d.initialStatus().name())</span>
+<span class="fc" id="L260">                    .param(&quot;owner&quot;, d.type().owner().name())</span>
+<span class="fc" id="L261">                    .param(&quot;orderId&quot;, d.orderId())</span>
+<span class="fc" id="L262">                    .param(&quot;paymentId&quot;, d.paymentId())</span>
+<span class="fc" id="L263">                    .param(&quot;payoutId&quot;, d.payoutId())</span>
+<span class="fc" id="L264">                    .param(&quot;entryId&quot;, d.journalEntryId())</span>
+<span class="fc" id="L265">                    .param(&quot;lineId&quot;, d.settlementLineId())</span>
+<span class="fc" id="L266">                    .param(&quot;bankLineId&quot;, d.bankLineId())</span>
+<span class="fc" id="L267">                    .param(&quot;expected&quot;, d.expectedMinor())</span>
+<span class="fc" id="L268">                    .param(&quot;actual&quot;, d.actualMinor())</span>
+<span class="fc" id="L269">                    .param(&quot;effects&quot;, json.writeValueAsString(new TreeMap&lt;&gt;(d.ledgerEffects())))</span>
+<span class="fc" id="L270">                    .param(&quot;openedAt&quot;, Timestamp.from(openedAt))</span>
+<span class="fc" id="L271">                    .param(&quot;expectedBy&quot;, d.expectedBy())</span>
+<span class="fc" id="L272">                    .param(&quot;slaDueAt&quot;, Timestamp.from(nb.slaDueAt()))</span>
+<span class="fc" id="L273">                    .param(&quot;action&quot;, d.suggestedAction())</span>
+<span class="fc" id="L274">                    .param(&quot;candidates&quot;, json.writeValueAsString(d.candidates()))</span>
+<span class="fc" id="L275">                    .param(&quot;rules&quot;, json.writeValueAsString(d.rulesTried()))</span>
+<span class="fc" id="L276">                    .query(Long.class)</span>
+<span class="fc" id="L277">                    .single();</span>
+<span class="fc" id="L278">            event(id, &quot;OPENED&quot;, null, d.initialStatus(), actor, null, openedAt);</span>
+<span class="fc" id="L279">            ids.add(id);</span>
+<span class="fc" id="L280">        }</span>
+<span class="fc" id="L281">        return ids;</span>
+    }
+
+    @Override
+    public List&lt;StoredBreak&gt; findByRun(UUID runId, BreakFilter filter) {
+<span class="fc" id="L286">        return jdbc.sql(&quot;&quot;&quot;</span>
+                        SELECT * FROM recon_breaks
+                        WHERE run_id = :runId
+                          AND (CAST(:status AS varchar) IS NULL OR status = :status)
+                          AND (CAST(:type AS varchar) IS NULL OR break_type = :type)
+                          AND (CAST(:layer AS varchar) IS NULL OR layer = :layer)
+                        ORDER BY id
+                        &quot;&quot;&quot;)
+<span class="fc" id="L294">                .param(&quot;runId&quot;, runId)</span>
+<span class="fc" id="L295">                .param(</span>
+                        &quot;status&quot;,
+<span class="fc bfc" id="L297" title="All 2 branches covered.">                        filter.status() == null ? null : filter.status().name())</span>
+<span class="fc bfc" id="L298" title="All 2 branches covered.">                .param(&quot;type&quot;, filter.type() == null ? null : filter.type().name())</span>
+<span class="fc bfc" id="L299" title="All 2 branches covered.">                .param(&quot;layer&quot;, filter.layer() == null ? null : filter.layer().name())</span>
+<span class="fc" id="L300">                .query(this::mapBreak)</span>
+<span class="fc" id="L301">                .list();</span>
+    }
+
+    @Override
+    public Optional&lt;Proposal&gt; findProposal(long breakId) {
+<span class="fc" id="L306">        return jdbc.sql(&quot;&quot;&quot;</span>
+                        SELECT resolution_code, resolution_note, proposed_by, proposed_at, proposed_candidate_ref,
+                            approved_by, approved_at, adjustment_entry_id
+                        FROM recon_breaks WHERE id = :id
+                        &quot;&quot;&quot;)
+<span class="fc" id="L311">                .param(&quot;id&quot;, breakId)</span>
+<span class="fc" id="L312">                .query((rs, n) -&gt; {</span>
+<span class="fc" id="L313">                    String code = rs.getString(&quot;resolution_code&quot;);</span>
+<span class="fc" id="L314">                    return new Proposal(</span>
+<span class="fc bfc" id="L315" title="All 2 branches covered.">                            code == null ? null : ResolutionCode.valueOf(code),</span>
+<span class="fc" id="L316">                            rs.getString(&quot;resolution_note&quot;),</span>
+<span class="fc" id="L317">                            rs.getString(&quot;proposed_by&quot;),</span>
+<span class="fc" id="L318">                            instant(rs, &quot;proposed_at&quot;),</span>
+<span class="fc" id="L319">                            rs.getString(&quot;proposed_candidate_ref&quot;),</span>
+<span class="fc" id="L320">                            rs.getString(&quot;approved_by&quot;),</span>
+<span class="fc" id="L321">                            instant(rs, &quot;approved_at&quot;),</span>
+<span class="fc" id="L322">                            rs.getObject(&quot;adjustment_entry_id&quot;, UUID.class));</span>
+                })
+<span class="fc" id="L324">                .optional();</span>
+    }
+
+    @Override
+    public boolean assign(
+            long breakId,
+            long version,
+            BreakStatus from,
+            BreakStatus to,
+            OwnerTeam team,
+            String actor,
+            String note,
+            Instant at) {
+<span class="fc" id="L337">        int updated = jdbc.sql(&quot;&quot;&quot;</span>
+                        UPDATE recon_breaks SET owner_team = :team, status = :to, version = version + 1
+                        WHERE id = :id AND version = :version AND status = :from
+                        &quot;&quot;&quot;)
+<span class="fc" id="L341">                .param(&quot;team&quot;, team.name())</span>
+<span class="fc" id="L342">                .param(&quot;to&quot;, to.name())</span>
+<span class="fc" id="L343">                .param(&quot;id&quot;, breakId)</span>
+<span class="fc" id="L344">                .param(&quot;version&quot;, version)</span>
+<span class="fc" id="L345">                .param(&quot;from&quot;, from.name())</span>
+<span class="fc" id="L346">                .update();</span>
+<span class="fc" id="L347">        return recorded(updated, breakId, &quot;ASSIGNED&quot;, from, to, actor, note, at);</span>
+    }
+
+    @Override
+    public boolean propose(
+            long breakId,
+            long version,
+            BreakStatus from,
+            BreakStatus to,
+            ResolutionCode code,
+            String note,
+            String candidateRef,
+            String actor,
+            Instant at,
+            UUID adjustmentEntryId) {
+<span class="fc bfc" id="L362" title="All 2 branches covered.">        boolean resolved = !to.isOpen();</span>
+<span class="fc" id="L363">        int updated = jdbc.sql(&quot;&quot;&quot;</span>
+                        UPDATE recon_breaks SET status = :to, resolution_code = :code, resolution_note = :note,
+                            proposed_candidate_ref = :candidate, proposed_by = :actor, proposed_at = :at,
+                            resolved_at = :resolvedAt, adjustment_entry_id = :entry, version = version + 1
+                        WHERE id = :id AND version = :version AND status = :from
+                        &quot;&quot;&quot;)
+<span class="fc" id="L369">                .param(&quot;to&quot;, to.name())</span>
+<span class="fc" id="L370">                .param(&quot;code&quot;, code.name())</span>
+<span class="fc" id="L371">                .param(&quot;note&quot;, note)</span>
+<span class="fc" id="L372">                .param(&quot;candidate&quot;, candidateRef)</span>
+<span class="fc" id="L373">                .param(&quot;actor&quot;, actor)</span>
+<span class="fc" id="L374">                .param(&quot;at&quot;, Timestamp.from(at))</span>
+<span class="fc bfc" id="L375" title="All 2 branches covered.">                .param(&quot;resolvedAt&quot;, resolved ? Timestamp.from(at) : null)</span>
+<span class="fc" id="L376">                .param(&quot;entry&quot;, adjustmentEntryId)</span>
+<span class="fc" id="L377">                .param(&quot;id&quot;, breakId)</span>
+<span class="fc" id="L378">                .param(&quot;version&quot;, version)</span>
+<span class="fc" id="L379">                .param(&quot;from&quot;, from.name())</span>
+<span class="fc" id="L380">                .update();</span>
+<span class="fc" id="L381">        return recorded(updated, breakId, &quot;PROPOSED&quot;, from, to, actor, note, at);</span>
+    }
+
+    @Override
+    public boolean approve(
+            long breakId, long version, BreakStatus to, String actor, String note, Instant at, UUID adjustmentEntryId) {
+<span class="fc" id="L387">        int updated = jdbc.sql(&quot;&quot;&quot;</span>
+                        UPDATE recon_breaks SET status = :to, approved_by = :actor, approved_at = :at,
+                            resolved_at = :at, adjustment_entry_id = :entry, version = version + 1
+                        WHERE id = :id AND version = :version AND status = 'PENDING_APPROVAL'
+                        &quot;&quot;&quot;)
+<span class="fc" id="L392">                .param(&quot;to&quot;, to.name())</span>
+<span class="fc" id="L393">                .param(&quot;actor&quot;, actor)</span>
+<span class="fc" id="L394">                .param(&quot;at&quot;, Timestamp.from(at))</span>
+<span class="fc" id="L395">                .param(&quot;entry&quot;, adjustmentEntryId)</span>
+<span class="fc" id="L396">                .param(&quot;id&quot;, breakId)</span>
+<span class="fc" id="L397">                .param(&quot;version&quot;, version)</span>
+<span class="fc" id="L398">                .update();</span>
+<span class="fc" id="L399">        return recorded(updated, breakId, &quot;APPROVED&quot;, BreakStatus.PENDING_APPROVAL, to, actor, note, at);</span>
+    }
+
+    @Override
+    public boolean reject(long breakId, long version, String actor, String note, Instant at) {
+<span class="fc" id="L404">        int updated =</span>
+<span class="fc" id="L405">                jdbc.sql(&quot;&quot;&quot;</span>
+                        UPDATE recon_breaks SET status = 'INVESTIGATING', resolution_code = NULL, resolution_note = NULL,
+                            proposed_candidate_ref = NULL, proposed_by = NULL, proposed_at = NULL,
+                            version = version + 1
+                        WHERE id = :id AND version = :version AND status = 'PENDING_APPROVAL'
+<span class="fc" id="L410">                        &quot;&quot;&quot;).param(&quot;id&quot;, breakId).param(&quot;version&quot;, version).update();</span>
+<span class="fc" id="L411">        return recorded(</span>
+                updated, breakId, &quot;REJECTED&quot;, BreakStatus.PENDING_APPROVAL, BreakStatus.INVESTIGATING, actor, note, at);
+    }
+
+    @Override
+    public void replaceCandidates(long breakId, List&lt;MatchCandidate&gt; candidates, String suggestedAction) {
+<span class="fc" id="L417">        jdbc.sql(&quot;&quot;&quot;</span>
+                        UPDATE recon_breaks SET candidates = CAST(:candidates AS jsonb), suggested_action = :action,
+                            version = version + 1
+                        WHERE id = :id
+                        &quot;&quot;&quot;)
+<span class="fc" id="L422">                .param(&quot;candidates&quot;, json.writeValueAsString(candidates))</span>
+<span class="fc" id="L423">                .param(&quot;action&quot;, suggestedAction)</span>
+<span class="fc" id="L424">                .param(&quot;id&quot;, breakId)</span>
+<span class="fc" id="L425">                .update();</span>
+<span class="fc" id="L426">    }</span>
+
+    private boolean recorded(
+            int updated,
+            long breakId,
+            String event,
+            BreakStatus from,
+            BreakStatus to,
+            String actor,
+            String note,
+            Instant at) {
+<span class="pc bpc" id="L437" title="1 of 2 branches missed.">        if (updated != 1) {</span>
+<span class="nc" id="L438">            return false;</span>
+        }
+<span class="fc" id="L440">        event(breakId, event, from, to, actor, note, at);</span>
+<span class="fc" id="L441">        return true;</span>
+    }
+
+    @Override
+    public List&lt;BreakEvent&gt; events(long breakId) {
+<span class="fc" id="L446">        return jdbc.sql(&quot;&quot;&quot;</span>
+                        SELECT event, from_status, to_status, actor, note, created_at
+                        FROM recon_break_events WHERE break_id = :id ORDER BY created_at, id
+                        &quot;&quot;&quot;)
+<span class="fc" id="L450">                .param(&quot;id&quot;, breakId)</span>
+<span class="fc" id="L451">                .query((rs, n) -&gt; new BreakEvent(</span>
+<span class="fc" id="L452">                        rs.getString(&quot;event&quot;),</span>
+<span class="fc" id="L453">                        rs.getString(&quot;from_status&quot;),</span>
+<span class="fc" id="L454">                        rs.getString(&quot;to_status&quot;),</span>
+<span class="fc" id="L455">                        rs.getString(&quot;actor&quot;),</span>
+<span class="fc" id="L456">                        rs.getString(&quot;note&quot;),</span>
+<span class="fc" id="L457">                        rs.getTimestamp(&quot;created_at&quot;).toInstant()))</span>
+<span class="fc" id="L458">                .list();</span>
+    }
+
+    @Override
+    public Optional&lt;StoredBreak&gt; findById(long id) {
+<span class="fc" id="L463">        return jdbc.sql(&quot;SELECT * FROM recon_breaks WHERE id = :id&quot;)</span>
+<span class="fc" id="L464">                .param(&quot;id&quot;, id)</span>
+<span class="fc" id="L465">                .query(this::mapBreak)</span>
+<span class="fc" id="L466">                .optional();</span>
+    }
+
+    @Override
+    public Map&lt;String, Long&gt; openEffectsByAccount(String processorAccountId) {
+<span class="fc" id="L471">        Map&lt;String, Long&gt; effects = new TreeMap&lt;&gt;();</span>
+<span class="fc" id="L472">        jdbc.sql(&quot;SELECT e.key AS account, SUM(e.value::bigint) AS total&quot;</span>
+                        + &quot; FROM recon_breaks b JOIN recon_runs r ON r.id = b.run_id&quot;
+                        + &quot; CROSS JOIN LATERAL jsonb_each_text(b.ledger_effects) e&quot;
+                        + &quot; WHERE r.processor_account_id = :account&quot;
+                        + &quot; AND (b.status IN (&quot; + OPEN_STATUSES + &quot;)&quot;
+                        + &quot; OR (b.status = 'RESOLVED' AND b.resolution_code IN (&quot; + CLAIM_CODES + &quot;)))&quot;
+                        + &quot; GROUP BY e.key&quot;)
+<span class="fc" id="L479">                .param(&quot;account&quot;, processorAccountId)</span>
+<span class="fc" id="L480">                .query((rs, n) -&gt; effects.put(rs.getString(&quot;account&quot;), rs.getLong(&quot;total&quot;)))</span>
+<span class="fc" id="L481">                .list();</span>
+<span class="fc" id="L482">        return effects;</span>
+    }
+
+    @Override
+    public List&lt;StoredBreak&gt; findOpenL2ByPayout(String payoutId) {
+<span class="fc" id="L487">        return jdbc.sql(&quot;SELECT * FROM recon_breaks WHERE payout_id = :payoutId AND layer = 'L2' AND status IN (&quot;</span>
+                        + OPEN_STATUSES + &quot;) ORDER BY opened_at, id&quot;)
+<span class="fc" id="L489">                .param(&quot;payoutId&quot;, payoutId)</span>
+<span class="fc" id="L490">                .query(this::mapBreak)</span>
+<span class="fc" id="L491">                .list();</span>
+    }
+
+    @Override
+    public void autoClear(long breakId, ResolutionCode code, String actor, String note, Instant at) {
+<span class="fc" id="L496">        BreakStatus from = statusForUpdate(breakId);</span>
+<span class="fc bfc" id="L497" title="All 2 branches covered.">        if (!from.isOpen()) {</span>
+<span class="fc" id="L498">            throw new IllegalStateException(&quot;break &quot; + breakId + &quot; is &quot; + from + &quot;, not open&quot;);</span>
+        }
+<span class="fc" id="L500">        jdbc.sql(&quot;&quot;&quot;</span>
+                        UPDATE recon_breaks SET status = 'AUTO_CLEARED', resolution_code = :code, resolved_at = :at,
+                            version = version + 1
+                        WHERE id = :id
+                        &quot;&quot;&quot;)
+<span class="fc bfc" id="L505" title="All 2 branches covered.">                .param(&quot;code&quot;, code == null ? null : code.name())</span>
+<span class="fc" id="L506">                .param(&quot;at&quot;, Timestamp.from(at))</span>
+<span class="fc" id="L507">                .param(&quot;id&quot;, breakId)</span>
+<span class="fc" id="L508">                .update();</span>
+<span class="fc" id="L509">        event(breakId, &quot;AUTO_CLEARED&quot;, from, BreakStatus.AUTO_CLEARED, actor, note, at);</span>
+<span class="fc" id="L510">    }</span>
+
+    @Override
+    public void escalateToOverdue(long breakId, Instant slaDueAt, String actor, String note, Instant at) {
+<span class="fc" id="L514">        BreakStatus from = statusForUpdate(breakId);</span>
+<span class="fc bfc" id="L515" title="All 2 branches covered.">        if (from != BreakStatus.IN_TRANSIT) {</span>
+<span class="fc" id="L516">            throw new IllegalStateException(&quot;break &quot; + breakId + &quot; is &quot; + from + &quot;, not IN_TRANSIT&quot;);</span>
+        }
+<span class="fc" id="L518">        jdbc.sql(&quot;&quot;&quot;</span>
+                        UPDATE recon_breaks SET break_type = 'PAYOUT_OVERDUE', status = 'OPEN', severity = 'SEV2',
+                            sla_due_at = :sla, version = version + 1
+                        WHERE id = :id
+                        &quot;&quot;&quot;)
+<span class="fc" id="L523">                .param(&quot;sla&quot;, Timestamp.from(slaDueAt))</span>
+<span class="fc" id="L524">                .param(&quot;id&quot;, breakId)</span>
+<span class="fc" id="L525">                .update();</span>
+<span class="fc" id="L526">        event(breakId, &quot;ESCALATED&quot;, from, BreakStatus.OPEN, actor, note, at);</span>
+<span class="fc" id="L527">    }</span>
+
+    private BreakStatus statusForUpdate(long breakId) {
+<span class="fc" id="L530">        return jdbc.sql(&quot;SELECT status FROM recon_breaks WHERE id = :id FOR UPDATE&quot;)</span>
+<span class="fc" id="L531">                .param(&quot;id&quot;, breakId)</span>
+<span class="fc" id="L532">                .query(String.class)</span>
+<span class="fc" id="L533">                .optional()</span>
+<span class="fc" id="L534">                .map(BreakStatus::valueOf)</span>
+<span class="pc" id="L535">                .orElseThrow(() -&gt; new IllegalStateException(&quot;break &quot; + breakId + &quot; not found&quot;));</span>
+    }
+
+    private void event(
+            long breakId, String event, BreakStatus from, BreakStatus to, String actor, String note, Instant at) {
+<span class="fc" id="L540">        jdbc.sql(&quot;&quot;&quot;</span>
+                        INSERT INTO recon_break_events (break_id, event, from_status, to_status, actor, note,
+                            created_at)
+                        VALUES (:breakId, :event, :from, :to, :actor, :note, :at)
+                        &quot;&quot;&quot;)
+<span class="fc" id="L545">                .param(&quot;breakId&quot;, breakId)</span>
+<span class="fc" id="L546">                .param(&quot;event&quot;, event)</span>
+<span class="fc bfc" id="L547" title="All 2 branches covered.">                .param(&quot;from&quot;, from == null ? null : from.name())</span>
+<span class="fc" id="L548">                .param(&quot;to&quot;, to.name())</span>
+<span class="fc" id="L549">                .param(&quot;actor&quot;, actor)</span>
+<span class="fc" id="L550">                .param(&quot;note&quot;, note)</span>
+<span class="fc" id="L551">                .param(&quot;at&quot;, Timestamp.from(at))</span>
+<span class="fc" id="L552">                .update();</span>
+<span class="fc" id="L553">    }</span>
+
+    // ---- mapping ----------------------------------------------------------------------------------------------
+
+    private ReconRun mapRun(ResultSet rs, int rowNum) throws SQLException {
+<span class="fc" id="L558">        Timestamp finished = rs.getTimestamp(&quot;finished_at&quot;);</span>
+<span class="fc" id="L559">        return new ReconRun(</span>
+<span class="fc" id="L560">                rs.getObject(&quot;id&quot;, UUID.class),</span>
+<span class="fc" id="L561">                rs.getString(&quot;scenario&quot;),</span>
+<span class="fc" id="L562">                rs.getString(&quot;processor_account_id&quot;),</span>
+<span class="fc" id="L563">                rs.getObject(&quot;business_date&quot;, LocalDate.class),</span>
+<span class="fc" id="L564">                RunStatus.valueOf(rs.getString(&quot;status&quot;)),</span>
+<span class="fc" id="L565">                rs.getTimestamp(&quot;started_at&quot;).toInstant(),</span>
+<span class="fc bfc" id="L566" title="All 2 branches covered.">                finished == null ? null : finished.toInstant(),</span>
+<span class="fc" id="L567">                rs.getString(&quot;triggered_by&quot;),</span>
+<span class="fc" id="L568">                rs.getObject(&quot;settlement_file_id&quot;, UUID.class),</span>
+<span class="fc" id="L569">                rs.getObject(&quot;bank_statement_id&quot;, UUID.class),</span>
+<span class="fc" id="L570">                json.readValue(rs.getString(&quot;stats&quot;), LONG_MAP),</span>
+<span class="fc" id="L571">                rs.getString(&quot;failure_detail&quot;));</span>
+    }
+
+    private StoredBreak mapBreak(ResultSet rs, int rowNum) throws SQLException {
+<span class="fc" id="L575">        String resolution = rs.getString(&quot;resolution_code&quot;);</span>
+<span class="fc" id="L576">        Timestamp resolved = rs.getTimestamp(&quot;resolved_at&quot;);</span>
+<span class="fc" id="L577">        return new StoredBreak(</span>
+<span class="fc" id="L578">                rs.getLong(&quot;id&quot;),</span>
+<span class="fc" id="L579">                rs.getObject(&quot;run_id&quot;, UUID.class),</span>
+<span class="fc" id="L580">                BreakLayer.valueOf(rs.getString(&quot;layer&quot;)),</span>
+<span class="fc" id="L581">                BreakType.valueOf(rs.getString(&quot;break_type&quot;)),</span>
+<span class="fc" id="L582">                Severity.valueOf(rs.getString(&quot;severity&quot;)),</span>
+<span class="fc" id="L583">                BreakStatus.valueOf(rs.getString(&quot;status&quot;)),</span>
+<span class="fc" id="L584">                OwnerTeam.valueOf(rs.getString(&quot;owner_team&quot;)),</span>
+<span class="fc" id="L585">                rs.getObject(&quot;order_id&quot;, UUID.class),</span>
+<span class="fc" id="L586">                rs.getString(&quot;payment_id&quot;),</span>
+<span class="fc" id="L587">                rs.getString(&quot;payout_id&quot;),</span>
+<span class="fc" id="L588">                rs.getObject(&quot;journal_entry_id&quot;, UUID.class),</span>
+<span class="fc" id="L589">                nullableLong(rs, &quot;settlement_line_id&quot;),</span>
+<span class="fc" id="L590">                nullableLong(rs, &quot;bank_line_id&quot;),</span>
+<span class="fc" id="L591">                nullableLong(rs, &quot;expected_minor&quot;),</span>
+<span class="fc" id="L592">                nullableLong(rs, &quot;actual_minor&quot;),</span>
+<span class="fc" id="L593">                json.readValue(rs.getString(&quot;ledger_effects&quot;), LONG_MAP),</span>
+<span class="fc" id="L594">                rs.getTimestamp(&quot;opened_at&quot;).toInstant(),</span>
+<span class="fc" id="L595">                rs.getObject(&quot;expected_by&quot;, LocalDate.class),</span>
+<span class="fc" id="L596">                rs.getTimestamp(&quot;sla_due_at&quot;).toInstant(),</span>
+<span class="fc" id="L597">                rs.getString(&quot;suggested_action&quot;),</span>
+<span class="fc" id="L598">                json.readValue(rs.getString(&quot;candidates&quot;), CANDIDATES),</span>
+<span class="fc" id="L599">                json.readValue(rs.getString(&quot;rules_tried&quot;), ATTEMPTS),</span>
+<span class="fc bfc" id="L600" title="All 2 branches covered.">                resolution == null ? null : ResolutionCode.valueOf(resolution),</span>
+<span class="fc bfc" id="L601" title="All 2 branches covered.">                resolved == null ? null : resolved.toInstant(),</span>
+<span class="fc" id="L602">                rs.getLong(&quot;version&quot;));</span>
+    }
+
+    private static Instant instant(ResultSet rs, String column) throws SQLException {
+<span class="fc" id="L606">        Timestamp at = rs.getTimestamp(column);</span>
+<span class="fc bfc" id="L607" title="All 2 branches covered.">        return at == null ? null : at.toInstant();</span>
+    }
+
+    private static Long nullableLong(ResultSet rs, String column) throws SQLException {
+<span class="fc" id="L611">        long value = rs.getLong(column);</span>
+<span class="fc bfc" id="L612" title="All 2 branches covered.">        return rs.wasNull() ? null : value;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

@@ -1,0 +1,241 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>PostingRules.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">ledgerline-api</a> &gt; <a href="index.source.html" class="el_package">com.specshield.ledgerline.domain.ledger</a> &gt; <span class="el_source">PostingRules.java</span></div><h1>PostingRules.java</h1><pre class="source lang-java linenums">package com.specshield.ledgerline.domain.ledger;
+
+import static com.specshield.ledgerline.domain.ledger.AccountCode.CASH_BANK;
+import static com.specshield.ledgerline.domain.ledger.AccountCode.CASH_IN_TRANSIT;
+import static com.specshield.ledgerline.domain.ledger.AccountCode.DISPUTE_FEES;
+import static com.specshield.ledgerline.domain.ledger.AccountCode.OPENING_BALANCE_EQUITY;
+import static com.specshield.ledgerline.domain.ledger.AccountCode.PROCESSOR_FEES;
+import static com.specshield.ledgerline.domain.ledger.AccountCode.PROCESSOR_RECEIVABLE;
+import static com.specshield.ledgerline.domain.ledger.AccountCode.RECON_WRITE_OFFS;
+import static com.specshield.ledgerline.domain.ledger.AccountCode.REFUNDS_AND_CHARGEBACKS;
+import static com.specshield.ledgerline.domain.ledger.AccountCode.SALES_REVENUE;
+import static com.specshield.ledgerline.domain.ledger.AccountCode.SUSPENSE;
+import static com.specshield.ledgerline.domain.ledger.JournalLine.credit;
+import static com.specshield.ledgerline.domain.ledger.JournalLine.debit;
+
+import com.specshield.ledgerline.domain.Money;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+import java.util.UUID;
+
+/** The posting rules of ADR 0007, D3: one factory per entry type, each returning a balanced {@link JournalEntry}. */
+public final class PostingRules {
+
+    private PostingRules() {}
+
+    /**
+     * Dr 1100 (gross - fee), Dr 6000 fee, Cr 4000 gross. A zero fee books no 6000 line.
+     *
+     * @throws UnbalancedEntryException if the fee is not smaller than the gross amount: the receivable line would be
+     *     zero or negative
+     */
+    public static JournalEntry capture(EntrySource source, UUID orderId, String paymentId, Money gross, Money fee) {
+<span class="fc bfc" id="L35" title="All 2 branches covered.">        if (!gross.isGreaterThan(fee)) {</span>
+<span class="fc" id="L36">            throw new UnbalancedEntryException(</span>
+<span class="fc" id="L37">                    &quot;capture fee &quot; + fee.amountMinor() + &quot; must be smaller than gross &quot; + gross.amountMinor());</span>
+        }
+<span class="fc" id="L39">        List&lt;JournalLine&gt; lines = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L40">        lines.add(debit(PROCESSOR_RECEIVABLE, gross.minus(fee)));</span>
+<span class="fc bfc" id="L41" title="All 2 branches covered.">        if (!fee.isZero()) {</span>
+<span class="fc" id="L42">            lines.add(debit(PROCESSOR_FEES, fee));</span>
+        }
+<span class="fc" id="L44">        lines.add(credit(SALES_REVENUE, gross));</span>
+<span class="fc" id="L45">        return entry(source, EntryType.CAPTURE, orderId, paymentId, null, &quot;Capture of payment &quot; + paymentId, lines);</span>
+    }
+
+    /** {@link #capture(EntrySource, UUID, String, Money, Money)} with the fee taken from {@code schedule}. */
+    public static JournalEntry capture(
+            EntrySource source, UUID orderId, String paymentId, Money gross, FeeSchedule schedule) {
+<span class="fc" id="L51">        return capture(source, orderId, paymentId, gross, schedule.feeFor(gross));</span>
+    }
+
+    /** Dr 4900 / Cr 1100. MockPay returns no fee on a refund. */
+    public static JournalEntry refund(EntrySource source, UUID orderId, String paymentId, Money amount) {
+<span class="fc" id="L56">        return entry(</span>
+                source,
+                EntryType.REFUND,
+                orderId,
+                paymentId,
+                null,
+                &quot;Refund of payment &quot; + paymentId,
+<span class="fc" id="L63">                List.of(debit(REFUNDS_AND_CHARGEBACKS, amount), credit(PROCESSOR_RECEIVABLE, amount)));</span>
+    }
+
+    /** Dr 4900 amount, Dr 6010 dispute fee / Cr 1100 (amount + fee). A zero fee books no 6010 line. */
+    public static JournalEntry dispute(
+            EntrySource source, UUID orderId, String paymentId, Money amount, Money disputeFee) {
+<span class="fc" id="L69">        List&lt;JournalLine&gt; lines = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L70">        lines.add(debit(REFUNDS_AND_CHARGEBACKS, amount));</span>
+<span class="fc bfc" id="L71" title="All 2 branches covered.">        if (!disputeFee.isZero()) {</span>
+<span class="fc" id="L72">            lines.add(debit(DISPUTE_FEES, disputeFee));</span>
+        }
+<span class="fc" id="L74">        lines.add(credit(PROCESSOR_RECEIVABLE, amount.plus(disputeFee)));</span>
+<span class="fc" id="L75">        return entry(source, EntryType.DISPUTE, orderId, paymentId, null, &quot;Dispute on payment &quot; + paymentId, lines);</span>
+    }
+
+    /**
+     * A positive delta means MockPay charged more than the expected fee: Dr 6000 / Cr 1100. A negative delta is the
+     * mirror: Dr 1100 / Cr 6000.
+     *
+     * @throws IllegalArgumentException if the delta is zero
+     */
+    public static JournalEntry feeAdjustment(
+            EntrySource source, UUID orderId, String paymentId, long signedDeltaMinor) {
+<span class="fc" id="L86">        Money amount = Money.usd(magnitude(signedDeltaMinor, &quot;fee adjustment&quot;));</span>
+<span class="fc bfc" id="L87" title="All 2 branches covered.">        List&lt;JournalLine&gt; lines = signedDeltaMinor &gt; 0</span>
+<span class="fc" id="L88">                ? List.of(debit(PROCESSOR_FEES, amount), credit(PROCESSOR_RECEIVABLE, amount))</span>
+<span class="fc" id="L89">                : List.of(debit(PROCESSOR_RECEIVABLE, amount), credit(PROCESSOR_FEES, amount));</span>
+<span class="fc" id="L90">        return entry(</span>
+                source,
+                EntryType.FEE_ADJUSTMENT,
+                orderId,
+                paymentId,
+                null,
+                &quot;Fee adjustment on payment &quot; + paymentId,
+                lines);
+    }
+
+    /** Dr 1010 / Cr 1100: the processor has sent a payout towards the bank. */
+    public static JournalEntry payout(EntrySource source, String payoutId, Money amount) {
+<span class="fc" id="L102">        return entry(</span>
+                source,
+                EntryType.PAYOUT,
+                null,
+                null,
+                payoutId,
+                &quot;Payout &quot; + payoutId,
+<span class="fc" id="L109">                List.of(debit(CASH_IN_TRANSIT, amount), credit(PROCESSOR_RECEIVABLE, amount)));</span>
+    }
+
+    /** Dr 1100 / Cr 1010: a payout failed and the money is back at the processor. */
+    public static JournalEntry payoutReversal(EntrySource source, String payoutId, Money amount) {
+<span class="fc" id="L114">        return entry(</span>
+                source,
+                EntryType.PAYOUT_REVERSAL,
+                null,
+                null,
+                payoutId,
+                &quot;Reversal of failed payout &quot; + payoutId,
+<span class="fc" id="L121">                List.of(debit(PROCESSOR_RECEIVABLE, amount), credit(CASH_IN_TRANSIT, amount)));</span>
+    }
+
+    /** Dr 1000 / Cr 1010: the payout arrived at the bank. */
+    public static JournalEntry bankDeposit(EntrySource source, String payoutId, Money amount) {
+<span class="fc" id="L126">        return entry(</span>
+                source,
+                EntryType.BANK_DEPOSIT,
+                null,
+                null,
+                payoutId,
+                &quot;Bank deposit of payout &quot; + payoutId,
+<span class="fc" id="L133">                List.of(debit(CASH_BANK, amount), credit(CASH_IN_TRANSIT, amount)));</span>
+    }
+
+    /** Dr 6020 / Cr 1000. */
+    public static JournalEntry bankFee(EntrySource source, Money amount) {
+<span class="fc" id="L138">        return entry(</span>
+                source,
+                EntryType.BANK_FEE,
+                null,
+                null,
+                null,
+                &quot;Bank fee&quot;,
+<span class="fc" id="L145">                List.of(debit(AccountCode.BANK_FEES, amount), credit(CASH_BANK, amount)));</span>
+    }
+
+    /** Dr 1000 / Cr 1900: money arrived that nothing explains yet. */
+    public static JournalEntry unidentifiedReceipt(EntrySource source, Money amount) {
+<span class="fc" id="L150">        return entry(</span>
+                source,
+                EntryType.UNIDENTIFIED_RECEIPT,
+                null,
+                null,
+                null,
+                &quot;Unidentified bank receipt&quot;,
+<span class="fc" id="L157">                List.of(debit(CASH_BANK, amount), credit(SUSPENSE, amount)));</span>
+    }
+
+    /**
+     * Writes off a difference against {@code account}. A positive effect means the account must be debited: Dr account
+     * / Cr 6900. A negative effect is Dr 6900 / Cr account.
+     *
+     * @throws IllegalArgumentException if the effect is zero or the account is 6900 itself
+     */
+    public static JournalEntry writeOff(EntrySource source, AccountCode account, long signedEffectMinor) {
+<span class="fc" id="L167">        Objects.requireNonNull(account, &quot;account&quot;);</span>
+<span class="fc bfc" id="L168" title="All 2 branches covered.">        if (account == RECON_WRITE_OFFS) {</span>
+<span class="fc" id="L169">            throw new IllegalArgumentException(&quot;cannot write off against the write-off account itself&quot;);</span>
+        }
+<span class="fc" id="L171">        Money amount = Money.usd(magnitude(signedEffectMinor, &quot;write-off&quot;));</span>
+<span class="fc bfc" id="L172" title="All 2 branches covered.">        List&lt;JournalLine&gt; lines = signedEffectMinor &gt; 0</span>
+<span class="fc" id="L173">                ? List.of(debit(account, amount), credit(RECON_WRITE_OFFS, amount))</span>
+<span class="fc" id="L174">                : List.of(debit(RECON_WRITE_OFFS, amount), credit(account, amount));</span>
+<span class="fc" id="L175">        return entry(</span>
+<span class="fc" id="L176">                source, EntryType.WRITE_OFF, null, null, null, &quot;Write-off against account &quot; + account.code(), lines);</span>
+    }
+
+    /** Dr 1000 / Cr 3000. */
+    public static JournalEntry openingBalance(EntrySource source, Money amount) {
+<span class="fc" id="L181">        return entry(</span>
+                source,
+                EntryType.OPENING_BALANCE,
+                null,
+                null,
+                null,
+                &quot;Opening balance&quot;,
+<span class="fc" id="L188">                List.of(debit(CASH_BANK, amount), credit(OPENING_BALANCE_EQUITY, amount)));</span>
+    }
+
+    /**
+     * A new entry that books every line of {@code original} on the opposite side, with source REVERSAL / the original
+     * id. Because {@code (source_type, source_id)} is unique, an entry can be reversed only once.
+     */
+    public static JournalEntry reversal(JournalEntry original, UUID newId, Instant at) {
+<span class="fc" id="L196">        return new JournalEntry(</span>
+                newId,
+                EntryType.REVERSAL,
+<span class="fc" id="L199">                EntryType.REVERSAL.name(),</span>
+<span class="fc" id="L200">                original.id().toString(),</span>
+<span class="fc" id="L201">                original.processorAccountId(),</span>
+<span class="fc" id="L202">                original.orderId(),</span>
+<span class="fc" id="L203">                original.paymentId(),</span>
+<span class="fc" id="L204">                original.payoutId(),</span>
+<span class="fc" id="L205">                original.id(),</span>
+<span class="fc" id="L206">                &quot;Reversal of entry &quot; + original.id(),</span>
+                at,
+<span class="fc" id="L208">                original.lines().stream().map(JournalLine::mirrored).toList());</span>
+    }
+
+    private static JournalEntry entry(
+            EntrySource source,
+            EntryType type,
+            UUID orderId,
+            String paymentId,
+            String payoutId,
+            String description,
+            List&lt;JournalLine&gt; lines) {
+<span class="fc" id="L219">        return new JournalEntry(</span>
+<span class="fc" id="L220">                source.entryId(),</span>
+                type,
+<span class="fc" id="L222">                source.sourceType(),</span>
+<span class="fc" id="L223">                source.sourceId(),</span>
+<span class="fc" id="L224">                source.processorAccountId(),</span>
+                orderId,
+                paymentId,
+                payoutId,
+                null,
+                description,
+<span class="fc" id="L230">                source.effectiveAt(),</span>
+                lines);
+    }
+
+    private static long magnitude(long signedMinor, String what) {
+<span class="fc bfc" id="L235" title="All 2 branches covered.">        if (signedMinor == 0) {</span>
+<span class="fc" id="L236">            throw new IllegalArgumentException(what + &quot; must not be zero&quot;);</span>
+        }
+<span class="fc" id="L238">        return Math.absExact(signedMinor);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

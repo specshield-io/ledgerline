@@ -1,0 +1,247 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ReconScenarioService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">ledgerline-api</a> &gt; <a href="index.source.html" class="el_package">com.specshield.ledgerline.application</a> &gt; <span class="el_source">ReconScenarioService.java</span></div><h1>ReconScenarioService.java</h1><pre class="source lang-java linenums">package com.specshield.ledgerline.application;
+
+import com.specshield.ledgerline.application.BankStatementSource.BankStatementRequest;
+import com.specshield.ledgerline.application.BankStatementSource.GeneratedBankStatement;
+import com.specshield.ledgerline.application.BankStatementStore.RawStatement;
+import com.specshield.ledgerline.application.ProcessorSettlementSource.GeneratedSettlement;
+import com.specshield.ledgerline.application.ProcessorSettlementSource.SettlementRequest;
+import com.specshield.ledgerline.application.ReconRunStore.ReconRun;
+import com.specshield.ledgerline.application.ReconRunStore.RunStatus;
+import com.specshield.ledgerline.domain.recon.BankDay;
+import com.specshield.ledgerline.domain.recon.BankFormat;
+import com.specshield.ledgerline.domain.recon.BusinessCalendar;
+import com.specshield.ledgerline.domain.recon.ReconScenario;
+import com.specshield.ledgerline.domain.recon.ScenarioDataset;
+import com.specshield.ledgerline.domain.recon.ScenarioDatasets;
+import java.util.UUID;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+
+/**
+ * Starts the deterministic reconciliation scenarios (ADR 0007, D12) and delivers their later bank days. A scenario
+ * run gets a fresh processor account {@code mp_acct_&lt;8 hex&gt;}; its dataset is seeded, its files generated and ingested,
+ * and the run executed on a virtual thread after the RUNNING run is committed, as chaos scenarios do. Without the
+ * gated generators ({@code ledgerline.recon.enabled}) nothing starts.
+ */
+@Service
+public class ReconScenarioService {
+
+<span class="fc" id="L34">    private static final Logger log = LoggerFactory.getLogger(ReconScenarioService.class);</span>
+
+    /** What a start returns at once. */
+<span class="fc" id="L37">    public record RunAccepted(UUID runId, String scenario, String processorAccountId, RunStatus status) {}</span>
+
+    /** What delivering a bank day did. */
+<span class="fc" id="L40">    public record BankDayDelivered(UUID runId, int bankDaysDelivered, IngestResult.Outcome outcome, UUID statementId) {}</span>
+
+    private final ObjectProvider&lt;ProcessorSettlementSource&gt; settlementSources;
+    private final ObjectProvider&lt;BankStatementSource&gt; bankSources;
+    private final ReconDatasetSeeder seeder;
+    private final SettlementIngestService settlementIngest;
+    private final BankStatementIngestService bankIngest;
+    private final ReconRunService recon;
+    private final ReconRunStore runs;
+    private final BankStatementStore statements;
+    private final LedgerService ledger;
+    private final BusinessCalendar calendar;
+    private final ReconProperties properties;
+    private final ReconAccountIds accountIds;
+    private final ExecutorService executor;
+
+    @Autowired
+    public ReconScenarioService(
+            ObjectProvider&lt;ProcessorSettlementSource&gt; settlementSources,
+            ObjectProvider&lt;BankStatementSource&gt; bankSources,
+            ReconDatasetSeeder seeder,
+            SettlementIngestService settlementIngest,
+            BankStatementIngestService bankIngest,
+            ReconRunService recon,
+            ReconRunStore runs,
+            BankStatementStore statements,
+            LedgerService ledger,
+            BusinessCalendar calendar,
+            ReconProperties properties,
+            ReconAccountIds accountIds) {
+<span class="fc" id="L70">        this(</span>
+                settlementSources,
+                bankSources,
+                seeder,
+                settlementIngest,
+                bankIngest,
+                recon,
+                runs,
+                statements,
+                ledger,
+                calendar,
+                properties,
+                accountIds,
+<span class="fc" id="L83">                Executors.newVirtualThreadPerTaskExecutor());</span>
+<span class="fc" id="L84">    }</span>
+
+    ReconScenarioService(
+            ObjectProvider&lt;ProcessorSettlementSource&gt; settlementSources,
+            ObjectProvider&lt;BankStatementSource&gt; bankSources,
+            ReconDatasetSeeder seeder,
+            SettlementIngestService settlementIngest,
+            BankStatementIngestService bankIngest,
+            ReconRunService recon,
+            ReconRunStore runs,
+            BankStatementStore statements,
+            LedgerService ledger,
+            BusinessCalendar calendar,
+            ReconProperties properties,
+            ReconAccountIds accountIds,
+<span class="fc" id="L99">            ExecutorService executor) {</span>
+<span class="fc" id="L100">        this.settlementSources = settlementSources;</span>
+<span class="fc" id="L101">        this.bankSources = bankSources;</span>
+<span class="fc" id="L102">        this.seeder = seeder;</span>
+<span class="fc" id="L103">        this.settlementIngest = settlementIngest;</span>
+<span class="fc" id="L104">        this.bankIngest = bankIngest;</span>
+<span class="fc" id="L105">        this.recon = recon;</span>
+<span class="fc" id="L106">        this.runs = runs;</span>
+<span class="fc" id="L107">        this.statements = statements;</span>
+<span class="fc" id="L108">        this.ledger = ledger;</span>
+<span class="fc" id="L109">        this.calendar = calendar;</span>
+<span class="fc" id="L110">        this.properties = properties;</span>
+<span class="fc" id="L111">        this.accountIds = accountIds;</span>
+<span class="fc" id="L112">        this.executor = executor;</span>
+<span class="fc" id="L113">    }</span>
+
+    /** The dataset of a scenario for an account, rebuilt the same way every time. */
+    public ScenarioDataset dataset(ReconScenario scenario, String processorAccountId) {
+<span class="fc" id="L117">        return ScenarioDatasets.build(</span>
+                scenario,
+                processorAccountId,
+<span class="fc" id="L120">                properties.demoBusinessDate(),</span>
+<span class="fc" id="L121">                ledger.feeSchedule(),</span>
+<span class="fc" id="L122">                properties.disputeFeeMinor(),</span>
+<span class="fc" id="L123">                properties.openingBalanceMinor(),</span>
+<span class="fc" id="L124">                properties.bankAccountRef(),</span>
+                calendar);
+    }
+
+    /**
+     * Records a RUNNING run for a fresh account and prepares and executes it in the background.
+     *
+     * @param bankFormat the statement format, or null for {@code ledgerline.recon.bank-format}
+     * @param actor the run's trigger and audit actor, {@code recon:&lt;slug&gt;} for the public API
+     * @throws com.specshield.ledgerline.domain.recon.UnknownReconScenarioException for an unknown slug
+     * @throws ReconUnavailableException when the generators are off
+     */
+    public RunAccepted start(String slug, BankFormat bankFormat, String actor) {
+<span class="fc" id="L137">        ReconScenario scenario = ReconScenario.fromSlug(slug);</span>
+<span class="fc" id="L138">        ProcessorSettlementSource settlement = settlementSources.getIfAvailable();</span>
+<span class="fc" id="L139">        BankStatementSource bank = bankSources.getIfAvailable();</span>
+<span class="fc bfc" id="L140" title="All 4 branches covered.">        if (settlement == null || bank == null) {</span>
+<span class="fc" id="L141">            throw new ReconUnavailableException(</span>
+                    &quot;Reconciliation scenarios need the synthetic MockPay and bank generators, which are off in this&quot;
+                            + &quot; deployment.&quot;);
+        }
+<span class="fc bfc" id="L145" title="All 2 branches covered.">        BankFormat format = bankFormat == null ? properties.bankFormat() : bankFormat;</span>
+<span class="fc" id="L146">        String account = accountIds.next();</span>
+<span class="fc" id="L147">        UUID runId = recon.createRun(account, properties.demoBusinessDate(), slug, actor);</span>
+<span class="fc" id="L148">        executor.submit(() -&gt; prepareAndExecute(runId, scenario, account, format, settlement, bank));</span>
+<span class="fc" id="L149">        return new RunAccepted(runId, slug, account, RunStatus.RUNNING);</span>
+    }
+
+    void prepareAndExecute(
+            UUID runId,
+            ReconScenario scenario,
+            String account,
+            BankFormat format,
+            ProcessorSettlementSource settlement,
+            BankStatementSource bank) {
+        UUID fileId;
+        UUID statementId;
+        try {
+<span class="fc" id="L162">            ScenarioDataset dataset = dataset(scenario, account);</span>
+<span class="fc" id="L163">            seeder.seed(dataset, scenario.slug());</span>
+<span class="fc" id="L164">            GeneratedSettlement files = settlement.generate(new SettlementRequest(</span>
+                    account,
+<span class="fc" id="L166">                    dataset.businessDate(),</span>
+<span class="fc" id="L167">                    dataset.processorStartingBalanceMinor(),</span>
+<span class="fc" id="L168">                    dataset.activity(),</span>
+<span class="fc" id="L169">                    dataset.payouts(),</span>
+<span class="fc" id="L170">                    dataset.duplicateBalanceTransactionIds()));</span>
+<span class="fc" id="L171">            fileId = settlementIngest</span>
+<span class="fc" id="L172">                    .ingest(account, dataset.businessDate(), files)</span>
+<span class="fc" id="L173">                    .id();</span>
+<span class="fc" id="L174">            statementId = bankIngest</span>
+<span class="fc" id="L175">                    .ingest(account, generate(bank, dataset, 0, format))</span>
+<span class="fc" id="L176">                    .id();</span>
+<span class="fc" id="L177">            recon.recordBankDaysDelivered(runId, 1);</span>
+<span class="fc" id="L178">        } catch (RuntimeException e) {</span>
+<span class="fc" id="L179">            log.warn(&quot;recon scenario {} run {} failed before matching: {}&quot;, scenario.slug(), runId, e.getMessage());</span>
+<span class="fc" id="L180">            recon.markFailed(runId, e);</span>
+<span class="fc" id="L181">            return;</span>
+<span class="fc" id="L182">        }</span>
+        try {
+<span class="fc" id="L184">            recon.execute(runId, fileId, statementId);</span>
+<span class="fc" id="L185">        } catch (RuntimeException e) {</span>
+<span class="fc" id="L186">            log.warn(&quot;recon scenario {} run {} failed: {}&quot;, scenario.slug(), runId, e.getMessage());</span>
+<span class="fc" id="L187">        }</span>
+<span class="fc" id="L188">    }</span>
+
+    /**
+     * Delivers the scenario's next bank day to a completed run: generated with the previous closing as its opening,
+     * or the previous file's bytes again for a resend. A file that is not a duplicate is reconciled with
+     * {@link ReconRunService#rerunBankLayer}.
+     *
+     * @throws ReconRunNotFoundException for an unknown run
+     * @throws ReconRunInProgressException while the run is RUNNING
+     * @throws ReconBankDayUnavailableException when the run has no further bank day
+     * @throws ReconUnavailableException when the bank generator is off
+     */
+    public BankDayDelivered advanceBankDay(UUID runId) {
+<span class="fc" id="L201">        ReconRun run = runs.findRun(runId).orElseThrow(() -&gt; new ReconRunNotFoundException(runId));</span>
+<span class="fc bfc" id="L202" title="All 2 branches covered.">        if (run.status() == RunStatus.RUNNING) {</span>
+<span class="fc" id="L203">            throw new ReconRunInProgressException(run.processorAccountId());</span>
+        }
+<span class="fc bfc" id="L205" title="All 6 branches covered.">        if (run.status() != RunStatus.COMPLETED || run.scenario() == null || run.bankStatementId() == null) {</span>
+<span class="fc" id="L206">            throw new ReconBankDayUnavailableException(</span>
+<span class="fc" id="L207">                    &quot;run &quot; + runId + &quot; is &quot; + run.status() + &quot; and has no scenario bank days to deliver&quot;);</span>
+        }
+<span class="fc" id="L209">        BankStatementSource bank = bankSources.getIfAvailable();</span>
+<span class="fc bfc" id="L210" title="All 2 branches covered.">        if (bank == null) {</span>
+<span class="fc" id="L211">            throw new ReconUnavailableException(&quot;The synthetic bank generator is off in this deployment.&quot;);</span>
+        }
+<span class="fc" id="L213">        ScenarioDataset dataset = dataset(ReconScenario.fromSlug(run.scenario()), run.processorAccountId());</span>
+<span class="fc" id="L214">        int delivered = run.stats()</span>
+<span class="fc" id="L215">                .getOrDefault(ReconRunService.BANK_DAYS_DELIVERED, 1L)</span>
+<span class="fc" id="L216">                .intValue();</span>
+<span class="fc bfc" id="L217" title="All 2 branches covered.">        if (delivered &gt;= dataset.bankDays().size()) {</span>
+<span class="fc" id="L218">            throw new ReconBankDayUnavailableException(&quot;run &quot; + runId + &quot; has received all &quot;</span>
+<span class="fc" id="L219">                    + dataset.bankDays().size() + &quot; bank days of &quot; + run.scenario());</span>
+        }
+<span class="fc" id="L221">        RawStatement previous = statements.rawStatement(run.bankStatementId()).orElseThrow();</span>
+<span class="fc" id="L222">        BankDay day = dataset.bankDays().get(delivered);</span>
+<span class="fc bfc" id="L223" title="All 2 branches covered.">        GeneratedBankStatement file = day.byteIdenticalResendOfPrevious()</span>
+<span class="fc" id="L224">                ? new GeneratedBankStatement(previous.fileName(), previous.format(), previous.content())</span>
+<span class="fc" id="L225">                : generate(bank, dataset, delivered, previous.format());</span>
+<span class="fc" id="L226">        IngestResult result = bankIngest.ingest(run.processorAccountId(), file);</span>
+<span class="fc" id="L227">        recon.recordBankDaysDelivered(runId, delivered + 1);</span>
+<span class="fc bfc" id="L228" title="All 2 branches covered.">        if (result.outcome() != IngestResult.Outcome.DUPLICATE) {</span>
+<span class="fc" id="L229">            recon.rerunBankLayer(runId, result.id());</span>
+        }
+<span class="fc" id="L231">        return new BankDayDelivered(runId, delivered + 1, result.outcome(), result.id());</span>
+    }
+
+    private GeneratedBankStatement generate(
+            BankStatementSource bank, ScenarioDataset dataset, int index, BankFormat format) {
+<span class="fc" id="L236">        BankDay day = dataset.bankDays().get(index);</span>
+<span class="fc" id="L237">        return bank.generate(new BankStatementRequest(</span>
+<span class="fc" id="L238">                dataset.processorAccountId(),</span>
+<span class="fc" id="L239">                properties.bankAccountRef(),</span>
+<span class="fc" id="L240">                day.asOf(),</span>
+                format,
+<span class="fc" id="L242">                ScenarioDatasets.openingOf(dataset, index, properties.openingBalanceMinor()),</span>
+<span class="fc" id="L243">                day.groupStatus(),</span>
+<span class="fc" id="L244">                day.lines()));</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

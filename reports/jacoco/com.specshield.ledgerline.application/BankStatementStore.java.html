@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>BankStatementStore.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">ledgerline-api</a> &gt; <a href="index.source.html" class="el_package">com.specshield.ledgerline.application</a> &gt; <span class="el_source">BankStatementStore.java</span></div><h1>BankStatementStore.java</h1><pre class="source lang-java linenums">package com.specshield.ledgerline.application;
+
+import com.specshield.ledgerline.domain.recon.BankFormat;
+import com.specshield.ledgerline.domain.recon.BankStatement;
+import com.specshield.ledgerline.domain.recon.BankStatementLine;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+/** Port: bank statements as received (ADR 0007, D7). Writes join the caller's transaction. */
+public interface BankStatementStore {
+
+    /** A stored statement's header. */
+<span class="fc" id="L16">    record StoredBankStatement(</span>
+            UUID id,
+            String processorAccountId,
+            String accountRef,
+            LocalDate asOfDate,
+            Instant receivedAt,
+            long closingLedgerMinor,
+            UUID supersededBy) {}
+
+    Optional&lt;StoredBankStatement&gt; findStatement(UUID statementId);
+
+    /** What the report shows about a statement. */
+<span class="fc" id="L28">    record StatementHeader(</span>
+            String fileName,
+            BankFormat format,
+            String accountRef,
+            LocalDate asOfDate,
+            Integer asOfModifier,
+            String sha256,
+            Instant receivedAt) {}
+
+    Optional&lt;StatementHeader&gt; statementHeader(UUID statementId);
+
+    /** A stored statement as received. */
+<span class="fc" id="L40">    record RawStatement(String fileName, BankFormat format, String content) {}</span>
+
+    Optional&lt;RawStatement&gt; rawStatement(UUID statementId);
+
+    Optional&lt;BankStatementLine&gt; findLine(long lineId);
+
+    Optional&lt;UUID&gt; findBySha(String sha256);
+
+    /** The statement for this account and day that nothing has superseded, if any. */
+    Optional&lt;UUID&gt; findCurrent(String processorAccountId, String accountRef, LocalDate asOfDate);
+
+    /**
+     * Stores the statement and its lines. A line's text is stored as its {@link BankStatementLine#fullText()}.
+     *
+     * @return the new statement id
+     */
+    UUID insert(
+            BankStatement statement,
+            String raw,
+            String sha256,
+            String fileName,
+            String processorAccountId,
+            Instant receivedAt);
+
+    /** Points {@code oldId} at its correction. The only update ever made to the bank statement tables. */
+    void markSuperseded(UUID oldId, UUID newId);
+
+    /** The statement's lines in line order, without continuations (their text is already joined in). */
+    List&lt;BankStatementLine&gt; lines(UUID statementId);
+
+    /** The closing ledger balance of the account's latest current statement (by as-of date, then arrival), if any. */
+    Optional&lt;Long&gt; latestClosingLedger(String processorAccountId);
+
+    /** The as-of date of the account's latest current statement, if any. */
+    Optional&lt;LocalDate&gt; latestAsOfDate(String processorAccountId);
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

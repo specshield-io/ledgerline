@@ -1,0 +1,118 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>SettlementIngestService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">ledgerline-api</a> &gt; <a href="index.source.html" class="el_package">com.specshield.ledgerline.application</a> &gt; <span class="el_source">SettlementIngestService.java</span></div><h1>SettlementIngestService.java</h1><pre class="source lang-java linenums">package com.specshield.ledgerline.application;
+
+import com.specshield.ledgerline.application.ProcessorSettlementSource.GeneratedSettlement;
+import com.specshield.ledgerline.domain.Money;
+import com.specshield.ledgerline.domain.ledger.EntrySource;
+import com.specshield.ledgerline.domain.ledger.EntryType;
+import com.specshield.ledgerline.domain.ledger.PostingRules;
+import com.specshield.ledgerline.domain.recon.BusinessCalendar;
+import com.specshield.ledgerline.domain.recon.MockPaySettlementCsv;
+import com.specshield.ledgerline.domain.recon.PayoutStatus;
+import com.specshield.ledgerline.domain.recon.SettlementFile;
+import com.specshield.ledgerline.domain.recon.SettlementFormatException;
+import com.specshield.ledgerline.domain.recon.SettlementPayout;
+import java.time.Clock;
+import java.time.LocalDate;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * Ingests MockPay's settlement files (ADR 0007, D6 and D7): stores them as received, once per content digest, and books
+ * each PAID payout (Dr 1010 / Cr 1100) unless a PAYOUT entry for it exists, for example from a payout notification.
+ */
+@Service
+public class SettlementIngestService {
+
+    public static final String SOURCE_SETTLEMENT_PAYOUT = &quot;SETTLEMENT_PAYOUT&quot;;
+
+    private final SettlementStore store;
+    private final JournalStore journal;
+    private final LedgerService ledger;
+    private final ReconAudit audit;
+    private final BusinessCalendar calendar;
+    private final ReconProperties properties;
+    private final Clock clock;
+
+    public SettlementIngestService(
+            SettlementStore store,
+            JournalStore journal,
+            LedgerService ledger,
+            ReconAudit audit,
+            BusinessCalendar calendar,
+            ReconProperties properties,
+<span class="fc" id="L48">            Clock clock) {</span>
+<span class="fc" id="L49">        this.store = store;</span>
+<span class="fc" id="L50">        this.journal = journal;</span>
+<span class="fc" id="L51">        this.ledger = ledger;</span>
+<span class="fc" id="L52">        this.audit = audit;</span>
+<span class="fc" id="L53">        this.calendar = calendar;</span>
+<span class="fc" id="L54">        this.properties = properties;</span>
+<span class="fc" id="L55">        this.clock = clock;</span>
+<span class="fc" id="L56">    }</span>
+
+    /**
+     * The same itemized bytes are stored once: a repeat is audited and returns the stored file's id.
+     *
+     * @throws ReconIngestException when either file cannot be parsed or its balance identity does not hold; nothing
+     *     is stored then
+     */
+    @Transactional
+    public IngestResult ingest(String processorAccountId, LocalDate businessDate, GeneratedSettlement files) {
+<span class="fc" id="L66">        String sha = ReconAudit.sha256(files.itemizedCsv());</span>
+<span class="fc" id="L67">        Optional&lt;UUID&gt; existing = store.findFileIdBySha(sha);</span>
+<span class="fc bfc" id="L68" title="All 2 branches covered.">        if (existing.isPresent()) {</span>
+<span class="fc" id="L69">            audit.append(ReconAudit.FILE_DUPLICATE_IGNORED, detail(files.itemizedFileName(), sha));</span>
+<span class="fc" id="L70">            return IngestResult.duplicate(existing.get());</span>
+        }
+        SettlementFile parsed;
+        List&lt;SettlementPayout&gt; payouts;
+        try {
+<span class="fc" id="L75">            parsed = MockPaySettlementCsv.parse(</span>
+                    processorAccountId,
+                    businessDate,
+<span class="fc" id="L78">                    files.itemizedFileName(),</span>
+<span class="fc" id="L79">                    files.itemizedCsv(),</span>
+<span class="fc" id="L80">                    files.balanceCsv());</span>
+<span class="fc" id="L81">            payouts = SettlementPayout.derive(parsed.lines(), calendar, properties.bankCutoffUtc());</span>
+<span class="fc" id="L82">        } catch (SettlementFormatException | IllegalArgumentException e) {</span>
+<span class="fc" id="L83">            throw new ReconIngestException(e.getMessage(), e);</span>
+<span class="fc" id="L84">        }</span>
+<span class="fc" id="L85">        UUID fileId = store.insertFile(parsed, payouts, files.itemizedCsv(), files.balanceCsv(), sha, clock.instant());</span>
+
+<span class="fc" id="L87">        int posted = 0;</span>
+<span class="fc bfc" id="L88" title="All 2 branches covered.">        for (SettlementPayout payout : payouts) {</span>
+<span class="fc bfc" id="L89" title="All 4 branches covered.">            if (payout.status() == PayoutStatus.PAID &amp;&amp; !journal.existsByPayout(payout.payoutId(), EntryType.PAYOUT)) {</span>
+<span class="fc" id="L90">                EntrySource source = new EntrySource(</span>
+<span class="fc" id="L91">                        ledger.newEntryId(),</span>
+                        SOURCE_SETTLEMENT_PAYOUT,
+<span class="fc" id="L93">                        payout.payoutId(),</span>
+                        processorAccountId,
+<span class="fc" id="L95">                        payout.effectiveAt());</span>
+<span class="fc" id="L96">                ledger.post(</span>
+<span class="fc" id="L97">                        PostingRules.payout(source, payout.payoutId(), Money.usd(payout.amountMinor())),</span>
+                        ReconAudit.ACTOR);
+<span class="fc" id="L99">                posted++;</span>
+            }
+<span class="fc" id="L101">        }</span>
+
+<span class="fc" id="L103">        Map&lt;String, Object&gt; detail = detail(files.itemizedFileName(), sha);</span>
+<span class="fc" id="L104">        detail.put(&quot;rows&quot;, parsed.lines().size());</span>
+<span class="fc" id="L105">        detail.put(&quot;payouts&quot;, payouts.size());</span>
+<span class="fc" id="L106">        audit.append(ReconAudit.FILE_INGESTED, detail);</span>
+<span class="fc" id="L107">        return new IngestResult(</span>
+<span class="fc" id="L108">                IngestResult.Outcome.INGESTED, fileId, parsed.lines().size(), posted, null);</span>
+    }
+
+    static Map&lt;String, Object&gt; detail(String fileName, String sha) {
+<span class="fc" id="L112">        Map&lt;String, Object&gt; detail = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L113">        detail.put(&quot;fileName&quot;, fileName);</span>
+<span class="fc" id="L114">        detail.put(&quot;sha256&quot;, sha);</span>
+<span class="fc" id="L115">        return detail;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

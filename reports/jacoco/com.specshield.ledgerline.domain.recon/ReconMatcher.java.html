@@ -1,0 +1,717 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ReconMatcher.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">ledgerline-api</a> &gt; <a href="index.source.html" class="el_package">com.specshield.ledgerline.domain.recon</a> &gt; <span class="el_source">ReconMatcher.java</span></div><h1>ReconMatcher.java</h1><pre class="source lang-java linenums">package com.specshield.ledgerline.domain.recon;
+
+import com.specshield.ledgerline.domain.ledger.EntryType;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.UUID;
+
+/**
+ * The three-way matching engine (ADR 0007, D8). Pure and deterministic, with zero amount tolerance. Passes, in order:
+ *
+ * &lt;ol&gt;
+ *   &lt;li&gt;integrity: duplicate balance transactions, and each payout against the lines it nets (R3);
+ *   &lt;li&gt;L1 R1: each settlement line against the journal by payment id and entry type, then unmatched journal items;
+ *   &lt;li&gt;L2 R2: each PAID payout against bank credits that carry its reference token or trace id;
+ *   &lt;li&gt;L2 R4: the payouts still unmatched against MOCKPAY credits of the same amount within the arrival window;
+ *   &lt;li&gt;leftover bank lines.
+ * &lt;/ol&gt;
+ *
+ * A capture or refund booked at or after the cutoff (D-1 at the processor cutoff) is a CAPTURED_AFTER_CUTOFF
+ * reconciling item, whether MockPay lists it as unsettled or not at all.
+ *
+ * &lt;p&gt;The L3 balance proof (invariants I7 to I10) needs the ledger after the run's postings and lives in the application.
+ * Ledger effects are on the clearing accounts only (1000, 1010 and 1100), signed and debit-positive.
+ *
+ * &lt;p&gt;When several unused journal items fit one settlement line, the earliest is taken; the others stay unmatched.
+ */
+public final class ReconMatcher {
+
+    public static final String DESCRIPTOR = &quot;MOCKPAY&quot;;
+<span class="fc" id="L39">    static final Set&lt;String&gt; DEPOSIT_TYPE_CODES = Set.of(&quot;165&quot;, &quot;142&quot;);</span>
+    static final String CASH = &quot;1000&quot;;
+    static final String IN_TRANSIT = &quot;1010&quot;;
+    static final String RECEIVABLE = &quot;1100&quot;;
+
+    private ReconMatcher() {}
+
+    /** Integrity, L1 and L2. */
+    public static ReconOutcome match(ReconInput in) {
+<span class="fc" id="L48">        Run run = new Run(in);</span>
+<span class="fc" id="L49">        run.integrity();</span>
+<span class="fc" id="L50">        run.ledgerLayer();</span>
+<span class="fc" id="L51">        run.bankLayer();</span>
+<span class="fc" id="L52">        return run.outcome();</span>
+    }
+
+    /** Only the bank passes (R2, R4 and leftovers), for a later statement of a run whose L1 is done. */
+    public static ReconOutcome matchBankLayer(ReconInput in) {
+<span class="fc" id="L57">        Run run = new Run(in);</span>
+<span class="fc" id="L58">        run.bankLayer();</span>
+<span class="fc" id="L59">        return run.outcome();</span>
+    }
+
+    /**
+     * The type's default severity, or SEV1 when any ledger effect, or the difference between actual and expected, is
+     * at least the threshold.
+     */
+    public static Severity severity(
+            BreakType type, Long expected, Long actual, Map&lt;String, Long&gt; effects, long sev1ThresholdMinor) {
+<span class="fc bfc" id="L68" title="All 8 branches covered.">        boolean large = effects.values().stream().anyMatch(v -&gt; Math.absExact(v) &gt;= sev1ThresholdMinor)</span>
+                || (expected != null
+                        &amp;&amp; actual != null
+<span class="fc bfc" id="L71" title="All 2 branches covered.">                        &amp;&amp; Math.absExact(Math.subtractExact(actual, expected)) &gt;= sev1ThresholdMinor);</span>
+<span class="fc bfc" id="L72" title="All 2 branches covered.">        return large ? Severity.SEV1 : type.defaultSeverity();</span>
+    }
+
+    /** The end of the arrival window: expected arrival plus the window, in business days. */
+    public static LocalDate expectedBy(SettlementPayout payout, BusinessCalendar calendar, int windowBusinessDays) {
+<span class="fc" id="L77">        return calendar.plusBusinessDays(payout.expectedArrivalDate(), windowBusinessDays);</span>
+    }
+
+    private static final class Run {
+        private final ReconInput in;
+<span class="fc" id="L82">        private final List&lt;MatchResult&gt; matches = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L83">        private final List&lt;BreakDraft&gt; breaks = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L84">        private final List&lt;PostingRequest&gt; postings = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L85">        private final List&lt;ReconcilingItem&gt; items = new ArrayList&lt;&gt;();</span>
+        private final List&lt;SettlementPayout&gt; payouts;
+        private final List&lt;BankStatementLine&gt; bankLines;
+        private final boolean[] consumed;
+<span class="fc" id="L89">        private final Set&lt;Integer&gt; ambiguous = new HashSet&lt;&gt;();</span>
+
+<span class="fc" id="L91">        Run(ReconInput in) {</span>
+<span class="fc" id="L92">            this.in = in;</span>
+<span class="fc" id="L93">            this.payouts = in.payouts().stream()</span>
+<span class="fc" id="L94">                    .sorted(Comparator.comparing(SettlementPayout::payoutId))</span>
+<span class="fc" id="L95">                    .toList();</span>
+<span class="fc" id="L96">            this.bankLines = in.bankLines().stream()</span>
+<span class="fc" id="L97">                    .sorted(Comparator.comparingInt(BankStatementLine::lineNo))</span>
+<span class="fc" id="L98">                    .toList();</span>
+<span class="fc" id="L99">            this.consumed = new boolean[bankLines.size()];</span>
+<span class="fc bfc" id="L100" title="All 2 branches covered.">            for (int i = 0; i &lt; bankLines.size(); i++) {</span>
+<span class="fc" id="L101">                consumed[i] = in.alreadyConsumedBankLineIds()</span>
+<span class="fc" id="L102">                        .contains(bankLines.get(i).id());</span>
+            }
+<span class="fc" id="L104">        }</span>
+
+        // ---- pass 0: integrity -------------------------------------------------------------------------------
+
+        void integrity() {
+<span class="fc" id="L109">            Map&lt;String, SettlementLine&gt; first = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc bfc" id="L110" title="All 2 branches covered.">            for (SettlementLine line : in.lines()) {</span>
+<span class="fc" id="L111">                SettlementLine earlier = first.putIfAbsent(line.balanceTransactionId(), line);</span>
+<span class="fc bfc" id="L112" title="All 2 branches covered.">                if (earlier != null) {</span>
+<span class="fc" id="L113">                    breaks.add(lineBreak(</span>
+                            BreakType.DUPLICATE_SETTLEMENT_LINE,
+                            line,
+<span class="fc" id="L116">                            line.payoutId(),</span>
+                            null,
+                            null,
+<span class="fc" id="L119">                            line.netMinor(),</span>
+<span class="fc" id="L120">                            Map.of(),</span>
+                            &quot;IGNORE_DUPLICATE_CLAIM_PSP&quot;,
+                            new RuleAttempt(
+                                    MatchRule.R1,
+                                    &quot;DUPLICATE&quot;,
+<span class="fc" id="L125">                                    &quot;balance transaction &quot; + line.balanceTransactionId() + &quot; is already on line &quot;</span>
+<span class="fc" id="L126">                                            + earlier.lineNo())));</span>
+                }
+<span class="fc" id="L128">            }</span>
+<span class="fc bfc" id="L129" title="All 2 branches covered.">            for (SettlementPayout payout : payouts) {</span>
+<span class="fc" id="L130">                long sum = 0;</span>
+<span class="fc" id="L131">                int count = 0;</span>
+<span class="fc" id="L132">                Long payoutRow = null;</span>
+<span class="fc bfc" id="L133" title="All 2 branches covered.">                for (SettlementLine line : in.lines()) {</span>
+<span class="fc bfc" id="L134" title="All 2 branches covered.">                    if (payout.payoutId().equals(line.payoutId())) {</span>
+<span class="fc bfc" id="L135" title="All 2 branches covered.">                        if (line.category() == ReportingCategory.PAYOUT) {</span>
+<span class="fc" id="L136">                            payoutRow = line.id();</span>
+                        } else {
+<span class="fc" id="L138">                            sum = Math.addExact(sum, line.netMinor());</span>
+<span class="fc" id="L139">                            count++;</span>
+                        }
+                    }
+<span class="fc" id="L142">                }</span>
+<span class="fc bfc" id="L143" title="All 2 branches covered.">                if (sum == payout.amountMinor()) {</span>
+<span class="fc" id="L144">                    matches.add(new MatchResult(</span>
+                            BreakLayer.L2,
+                            MatchRule.R3,
+                            null,
+                            null,
+<span class="fc" id="L149">                            payout.payoutId(),</span>
+                            null,
+<span class="fc" id="L151">                            payout.amountMinor(),</span>
+                            100,
+<span class="fc" id="L153">                            Map.of(&quot;lines&quot;, count)));</span>
+                } else {
+<span class="fc" id="L155">                    breaks.add(draft(</span>
+                            BreakType.PAYOUT_NETTING_DIFFERENCE,
+                            BreakStatus.OPEN,
+                            null,
+                            null,
+<span class="fc" id="L160">                            payout.payoutId(),</span>
+                            null,
+                            payoutRow,
+                            null,
+<span class="fc" id="L164">                            payout.amountMinor(),</span>
+<span class="fc" id="L165">                            sum,</span>
+<span class="fc" id="L166">                            Map.of(),</span>
+                            null,
+                            null,
+<span class="fc" id="L169">                            List.of(),</span>
+<span class="fc" id="L170">                            List.of(new RuleAttempt(</span>
+                                    MatchRule.R3,
+                                    &quot;NETTING_DIFFERS&quot;,
+<span class="fc" id="L173">                                    &quot;payout &quot; + payout.amountMinor() + &quot;, its &quot; + count + &quot; lines net &quot; + sum))));</span>
+                }
+<span class="fc" id="L175">            }</span>
+<span class="fc" id="L176">        }</span>
+
+        // ---- L1 R1 -------------------------------------------------------------------------------------------
+
+        /** D-1 at the processor cutoff: activity from then on is not yet settled by MockPay (ADR 0007, D5). */
+        private Instant cutoff() {
+<span class="fc" id="L182">            return in.businessDate()</span>
+<span class="fc" id="L183">                    .minusDays(1)</span>
+<span class="fc" id="L184">                    .atTime(in.policy().processorCutoffUtc())</span>
+<span class="fc" id="L185">                    .toInstant(ZoneOffset.UTC);</span>
+        }
+
+        private void afterCutoff(LedgerItem item) {
+<span class="fc" id="L189">            items.add(new ReconcilingItem(</span>
+                    ReconcilingItem.CAPTURED_AFTER_CUTOFF,
+<span class="fc bfc" id="L191" title="All 2 branches covered.">                    item.paymentId() != null ? item.paymentId() : item.entryId().toString(),</span>
+<span class="fc" id="L192">                    item.netMinor(),</span>
+<span class="fc" id="L193">                    in.calendar().nextBusinessDay(in.businessDate())));</span>
+<span class="fc" id="L194">        }</span>
+
+        void ledgerLayer() {
+<span class="fc" id="L197">            Instant cutoff = cutoff();</span>
+<span class="fc" id="L198">            List&lt;LedgerItem&gt; ledger = in.ledgerItems().stream()</span>
+<span class="fc" id="L199">                    .sorted(Comparator.comparing(LedgerItem::effectiveAt).thenComparing(LedgerItem::entryId))</span>
+<span class="fc" id="L200">                    .toList();</span>
+<span class="fc" id="L201">            boolean[] used = new boolean[ledger.size()];</span>
+<span class="fc" id="L202">            Set&lt;String&gt; seen = new HashSet&lt;&gt;();</span>
+<span class="fc bfc" id="L203" title="All 2 branches covered.">            for (SettlementLine line : in.lines()) {</span>
+<span class="fc" id="L204">                EntryType expectedType = entryTypeFor(line.category());</span>
+<span class="fc bfc" id="L205" title="All 4 branches covered.">                if (!seen.add(line.balanceTransactionId()) || expectedType == null) {</span>
+<span class="fc" id="L206">                    continue;</span>
+                }
+<span class="fc" id="L208">                int found = -1;</span>
+<span class="fc bfc" id="L209" title="All 4 branches covered.">                for (int i = 0; i &lt; ledger.size() &amp;&amp; found &lt; 0; i++) {</span>
+<span class="fc bfc" id="L210" title="All 4 branches covered.">                    if (!used[i] &amp;&amp; fits(ledger.get(i), expectedType, line)) {</span>
+<span class="fc" id="L211">                        found = i;</span>
+                    }
+                }
+<span class="fc bfc" id="L214" title="All 2 branches covered.">                if (found &lt; 0) {</span>
+<span class="fc" id="L215">                    notBooked(line, expectedType);</span>
+                } else {
+<span class="fc" id="L217">                    used[found] = true;</span>
+<span class="fc" id="L218">                    compare(line, ledger.get(found));</span>
+                }
+<span class="fc" id="L220">            }</span>
+<span class="fc bfc" id="L221" title="All 2 branches covered.">            for (int i = 0; i &lt; ledger.size(); i++) {</span>
+<span class="fc" id="L222">                LedgerItem item = ledger.get(i);</span>
+<span class="fc bfc" id="L223" title="All 4 branches covered.">                boolean capturesOrRefunds = item.type() == EntryType.CAPTURE || item.type() == EntryType.REFUND;</span>
+<span class="fc bfc" id="L224" title="All 4 branches covered.">                if (used[i] || !capturesOrRefunds) {</span>
+<span class="fc" id="L225">                    continue;</span>
+                }
+<span class="fc bfc" id="L227" title="All 2 branches covered.">                if (item.effectiveAt().isBefore(cutoff)) {</span>
+<span class="fc" id="L228">                    breaks.add(draft(</span>
+                            BreakType.MISSING_AT_PROCESSOR,
+                            BreakStatus.OPEN,
+<span class="fc" id="L231">                            item.orderId(),</span>
+<span class="fc" id="L232">                            item.paymentId(),</span>
+<span class="fc" id="L233">                            item.payoutId(),</span>
+<span class="fc" id="L234">                            item.entryId(),</span>
+                            null,
+                            null,
+<span class="fc" id="L237">                            item.netMinor(),</span>
+                            null,
+<span class="fc" id="L239">                            Map.of(RECEIVABLE, Math.negateExact(item.netMinor())),</span>
+                            null,
+                            null,
+<span class="fc" id="L242">                            List.of(),</span>
+<span class="fc" id="L243">                            List.of(new RuleAttempt(</span>
+                                    MatchRule.R1,
+                                    &quot;NO_CANDIDATE&quot;,
+<span class="fc" id="L246">                                    &quot;no &quot; + lineCategoryFor(item.type()) + &quot; line for payment_id &quot; + item.paymentId()</span>
+                                            + &quot; booked before the &quot; + cutoff + &quot; cutoff&quot;))));
+                } else {
+<span class="fc" id="L249">                    afterCutoff(item);</span>
+                }
+            }
+<span class="fc" id="L252">        }</span>
+
+        private static EntryType entryTypeFor(ReportingCategory category) {
+<span class="fc bfc" id="L255" title="All 5 branches covered.">            return switch (category) {</span>
+<span class="fc" id="L256">                case CHARGE -&gt; EntryType.CAPTURE;</span>
+<span class="fc" id="L257">                case REFUND -&gt; EntryType.REFUND;</span>
+<span class="fc" id="L258">                case DISPUTE -&gt; EntryType.DISPUTE;</span>
+<span class="fc" id="L259">                case PAYOUT_REVERSAL -&gt; EntryType.PAYOUT_REVERSAL;</span>
+<span class="fc" id="L260">                case FEE, PAYOUT -&gt; null;</span>
+            };
+        }
+
+        private static String lineCategoryFor(EntryType type) {
+<span class="fc bfc" id="L265" title="All 2 branches covered.">            return type == EntryType.CAPTURE ? &quot;charge&quot; : &quot;refund&quot;;</span>
+        }
+
+        private static boolean fits(LedgerItem item, EntryType expectedType, SettlementLine line) {
+<span class="fc bfc" id="L269" title="All 2 branches covered.">            if (item.type() != expectedType) {</span>
+<span class="fc" id="L270">                return false;</span>
+            }
+<span class="fc bfc" id="L272" title="All 3 branches covered.">            return switch (expectedType) {</span>
+<span class="fc" id="L273">                case PAYOUT_REVERSAL -&gt; Objects.equals(item.payoutId(), line.relatedPayoutId());</span>
+                case REFUND -&gt;
+<span class="fc bfc" id="L275" title="All 2 branches covered.">                    Objects.equals(item.paymentId(), line.paymentId())</span>
+<span class="fc bfc" id="L276" title="All 2 branches covered.">                            &amp;&amp; Math.absExact(item.grossMinor()) == Math.absExact(line.grossMinor());</span>
+<span class="fc" id="L277">                default -&gt; Objects.equals(item.paymentId(), line.paymentId());</span>
+            };
+        }
+
+        private void compare(SettlementLine line, LedgerItem item) {
+<span class="fc bfc" id="L282" title="All 2 branches covered.">            if (line.grossMinor() != item.grossMinor()) {</span>
+<span class="fc" id="L283">                breaks.add(lineBreak(</span>
+                        BreakType.AMOUNT_MISMATCH,
+                        line,
+<span class="fc" id="L286">                        line.payoutId(),</span>
+<span class="fc" id="L287">                        item.entryId(),</span>
+<span class="fc" id="L288">                        item.netMinor(),</span>
+<span class="fc" id="L289">                        line.netMinor(),</span>
+<span class="fc" id="L290">                        Map.of(RECEIVABLE, Math.subtractExact(line.netMinor(), item.netMinor())),</span>
+                        null,
+                        new RuleAttempt(
+                                MatchRule.R1,
+                                &quot;GROSS_DIFFERS&quot;,
+<span class="fc" id="L295">                                &quot;expected &quot; + item.grossMinor() + &quot;, actual &quot; + line.grossMinor())));</span>
+<span class="fc bfc" id="L296" title="All 2 branches covered.">            } else if (line.feeMinor() != item.feeMinor()) {</span>
+<span class="fc" id="L297">                breaks.add(lineBreak(</span>
+                        BreakType.FEE_MISMATCH,
+                        line,
+<span class="fc" id="L300">                        line.payoutId(),</span>
+<span class="fc" id="L301">                        item.entryId(),</span>
+<span class="fc" id="L302">                        item.feeMinor(),</span>
+<span class="fc" id="L303">                        line.feeMinor(),</span>
+<span class="fc" id="L304">                        Map.of(RECEIVABLE, Math.negateExact(Math.subtractExact(line.feeMinor(), item.feeMinor()))),</span>
+                        null,
+                        new RuleAttempt(
+                                MatchRule.R1,
+                                &quot;FEE_DIFFERS&quot;,
+<span class="fc" id="L309">                                &quot;expected &quot; + item.feeMinor() + &quot;, actual &quot; + line.feeMinor())));</span>
+            } else {
+<span class="fc" id="L311">                Map&lt;String, Object&gt; explanation = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L312">                explanation.put(&quot;gross&quot;, line.grossMinor());</span>
+<span class="fc" id="L313">                explanation.put(&quot;fee&quot;, line.feeMinor());</span>
+<span class="fc" id="L314">                explanation.put(&quot;net&quot;, line.netMinor());</span>
+<span class="fc bfc" id="L315" title="All 4 branches covered.">                if (line.payoutId() == null &amp;&amp; !item.effectiveAt().isBefore(cutoff())) {</span>
+                    // Matched, but unsettled: it sits in MockPay's ending balance until the next file.
+<span class="fc" id="L317">                    afterCutoff(item);</span>
+                }
+<span class="fc" id="L319">                matches.add(new MatchResult(</span>
+                        BreakLayer.L1,
+                        MatchRule.R1,
+<span class="fc" id="L322">                        item.entryId(),</span>
+<span class="fc" id="L323">                        line.id(),</span>
+<span class="fc" id="L324">                        line.payoutId(),</span>
+                        null,
+<span class="fc" id="L326">                        line.netMinor(),</span>
+                        100,
+                        explanation));
+            }
+<span class="fc" id="L330">        }</span>
+
+        private void notBooked(SettlementLine line, EntryType expectedType) {
+<span class="fc bfc" id="L333" title="All 2 branches covered.">            boolean reversal = expectedType == EntryType.PAYOUT_REVERSAL;</span>
+<span class="fc" id="L334">            String detail = &quot;no unmatched &quot; + expectedType + &quot; for &quot;</span>
+<span class="fc bfc" id="L335" title="All 2 branches covered.">                    + (reversal ? &quot;payout &quot; + line.relatedPayoutId() : &quot;payment_id &quot; + line.paymentId());</span>
+<span class="fc bfc" id="L336" title="All 4 branches covered.">            BreakType type = switch (expectedType) {</span>
+<span class="fc" id="L337">                case CAPTURE -&gt; BreakType.MISSING_IN_LEDGER;</span>
+<span class="fc" id="L338">                case REFUND -&gt; BreakType.REFUND_NOT_BOOKED;</span>
+<span class="fc" id="L339">                case DISPUTE -&gt; BreakType.DISPUTE_NOT_BOOKED;</span>
+<span class="fc" id="L340">                default -&gt; BreakType.PAYOUT_REVERSAL_NOT_BOOKED;</span>
+            };
+<span class="fc bfc" id="L342" title="All 2 branches covered.">            Map&lt;String, Long&gt; effects = reversal</span>
+<span class="fc" id="L343">                    ? Map.of(RECEIVABLE, line.grossMinor(), IN_TRANSIT, Math.negateExact(line.grossMinor()))</span>
+<span class="fc" id="L344">                    : Map.of(RECEIVABLE, line.netMinor());</span>
+<span class="fc" id="L345">            breaks.add(lineBreak(</span>
+                    type,
+                    line,
+<span class="fc bfc" id="L348" title="All 2 branches covered.">                    reversal ? line.relatedPayoutId() : line.payoutId(),</span>
+                    null,
+                    null,
+<span class="fc" id="L351">                    line.netMinor(),</span>
+                    effects,
+                    null,
+                    new RuleAttempt(MatchRule.R1, &quot;NO_CANDIDATE&quot;, detail)));
+<span class="fc" id="L355">        }</span>
+
+        private BreakDraft lineBreak(
+                BreakType type,
+                SettlementLine line,
+                String payoutId,
+                UUID entryId,
+                Long expected,
+                Long actual,
+                Map&lt;String, Long&gt; effects,
+                String action,
+                RuleAttempt attempt) {
+<span class="fc" id="L367">            return draft(</span>
+                    type,
+                    BreakStatus.OPEN,
+<span class="fc" id="L370">                    line.orderId(),</span>
+<span class="fc" id="L371">                    line.paymentId(),</span>
+                    payoutId,
+                    entryId,
+<span class="fc" id="L374">                    line.id(),</span>
+                    null,
+                    expected,
+                    actual,
+                    effects,
+                    null,
+                    action,
+<span class="fc" id="L381">                    List.of(),</span>
+<span class="fc" id="L382">                    List.of(attempt));</span>
+        }
+
+        // ---- L2 R2 and R4, leftovers -------------------------------------------------------------------------
+
+        void bankLayer() {
+<span class="fc bfc" id="L388" title="All 2 branches covered.">            if (in.statementAsOf() == null) {</span>
+<span class="fc" id="L389">                return;</span>
+            }
+<span class="fc" id="L391">            List&lt;SettlementPayout&gt; byAmount = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L392">            Map&lt;String, RuleAttempt&gt; referenceAttempts = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc bfc" id="L393" title="All 2 branches covered.">            for (SettlementPayout payout : payouts) {</span>
+<span class="fc bfc" id="L394" title="All 2 branches covered.">                if (payout.status() != PayoutStatus.PAID</span>
+<span class="fc bfc" id="L395" title="All 2 branches covered.">                        || in.alreadyMatchedPayoutIds().contains(payout.payoutId())) {</span>
+<span class="fc" id="L396">                    continue;</span>
+                }
+<span class="fc" id="L398">                List&lt;Integer&gt; referencing = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L399">                List&lt;Integer&gt; exact = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L400" title="All 2 branches covered.">                for (int i = 0; i &lt; bankLines.size(); i++) {</span>
+<span class="fc" id="L401">                    BankStatementLine line = bankLines.get(i);</span>
+<span class="fc bfc" id="L402" title="All 6 branches covered.">                    if (available(i) &amp;&amp; DEPOSIT_TYPE_CODES.contains(line.typeCode()) &amp;&amp; references(payout, line)) {</span>
+<span class="fc" id="L403">                        referencing.add(i);</span>
+<span class="fc bfc" id="L404" title="All 2 branches covered.">                        if (line.amountMinor() == payout.amountMinor()) {</span>
+<span class="fc" id="L405">                            exact.add(i);</span>
+                        }
+                    }
+                }
+<span class="fc bfc" id="L409" title="All 2 branches covered.">                if (exact.size() == 1) {</span>
+<span class="fc" id="L410">                    deposit(payout, exact.getFirst(), MatchRule.R2, 100, Map.of(&quot;reference&quot;, payout.referenceToken()));</span>
+<span class="fc bfc" id="L411" title="All 2 branches covered.">                } else if (referencing.size() == 1) {</span>
+<span class="fc" id="L412">                    BankStatementLine line = bankLines.get(referencing.getFirst());</span>
+<span class="fc" id="L413">                    consumed[referencing.getFirst()] = true;</span>
+<span class="fc" id="L414">                    breaks.add(draft(</span>
+                            BreakType.PAYOUT_AMOUNT_MISMATCH,
+                            BreakStatus.OPEN,
+                            null,
+                            null,
+<span class="fc" id="L419">                            payout.payoutId(),</span>
+                            null,
+                            null,
+<span class="fc" id="L422">                            line.id(),</span>
+<span class="fc" id="L423">                            payout.amountMinor(),</span>
+<span class="fc" id="L424">                            line.amountMinor(),</span>
+<span class="fc" id="L425">                            Map.of(CASH, line.amountMinor()),</span>
+                            null,
+                            null,
+<span class="fc" id="L428">                            List.of(),</span>
+<span class="fc" id="L429">                            List.of(new RuleAttempt(</span>
+                                    MatchRule.R2,
+                                    &quot;AMOUNT_DIFFERS&quot;,
+<span class="fc" id="L432">                                    &quot;payout &quot; + payout.amountMinor() + &quot;, bank line &quot; + line.lineNo() + &quot; &quot;</span>
+<span class="fc" id="L433">                                            + line.amountMinor()))));</span>
+<span class="fc" id="L434">                } else {</span>
+<span class="fc" id="L435">                    byAmount.add(payout);</span>
+<span class="fc" id="L436">                    referenceAttempts.put(</span>
+<span class="fc" id="L437">                            payout.payoutId(),</span>
+                            new RuleAttempt(
+                                    MatchRule.R2,
+<span class="fc bfc" id="L440" title="All 2 branches covered.">                                    referencing.isEmpty() ? &quot;NO_REFERENCE&quot; : &quot;SEVERAL_REFERENCES&quot;,</span>
+<span class="fc bfc" id="L441" title="All 2 branches covered.">                                    referencing.isEmpty()</span>
+<span class="fc" id="L442">                                            ? &quot;no bank credit names &quot; + payout.referenceToken() + &quot; or its trace id&quot;</span>
+<span class="fc" id="L443">                                            : referencing.size() + &quot; bank credits name &quot; + payout.referenceToken()));</span>
+                }
+<span class="fc" id="L445">            }</span>
+<span class="fc bfc" id="L446" title="All 2 branches covered.">            for (SettlementPayout payout : byAmount) {</span>
+<span class="fc" id="L447">                byAmountAndWindow(payout, referenceAttempts.get(payout.payoutId()));</span>
+<span class="fc" id="L448">            }</span>
+<span class="fc" id="L449">            leftovers();</span>
+<span class="fc" id="L450">        }</span>
+
+        private void byAmountAndWindow(SettlementPayout payout, RuleAttempt referenceAttempt) {
+<span class="fc" id="L453">            LocalDate expected = payout.expectedArrivalDate();</span>
+<span class="fc" id="L454">            LocalDate end = expectedBy(payout, in.calendar(), in.policy().arrivalWindowBusinessDays());</span>
+<span class="fc" id="L455">            List&lt;Integer&gt; found = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L456" title="All 2 branches covered.">            for (int i = 0; i &lt; bankLines.size(); i++) {</span>
+<span class="fc" id="L457">                BankStatementLine line = bankLines.get(i);</span>
+<span class="fc bfc" id="L458" title="All 2 branches covered.">                if (available(i)</span>
+<span class="fc bfc" id="L459" title="All 2 branches covered.">                        &amp;&amp; line.direction() == Direction.CREDIT</span>
+<span class="fc bfc" id="L460" title="All 2 branches covered.">                        &amp;&amp; line.amountMinor() == payout.amountMinor()</span>
+<span class="fc bfc" id="L461" title="All 2 branches covered.">                        &amp;&amp; !line.valueDate().isBefore(expected)</span>
+<span class="fc bfc" id="L462" title="All 2 branches covered.">                        &amp;&amp; !line.valueDate().isAfter(end)</span>
+<span class="fc bfc" id="L463" title="All 2 branches covered.">                        &amp;&amp; line.fullText().contains(DESCRIPTOR)) {</span>
+<span class="fc" id="L464">                    found.add(i);</span>
+                }
+            }
+<span class="fc bfc" id="L467" title="All 2 branches covered.">            if (found.size() == 1) {</span>
+<span class="fc" id="L468">                int i = found.getFirst();</span>
+<span class="fc" id="L469">                deposit(</span>
+                        payout,
+                        i,
+                        MatchRule.R4,
+<span class="fc" id="L473">                        score(payout, bankLines.get(i)),</span>
+<span class="fc" id="L474">                        Map.of(&quot;businessDaysLate&quot;, late(payout, bankLines.get(i)), &quot;reference&quot;, false));</span>
+<span class="fc" id="L475">                return;</span>
+            }
+<span class="fc bfc" id="L477" title="All 2 branches covered.">            if (found.size() &gt; 1) {</span>
+<span class="fc" id="L478">                ambiguous.addAll(found);</span>
+<span class="fc" id="L479">                List&lt;MatchCandidate&gt; candidates = found.stream()</span>
+<span class="fc" id="L480">                        .map(bankLines::get)</span>
+<span class="fc" id="L481">                        .sorted(Comparator.comparingInt((BankStatementLine l) -&gt; score(payout, l))</span>
+<span class="fc" id="L482">                                .reversed()</span>
+<span class="fc" id="L483">                                .thenComparing(BankStatementLine::id, Comparator.nullsLast(Comparator.naturalOrder()))</span>
+<span class="fc" id="L484">                                .thenComparingInt(BankStatementLine::lineNo))</span>
+<span class="fc" id="L485">                        .map(l -&gt; candidate(payout, l))</span>
+<span class="fc" id="L486">                        .toList();</span>
+<span class="fc" id="L487">                breaks.add(draft(</span>
+                        BreakType.AMBIGUOUS_MATCH,
+                        BreakStatus.OPEN,
+                        null,
+                        null,
+<span class="fc" id="L492">                        payout.payoutId(),</span>
+                        null,
+                        null,
+                        null,
+<span class="fc" id="L496">                        payout.amountMinor(),</span>
+                        null,
+<span class="fc" id="L498">                        Map.of(CASH, payout.amountMinor()),</span>
+                        end,
+                        &quot;PICK_CANDIDATE&quot;,
+                        candidates,
+<span class="fc" id="L502">                        List.of(</span>
+                                referenceAttempt,
+                                new RuleAttempt(
+                                        MatchRule.R4,
+                                        &quot;AMBIGUOUS&quot;,
+<span class="fc" id="L507">                                        found.size() + &quot; MOCKPAY credits of &quot; + payout.amountMinor() + &quot; between &quot;</span>
+                                                + expected + &quot; and &quot; + end))));
+<span class="fc" id="L509">                return;</span>
+            }
+<span class="fc bfc" id="L511" title="All 2 branches covered.">            boolean inTransit = !in.statementAsOf().isAfter(end);</span>
+<span class="fc" id="L512">            List&lt;RuleAttempt&gt; attempts = List.of(</span>
+                    referenceAttempt,
+                    new RuleAttempt(
+                            MatchRule.R4,
+                            &quot;NO_CANDIDATE&quot;,
+<span class="fc" id="L517">                            &quot;no MOCKPAY credit of &quot; + payout.amountMinor() + &quot; between &quot; + expected + &quot; and &quot; + end));</span>
+<span class="fc" id="L518">            breaks.add(draft(</span>
+<span class="fc bfc" id="L519" title="All 2 branches covered.">                    inTransit ? BreakType.PAYOUT_IN_TRANSIT : BreakType.PAYOUT_OVERDUE,</span>
+<span class="fc bfc" id="L520" title="All 2 branches covered.">                    inTransit ? BreakStatus.IN_TRANSIT : BreakStatus.OPEN,</span>
+                    null,
+                    null,
+<span class="fc" id="L523">                    payout.payoutId(),</span>
+                    null,
+                    null,
+                    null,
+<span class="fc" id="L527">                    payout.amountMinor(),</span>
+                    null,
+<span class="fc" id="L529">                    Map.of(),</span>
+                    end,
+                    null,
+<span class="fc" id="L532">                    List.of(),</span>
+                    attempts));
+<span class="fc bfc" id="L534" title="All 2 branches covered.">            if (inTransit) {</span>
+<span class="fc" id="L535">                items.add(</span>
+<span class="fc" id="L536">                        new ReconcilingItem(ReconcilingItem.IN_TRANSIT, payout.payoutId(), payout.amountMinor(), end));</span>
+            }
+<span class="fc" id="L538">        }</span>
+
+        /** 100 - 10 per business day late - 20 without the payout's reference, never below 0. */
+        private int score(SettlementPayout payout, BankStatementLine line) {
+<span class="fc bfc" id="L542" title="All 2 branches covered.">            return Math.max(0, 100 - 10 * late(payout, line) - (references(payout, line) ? 0 : 20));</span>
+        }
+
+        private MatchCandidate candidate(SettlementPayout payout, BankStatementLine line) {
+<span class="fc" id="L546">            int late = late(payout, line);</span>
+<span class="fc" id="L547">            boolean referenced = references(payout, line);</span>
+<span class="fc" id="L548">            List&lt;String&gt; reasons = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L549">            reasons.add(&quot;amount equals payout &quot; + payout.payoutId());</span>
+<span class="fc bfc" id="L550" title="All 2 branches covered.">            reasons.add(late == 0 ? &quot;value date on the expected day&quot; : &quot;value date &quot; + late + &quot; business days late&quot;);</span>
+<span class="fc" id="L551">            reasons.add(&quot;text contains &quot; + DESCRIPTOR);</span>
+<span class="pc bpc" id="L552" title="1 of 2 branches missed.">            reasons.add(referenced ? &quot;names &quot; + payout.referenceToken() : &quot;no payout reference&quot;);</span>
+<span class="fc" id="L553">            return new MatchCandidate(</span>
+<span class="fc" id="L554">                    String.valueOf(line.id()), line.amountMinor(), line.valueDate(), score(payout, line), reasons);</span>
+        }
+
+        private int late(SettlementPayout payout, BankStatementLine line) {
+<span class="fc" id="L558">            return in.calendar().businessDaysBetween(payout.expectedArrivalDate(), line.valueDate());</span>
+        }
+
+        private void deposit(SettlementPayout payout, int index, MatchRule rule, int score, Map&lt;String, Object&gt; why) {
+<span class="fc" id="L562">            BankStatementLine line = bankLines.get(index);</span>
+<span class="fc" id="L563">            consumed[index] = true;</span>
+<span class="fc" id="L564">            matches.add(new MatchResult(</span>
+<span class="fc" id="L565">                    BreakLayer.L2, rule, null, null, payout.payoutId(), line.id(), payout.amountMinor(), score, why));</span>
+<span class="fc" id="L566">            postings.add(new PostingRequest(</span>
+<span class="fc" id="L567">                    EntryType.BANK_DEPOSIT, payout.payoutId(), line.id(), line.amountMinor(), line.valueDate()));</span>
+<span class="fc" id="L568">        }</span>
+
+        private void leftovers() {
+<span class="fc bfc" id="L571" title="All 2 branches covered.">            for (int i = 0; i &lt; bankLines.size(); i++) {</span>
+<span class="fc" id="L572">                BankStatementLine line = bankLines.get(i);</span>
+<span class="fc bfc" id="L573" title="All 4 branches covered.">                if (!available(i) || ambiguous.contains(i)) {</span>
+<span class="fc" id="L574">                    continue;</span>
+                }
+<span class="fc bfc" id="L576" title="All 2 branches covered.">                if (line.direction() == Direction.CREDIT) {</span>
+<span class="fc" id="L577">                    breaks.add(bankBreak(</span>
+                            BreakType.UNEXPECTED_BANK_CREDIT,
+                            line,
+<span class="fc" id="L580">                            Map.of(),</span>
+                            null,
+<span class="fc" id="L582">                            List.of(</span>
+                                    new RuleAttempt(
+                                            MatchRule.R2, &quot;NO_PAYOUT&quot;, &quot;names no PAID payout's reference or trace id&quot;),
+                                    new RuleAttempt(
+                                            MatchRule.R4,
+                                            &quot;NO_PAYOUT&quot;,
+<span class="fc" id="L588">                                            &quot;no unmatched payout of &quot; + line.amountMinor() + &quot; is due&quot;))));</span>
+<span class="fc" id="L589">                    postings.add(new PostingRequest(</span>
+<span class="fc" id="L590">                            EntryType.UNIDENTIFIED_RECEIPT, null, line.id(), line.amountMinor(), line.valueDate()));</span>
+                } else {
+<span class="fc" id="L592">                    breaks.add(bankBreak(</span>
+                            BreakType.UNEXPECTED_BANK_DEBIT,
+                            line,
+<span class="fc" id="L595">                            Map.of(CASH, Math.negateExact(line.amountMinor())),</span>
+<span class="fc bfc" id="L596" title="All 2 branches covered.">                            &quot;698&quot;.equals(line.typeCode()) ? &quot;BOOK_BANK_FEE&quot; : &quot;INVESTIGATE&quot;,</span>
+<span class="fc" id="L597">                            List.of(new RuleAttempt(</span>
+                                    MatchRule.R2,
+                                    &quot;DEBIT&quot;,
+<span class="fc" id="L600">                                    &quot;type &quot; + line.typeCode() + &quot; is a debit, never a payout&quot;))));</span>
+                }
+            }
+<span class="fc" id="L603">        }</span>
+
+        private BreakDraft bankBreak(
+                BreakType type,
+                BankStatementLine line,
+                Map&lt;String, Long&gt; effects,
+                String action,
+                List&lt;RuleAttempt&gt; attempts) {
+<span class="fc" id="L611">            return draft(</span>
+                    type,
+                    BreakStatus.OPEN,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+<span class="fc" id="L619">                    line.id(),</span>
+                    null,
+<span class="fc" id="L621">                    line.amountMinor(),</span>
+                    effects,
+                    null,
+                    action,
+<span class="fc" id="L625">                    List.of(),</span>
+                    attempts);
+        }
+
+        private boolean available(int index) {
+<span class="fc bfc" id="L630" title="All 2 branches covered.">            return !consumed[index];</span>
+        }
+
+        private static boolean references(SettlementPayout payout, BankStatementLine line) {
+<span class="fc" id="L634">            String text = line.fullText();</span>
+<span class="fc bfc" id="L635" title="All 2 branches covered.">            return payout.referenceToken().equals(line.customerRef())</span>
+<span class="pc bpc" id="L636" title="1 of 2 branches missed.">                    || text.contains(payout.referenceToken())</span>
+<span class="pc bpc" id="L637" title="1 of 4 branches missed.">                    || (payout.traceId() != null &amp;&amp; text.contains(payout.traceId()));</span>
+        }
+
+        // ---- building and ordering ----------------------------------------------------------------------------
+
+        private BreakDraft draft(
+                BreakType type,
+                BreakStatus status,
+                UUID orderId,
+                String paymentId,
+                String payoutId,
+                UUID entryId,
+                Long settlementLineId,
+                Long bankLineId,
+                Long expected,
+                Long actual,
+                Map&lt;String, Long&gt; effects,
+                LocalDate expectedBy,
+                String action,
+                List&lt;MatchCandidate&gt; candidates,
+                List&lt;RuleAttempt&gt; attempts) {
+<span class="fc" id="L658">            return new BreakDraft(</span>
+<span class="fc" id="L659">                    type.layer(),</span>
+                    type,
+<span class="fc" id="L661">                    severity(type, expected, actual, effects, in.policy().sev1ThresholdMinor()),</span>
+                    status,
+                    orderId,
+                    paymentId,
+                    payoutId,
+                    entryId,
+                    settlementLineId,
+                    bankLineId,
+                    expected,
+                    actual,
+                    effects,
+                    expectedBy,
+                    action,
+                    candidates,
+                    attempts);
+        }
+
+        ReconOutcome outcome() {
+<span class="fc" id="L679">            List&lt;MatchResult&gt; sortedMatches = matches.stream()</span>
+<span class="fc" id="L680">                    .sorted(Comparator.comparing(MatchResult::layer)</span>
+<span class="fc" id="L681">                            .thenComparing(MatchResult::rule)</span>
+<span class="fc" id="L682">                            .thenComparing(m -&gt;</span>
+<span class="fc" id="L683">                                    key(m.payoutId(), null, m.settlementLineId(), m.bankLineId(), m.journalEntryId())))</span>
+<span class="fc" id="L684">                    .toList();</span>
+<span class="fc" id="L685">            List&lt;BreakDraft&gt; sortedBreaks = breaks.stream()</span>
+<span class="fc" id="L686">                    .sorted(Comparator.comparing(BreakDraft::layer)</span>
+<span class="fc" id="L687">                            .thenComparing(BreakDraft::type)</span>
+<span class="fc" id="L688">                            .thenComparing(b -&gt; key(</span>
+<span class="fc" id="L689">                                    b.payoutId(),</span>
+<span class="fc" id="L690">                                    b.paymentId(),</span>
+<span class="fc" id="L691">                                    b.settlementLineId(),</span>
+<span class="fc" id="L692">                                    b.bankLineId(),</span>
+<span class="fc" id="L693">                                    b.journalEntryId())))</span>
+<span class="fc" id="L694">                    .toList();</span>
+<span class="fc" id="L695">            List&lt;PostingRequest&gt; sortedPostings = postings.stream()</span>
+<span class="fc" id="L696">                    .sorted(Comparator.comparing(PostingRequest::type)</span>
+<span class="fc" id="L697">                            .thenComparing(p -&gt; key(p.payoutId(), null, null, p.bankLineId(), null)))</span>
+<span class="fc" id="L698">                    .toList();</span>
+<span class="fc" id="L699">            List&lt;ReconcilingItem&gt; sortedItems = items.stream()</span>
+<span class="fc" id="L700">                    .sorted(Comparator.comparing(ReconcilingItem::kind).thenComparing(ReconcilingItem::ref))</span>
+<span class="fc" id="L701">                    .toList();</span>
+<span class="fc" id="L702">            return new ReconOutcome(sortedMatches, sortedBreaks, sortedPostings, sortedItems);</span>
+        }
+
+        /** A sortable reference: the ids that name the record, numbers zero-padded so they sort numerically. */
+        private static String key(String payoutId, String paymentId, Long lineId, Long bankLineId, UUID entryId) {
+<span class="fc" id="L707">            return String.join(</span>
+                    &quot;|&quot;,
+<span class="fc bfc" id="L709" title="All 2 branches covered.">                    payoutId == null ? &quot;&quot; : payoutId,</span>
+<span class="fc bfc" id="L710" title="All 2 branches covered.">                    paymentId == null ? &quot;&quot; : paymentId,</span>
+<span class="fc bfc" id="L711" title="All 2 branches covered.">                    lineId == null ? &quot;&quot; : String.format(&quot;%019d&quot;, lineId),</span>
+<span class="fc bfc" id="L712" title="All 2 branches covered.">                    bankLineId == null ? &quot;&quot; : String.format(&quot;%019d&quot;, bankLineId),</span>
+<span class="fc bfc" id="L713" title="All 2 branches covered.">                    entryId == null ? &quot;&quot; : entryId.toString());</span>
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ReconPolicy.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">ledgerline-api</a> &gt; <a href="index.source.html" class="el_package">com.specshield.ledgerline.domain.recon</a> &gt; <span class="el_source">ReconPolicy.java</span></div><h1>ReconPolicy.java</h1><pre class="source lang-java linenums">package com.specshield.ledgerline.domain.recon;
+
+import java.time.LocalTime;
+import java.util.Objects;
+
+/**
+ * The matcher's settings (ADR 0007, D5 and D9).
+ *
+ * @param processorCutoffUtc activity created at or after this time on the day before the business date is not yet in
+ *     the settlement file
+ */
+public record ReconPolicy(int arrivalWindowBusinessDays, long sev1ThresholdMinor, LocalTime processorCutoffUtc) {
+
+<span class="fc" id="L14">    public ReconPolicy {</span>
+<span class="fc" id="L15">        Objects.requireNonNull(processorCutoffUtc, &quot;processorCutoffUtc&quot;);</span>
+<span class="fc bfc" id="L16" title="All 2 branches covered.">        if (arrivalWindowBusinessDays &lt; 0) {</span>
+<span class="fc" id="L17">            throw new IllegalArgumentException(&quot;arrivalWindowBusinessDays must not be negative&quot;);</span>
+        }
+<span class="fc bfc" id="L19" title="All 2 branches covered.">        if (sev1ThresholdMinor &lt;= 0) {</span>
+<span class="fc" id="L20">            throw new IllegalArgumentException(&quot;sev1ThresholdMinor must be positive&quot;);</span>
+        }
+<span class="fc" id="L22">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ScenarioDataset.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">ledgerline-api</a> &gt; <a href="index.source.html" class="el_package">com.specshield.ledgerline.domain.recon</a> &gt; <span class="el_source">ScenarioDataset.java</span></div><h1>ScenarioDataset.java</h1><pre class="source lang-java linenums">package com.specshield.ledgerline.domain.recon;
+
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Set;
+
+/** Everything one scenario seeds and generates for its processor account. */
+public record ScenarioDataset(
+        String processorAccountId,
+        LocalDate businessDate,
+        long processorStartingBalanceMinor,
+        List&lt;OrderSeed&gt; orders,
+        List&lt;LedgerSeed&gt; ledger,
+        List&lt;ProcessorActivity&gt; activity,
+        List&lt;PayoutPlan&gt; payouts,
+        Set&lt;String&gt; duplicateBalanceTransactionIds,
+        List&lt;BankDay&gt; bankDays) {
+
+<span class="fc" id="L19">    public ScenarioDataset {</span>
+<span class="fc" id="L20">        orders = List.copyOf(orders);</span>
+<span class="fc" id="L21">        ledger = List.copyOf(ledger);</span>
+<span class="fc" id="L22">        activity = List.copyOf(activity);</span>
+<span class="fc" id="L23">        payouts = List.copyOf(payouts);</span>
+<span class="fc" id="L24">        duplicateBalanceTransactionIds = Set.copyOf(duplicateBalanceTransactionIds);</span>
+<span class="fc" id="L25">        bankDays = List.copyOf(bankDays);</span>
+<span class="fc" id="L26">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>LedgerFigures.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">ledgerline-api</a> &gt; <a href="index.source.html" class="el_package">com.specshield.ledgerline.domain.ledger</a> &gt; <span class="el_source">LedgerFigures.java</span></div><h1>LedgerFigures.java</h1><pre class="source lang-java linenums">package com.specshield.ledgerline.domain.ledger;
+
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+/**
+ * A snapshot of the figures the invariants need, gathered by the application layer. Balances and effects are
+ * debit-positive cents keyed by account code. The outside figures are null until a settlement file or bank statement
+ * exists.
+ *
+ * @param accountBalancesMinor balances scoped to one processor account
+ * @param openBreakEffectsMinor the summed {@code ledger_effects} of the open breaks
+ * @param processorEndingBalanceMinor MockPay's ending balance, or null without a settlement file
+ * @param unmatchedPaidPayoutsMinor PAID payouts without a bank deposit, or null without a settlement file
+ * @param bankClosingLedgerMinor the bank's closing ledger balance, or null without a bank statement
+ */
+public record LedgerFigures(
+        List&lt;UUID&gt; unbalancedEntryIds,
+        List&lt;UUID&gt; entriesWithBadLines,
+        boolean appendOnlyTriggersPresent,
+        long totalDebitsMinor,
+        long totalCreditsMinor,
+        List&lt;UUID&gt; paidOrdersWithoutSingleCapture,
+        List&lt;UUID&gt; ordersRefundedBeyondCapture,
+        Map&lt;String, Long&gt; accountBalancesMinor,
+        Map&lt;String, Long&gt; openBreakEffectsMinor,
+        Long processorEndingBalanceMinor,
+        Long unmatchedPaidPayoutsMinor,
+        Long bankClosingLedgerMinor,
+        List&lt;String&gt; agedSuspenseRefs) {
+
+<span class="fc" id="L33">    public LedgerFigures {</span>
+<span class="fc" id="L34">        unbalancedEntryIds = copy(unbalancedEntryIds);</span>
+<span class="fc" id="L35">        entriesWithBadLines = copy(entriesWithBadLines);</span>
+<span class="fc" id="L36">        paidOrdersWithoutSingleCapture = copy(paidOrdersWithoutSingleCapture);</span>
+<span class="fc" id="L37">        ordersRefundedBeyondCapture = copy(ordersRefundedBeyondCapture);</span>
+<span class="fc bfc" id="L38" title="All 2 branches covered.">        accountBalancesMinor = accountBalancesMinor == null ? Map.of() : Map.copyOf(accountBalancesMinor);</span>
+<span class="fc bfc" id="L39" title="All 2 branches covered.">        openBreakEffectsMinor = openBreakEffectsMinor == null ? Map.of() : Map.copyOf(openBreakEffectsMinor);</span>
+<span class="fc" id="L40">        agedSuspenseRefs = copy(agedSuspenseRefs);</span>
+<span class="fc" id="L41">    }</span>
+
+    private static &lt;T&gt; List&lt;T&gt; copy(List&lt;T&gt; list) {
+<span class="fc bfc" id="L44" title="All 2 branches covered.">        return list == null ? List.of() : List.copyOf(list);</span>
+    }
+
+    /** The account's balance plus the open-break effects on it, with exact arithmetic. */
+    long adjustedBalance(AccountCode account) {
+<span class="fc" id="L49">        return Math.addExact(</span>
+<span class="fc" id="L50">                accountBalancesMinor.getOrDefault(account.code(), 0L),</span>
+<span class="fc" id="L51">                openBreakEffectsMinor.getOrDefault(account.code(), 0L));</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

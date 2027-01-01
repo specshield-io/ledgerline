@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ReconConfig.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">ledgerline-api</a> &gt; <a href="index.source.html" class="el_package">com.specshield.ledgerline.config</a> &gt; <span class="el_source">ReconConfig.java</span></div><h1>ReconConfig.java</h1><pre class="source lang-java linenums">package com.specshield.ledgerline.config;
+
+import com.specshield.ledgerline.application.LedgerProperties;
+import com.specshield.ledgerline.application.ReconAccountIds;
+import com.specshield.ledgerline.application.ReconProperties;
+import com.specshield.ledgerline.domain.ledger.FeeSchedule;
+import com.specshield.ledgerline.domain.recon.BusinessCalendar;
+import java.security.SecureRandom;
+import java.util.HexFormat;
+import java.util.Set;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+
+/** Ledger and reconciliation wiring (ADR 0007). */
+@Configuration(proxyBeanMethods = false)
+@EnableConfigurationProperties({LedgerProperties.class, ReconProperties.class})
+<span class="fc" id="L18">public class ReconConfig {</span>
+
+    /** The synthetic MockPay fee schedule that captures are booked with. */
+    @Bean
+    FeeSchedule feeSchedule(LedgerProperties properties) {
+<span class="fc" id="L23">        return new FeeSchedule(properties.feeBps(), properties.feeFixedMinor());</span>
+    }
+
+    /** A fresh synthetic processor account per scenario run (ADR 0007, D5): {@code mp_acct_} and 8 random hex. */
+    @Bean
+    ReconAccountIds reconAccountIds() {
+<span class="fc" id="L29">        SecureRandom random = new SecureRandom();</span>
+<span class="fc" id="L30">        return () -&gt; &quot;mp_acct_&quot; + HexFormat.of().toHexDigits(random.nextInt());</span>
+    }
+
+    /** Business days for payout arrival and suspense ageing: weekdays that are not configured holidays. */
+    @Bean
+    BusinessCalendar businessCalendar(ReconProperties properties) {
+<span class="fc" id="L36">        return new BusinessCalendar(Set.copyOf(properties.holidays()));</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

@@ -1,0 +1,232 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>JdbcBankStatementStore.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">ledgerline-api</a> &gt; <a href="index.source.html" class="el_package">com.specshield.ledgerline.persistence</a> &gt; <span class="el_source">JdbcBankStatementStore.java</span></div><h1>JdbcBankStatementStore.java</h1><pre class="source lang-java linenums">package com.specshield.ledgerline.persistence;
+
+import com.specshield.ledgerline.application.BankStatementStore;
+import com.specshield.ledgerline.domain.OrderIds;
+import com.specshield.ledgerline.domain.recon.BankFormat;
+import com.specshield.ledgerline.domain.recon.BankStatement;
+import com.specshield.ledgerline.domain.recon.BankStatementLine;
+import com.specshield.ledgerline.domain.recon.Direction;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Timestamp;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Repository;
+
+/**
+ * The bank statement tables of V8 with plain SQL. Rows are inserted, never updated, except {@code superseded_by} when a
+ * correction replaces a statement.
+ */
+@Repository
+public class JdbcBankStatementStore implements BankStatementStore {
+
+    /** The account's statements that no correction has replaced, latest first. */
+    private static final String LATEST_CURRENT = &quot;&quot;&quot;
+            FROM bank_statements WHERE processor_account_id = :account AND superseded_by IS NULL
+            ORDER BY as_of_date DESC, received_at DESC, id DESC LIMIT 1&quot;&quot;&quot;;
+
+    private final JdbcClient jdbc;
+    private final OrderIds ids;
+
+<span class="fc" id="L35">    JdbcBankStatementStore(JdbcClient jdbc, OrderIds ids) {</span>
+<span class="fc" id="L36">        this.jdbc = jdbc;</span>
+<span class="fc" id="L37">        this.ids = ids;</span>
+<span class="fc" id="L38">    }</span>
+
+    @Override
+    public Optional&lt;StoredBankStatement&gt; findStatement(UUID statementId) {
+<span class="fc" id="L42">        return jdbc.sql(&quot;&quot;&quot;</span>
+                        SELECT id, processor_account_id, account_ref, as_of_date, received_at, closing_ledger_minor,
+                            superseded_by
+                        FROM bank_statements WHERE id = :id
+                        &quot;&quot;&quot;)
+<span class="fc" id="L47">                .param(&quot;id&quot;, statementId)</span>
+<span class="fc" id="L48">                .query((rs, n) -&gt; new StoredBankStatement(</span>
+<span class="fc" id="L49">                        rs.getObject(&quot;id&quot;, UUID.class),</span>
+<span class="fc" id="L50">                        rs.getString(&quot;processor_account_id&quot;),</span>
+<span class="fc" id="L51">                        rs.getString(&quot;account_ref&quot;),</span>
+<span class="fc" id="L52">                        rs.getObject(&quot;as_of_date&quot;, LocalDate.class),</span>
+<span class="fc" id="L53">                        rs.getTimestamp(&quot;received_at&quot;).toInstant(),</span>
+<span class="fc" id="L54">                        rs.getLong(&quot;closing_ledger_minor&quot;),</span>
+<span class="fc" id="L55">                        rs.getObject(&quot;superseded_by&quot;, UUID.class)))</span>
+<span class="fc" id="L56">                .optional();</span>
+    }
+
+    @Override
+    public Optional&lt;UUID&gt; findBySha(String sha256) {
+<span class="fc" id="L61">        return jdbc.sql(&quot;SELECT id FROM bank_statements WHERE raw_sha256 = :sha&quot;)</span>
+<span class="fc" id="L62">                .param(&quot;sha&quot;, sha256)</span>
+<span class="fc" id="L63">                .query(UUID.class)</span>
+<span class="fc" id="L64">                .optional();</span>
+    }
+
+    @Override
+    public Optional&lt;UUID&gt; findCurrent(String processorAccountId, String accountRef, LocalDate asOfDate) {
+<span class="fc" id="L69">        return jdbc.sql(&quot;&quot;&quot;</span>
+                        SELECT id FROM bank_statements
+                        WHERE processor_account_id = :account AND account_ref = :ref AND as_of_date = :asOf
+                          AND superseded_by IS NULL
+                        ORDER BY received_at DESC, id DESC LIMIT 1
+                        &quot;&quot;&quot;)
+<span class="fc" id="L75">                .param(&quot;account&quot;, processorAccountId)</span>
+<span class="fc" id="L76">                .param(&quot;ref&quot;, accountRef)</span>
+<span class="fc" id="L77">                .param(&quot;asOf&quot;, asOfDate)</span>
+<span class="fc" id="L78">                .query(UUID.class)</span>
+<span class="fc" id="L79">                .optional();</span>
+    }
+
+    @Override
+    public UUID insert(
+            BankStatement statement,
+            String raw,
+            String sha256,
+            String fileName,
+            String processorAccountId,
+            Instant receivedAt) {
+<span class="fc" id="L90">        UUID id = ids.next();</span>
+<span class="fc" id="L91">        jdbc.sql(&quot;&quot;&quot;</span>
+                        INSERT INTO bank_statements (id, processor_account_id, format, file_name, account_ref,
+                            as_of_date, group_status, as_of_modifier, opening_ledger_minor, closing_ledger_minor,
+                            raw_sha256, raw_content, received_at)
+                        VALUES (:id, :account, :format, :fileName, :ref, :asOf, :groupStatus, :modifier, :opening,
+                            :closing, :sha, :raw, :receivedAt)
+                        &quot;&quot;&quot;)
+<span class="fc" id="L98">                .param(&quot;id&quot;, id)</span>
+<span class="fc" id="L99">                .param(&quot;account&quot;, processorAccountId)</span>
+<span class="fc" id="L100">                .param(&quot;format&quot;, statement.format().name())</span>
+<span class="fc" id="L101">                .param(&quot;fileName&quot;, fileName)</span>
+<span class="fc" id="L102">                .param(&quot;ref&quot;, statement.accountRef())</span>
+<span class="fc" id="L103">                .param(&quot;asOf&quot;, statement.asOfDate())</span>
+<span class="fc" id="L104">                .param(&quot;groupStatus&quot;, statement.groupStatus())</span>
+<span class="fc" id="L105">                .param(&quot;modifier&quot;, statement.asOfModifier())</span>
+<span class="fc" id="L106">                .param(&quot;opening&quot;, statement.openingLedgerMinor())</span>
+<span class="fc" id="L107">                .param(&quot;closing&quot;, statement.closingLedgerMinor())</span>
+<span class="fc" id="L108">                .param(&quot;sha&quot;, sha256)</span>
+<span class="fc" id="L109">                .param(&quot;raw&quot;, raw)</span>
+<span class="fc" id="L110">                .param(&quot;receivedAt&quot;, Timestamp.from(receivedAt))</span>
+<span class="fc" id="L111">                .update();</span>
+<span class="fc bfc" id="L112" title="All 2 branches covered.">        for (BankStatementLine l : statement.lines()) {</span>
+<span class="fc" id="L113">            jdbc.sql(&quot;&quot;&quot;</span>
+                            INSERT INTO bank_statement_lines (statement_id, line_no, type_code, direction,
+                                amount_minor, value_date, bank_ref, customer_ref, text)
+                            VALUES (:id, :lineNo, :type, :direction, :amount, :valueDate, :bankRef, :customerRef,
+                                :text)
+                            &quot;&quot;&quot;)
+<span class="fc" id="L119">                    .param(&quot;id&quot;, id)</span>
+<span class="fc" id="L120">                    .param(&quot;lineNo&quot;, l.lineNo())</span>
+<span class="fc" id="L121">                    .param(&quot;type&quot;, l.typeCode())</span>
+<span class="fc" id="L122">                    .param(&quot;direction&quot;, l.direction().code())</span>
+<span class="fc" id="L123">                    .param(&quot;amount&quot;, l.amountMinor())</span>
+<span class="fc" id="L124">                    .param(&quot;valueDate&quot;, l.valueDate())</span>
+<span class="fc" id="L125">                    .param(&quot;bankRef&quot;, l.bankRef())</span>
+<span class="fc" id="L126">                    .param(&quot;customerRef&quot;, l.customerRef())</span>
+<span class="fc" id="L127">                    .param(&quot;text&quot;, l.fullText())</span>
+<span class="fc" id="L128">                    .update();</span>
+<span class="fc" id="L129">        }</span>
+<span class="fc" id="L130">        return id;</span>
+    }
+
+    /** @throws IllegalStateException if {@code oldId} does not exist or was already superseded */
+    @Override
+    public void markSuperseded(UUID oldId, UUID newId) {
+<span class="fc" id="L136">        int updated = jdbc.sql(</span>
+                        &quot;UPDATE bank_statements SET superseded_by = :newId WHERE id = :oldId AND superseded_by IS NULL&quot;)
+<span class="fc" id="L138">                .param(&quot;newId&quot;, newId)</span>
+<span class="fc" id="L139">                .param(&quot;oldId&quot;, oldId)</span>
+<span class="fc" id="L140">                .update();</span>
+<span class="fc bfc" id="L141" title="All 2 branches covered.">        if (updated != 1) {</span>
+<span class="fc" id="L142">            throw new IllegalStateException(&quot;bank statement &quot; + oldId + &quot; is missing or already superseded&quot;);</span>
+        }
+<span class="fc" id="L144">    }</span>
+
+    @Override
+    public Optional&lt;StatementHeader&gt; statementHeader(UUID statementId) {
+<span class="fc" id="L148">        return jdbc.sql(&quot;&quot;&quot;</span>
+                        SELECT file_name, format, account_ref, as_of_date, as_of_modifier, raw_sha256, received_at
+                        FROM bank_statements WHERE id = :id
+                        &quot;&quot;&quot;)
+<span class="fc" id="L152">                .param(&quot;id&quot;, statementId)</span>
+<span class="fc" id="L153">                .query((rs, n) -&gt; {</span>
+<span class="fc" id="L154">                    int modifier = rs.getInt(&quot;as_of_modifier&quot;);</span>
+<span class="fc" id="L155">                    return new StatementHeader(</span>
+<span class="fc" id="L156">                            rs.getString(&quot;file_name&quot;),</span>
+<span class="fc" id="L157">                            BankFormat.valueOf(rs.getString(&quot;format&quot;)),</span>
+<span class="fc" id="L158">                            rs.getString(&quot;account_ref&quot;),</span>
+<span class="fc" id="L159">                            rs.getObject(&quot;as_of_date&quot;, LocalDate.class),</span>
+<span class="pc bpc" id="L160" title="1 of 2 branches missed.">                            rs.wasNull() ? null : modifier,</span>
+<span class="fc" id="L161">                            rs.getString(&quot;raw_sha256&quot;),</span>
+<span class="fc" id="L162">                            rs.getTimestamp(&quot;received_at&quot;).toInstant());</span>
+                })
+<span class="fc" id="L164">                .optional();</span>
+    }
+
+    @Override
+    public Optional&lt;RawStatement&gt; rawStatement(UUID statementId) {
+<span class="fc" id="L169">        return jdbc.sql(&quot;SELECT file_name, format, raw_content FROM bank_statements WHERE id = :id&quot;)</span>
+<span class="fc" id="L170">                .param(&quot;id&quot;, statementId)</span>
+<span class="fc" id="L171">                .query((rs, n) -&gt; new RawStatement(</span>
+<span class="fc" id="L172">                        rs.getString(&quot;file_name&quot;),</span>
+<span class="fc" id="L173">                        BankFormat.valueOf(rs.getString(&quot;format&quot;)),</span>
+<span class="fc" id="L174">                        rs.getString(&quot;raw_content&quot;)))</span>
+<span class="fc" id="L175">                .optional();</span>
+    }
+
+    @Override
+    public Optional&lt;BankStatementLine&gt; findLine(long lineId) {
+<span class="fc" id="L180">        return jdbc.sql(&quot;&quot;&quot;</span>
+                        SELECT id, line_no, type_code, direction, amount_minor, value_date, bank_ref, customer_ref,
+                            text
+                        FROM bank_statement_lines WHERE id = :id
+                        &quot;&quot;&quot;)
+<span class="fc" id="L185">                .param(&quot;id&quot;, lineId)</span>
+<span class="fc" id="L186">                .query(JdbcBankStatementStore::mapLine)</span>
+<span class="fc" id="L187">                .optional();</span>
+    }
+
+    @Override
+    public List&lt;BankStatementLine&gt; lines(UUID statementId) {
+<span class="fc" id="L192">        return jdbc.sql(&quot;&quot;&quot;</span>
+                        SELECT id, line_no, type_code, direction, amount_minor, value_date, bank_ref, customer_ref,
+                            text
+                        FROM bank_statement_lines WHERE statement_id = :id ORDER BY line_no
+                        &quot;&quot;&quot;)
+<span class="fc" id="L197">                .param(&quot;id&quot;, statementId)</span>
+<span class="fc" id="L198">                .query(JdbcBankStatementStore::mapLine)</span>
+<span class="fc" id="L199">                .list();</span>
+    }
+
+    @Override
+    public Optional&lt;Long&gt; latestClosingLedger(String processorAccountId) {
+<span class="fc" id="L204">        return jdbc.sql(&quot;SELECT closing_ledger_minor &quot; + LATEST_CURRENT)</span>
+<span class="fc" id="L205">                .param(&quot;account&quot;, processorAccountId)</span>
+<span class="fc" id="L206">                .query(Long.class)</span>
+<span class="fc" id="L207">                .optional();</span>
+    }
+
+    @Override
+    public Optional&lt;LocalDate&gt; latestAsOfDate(String processorAccountId) {
+<span class="fc" id="L212">        return jdbc.sql(&quot;SELECT as_of_date &quot; + LATEST_CURRENT)</span>
+<span class="fc" id="L213">                .param(&quot;account&quot;, processorAccountId)</span>
+<span class="fc" id="L214">                .query(LocalDate.class)</span>
+<span class="fc" id="L215">                .optional();</span>
+    }
+
+    private static BankStatementLine mapLine(ResultSet rs, int rowNum) throws SQLException {
+<span class="fc" id="L219">        return new BankStatementLine(</span>
+<span class="fc" id="L220">                rs.getLong(&quot;id&quot;),</span>
+<span class="fc" id="L221">                rs.getInt(&quot;line_no&quot;),</span>
+<span class="fc" id="L222">                rs.getString(&quot;type_code&quot;),</span>
+<span class="fc" id="L223">                Direction.fromCode(rs.getString(&quot;direction&quot;)),</span>
+<span class="fc" id="L224">                rs.getLong(&quot;amount_minor&quot;),</span>
+<span class="fc" id="L225">                rs.getObject(&quot;value_date&quot;, LocalDate.class),</span>
+<span class="fc" id="L226">                rs.getString(&quot;bank_ref&quot;),</span>
+<span class="fc" id="L227">                rs.getString(&quot;customer_ref&quot;),</span>
+<span class="fc" id="L228">                rs.getString(&quot;text&quot;),</span>
+<span class="fc" id="L229">                List.of());</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>
