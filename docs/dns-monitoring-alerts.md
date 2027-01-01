@@ -10,7 +10,6 @@ status page, error reporting, cost guardrails and the synthetic journey check. M
 | Uptime monitors, alerts, status page | `infra/monitoring` (Better Stack provider) | `terraform apply`, by hand |
 | Error reporting | Sentry SDKs in the API and the console; DSNs in `infra/envs/prod` | Deploy workflow |
 | Synthetic journey (HOST-T05) | `.github/workflows/synthetic.yml` | GitHub Actions, every 30 minutes |
-| Cost review | `scripts/aws/cost-review.sh`, `docs/ops/monthly-review.ics` | You, first weekday of each month |
 
 The three Terraform stacks share the state bucket of `infra/envs/prod` (keys `specshield/dns/...` and
 `specshield/monitoring/...`). CI runs `fmt`, `validate`, `tflint` and Trivy on them (HOST-T06, HOST-T07).
@@ -160,17 +159,11 @@ tagged with environment and release, and none of those values are in it.
 |---|---|---|
 | AWS Budgets: monthly budget, e-mail at 50/80/100 % actual and 100 % forecast, credits not counted | `infra/envs/prod/cost.tf` (H2) | Live |
 | AWS Cost Anomaly Detection by service, e-mail above $10 impact | The account's existing monitor (`create_anomaly_monitor = false`) | Live |
-| Credits: balance, expiry, what they cover | `scripts/aws/cost-review.sh`, plus Billing, Credits in the console (no API shows balance or expiry) | Monthly review |
-| Anthropic Console monthly spend limit | console.anthropic.com, Settings, Limits: set a monthly limit of about $30 and an e-mail notification at about $20 | By hand, once (needed for AgentGate) |
-| Cloudflare | Free plan; no paid add-ons (Argo, Load Balancing, Workers Paid) | Check monthly |
-| Monthly review reminder | `docs/ops/monthly-review.ics`: first weekday of each month, 9:30, with the checklist | Import it into your calendar |
+| Cloudflare | Free plan; no paid add-ons (Argo, Load Balancing, Workers Paid) | Live |
 
 The budget counts the whole AWS account, credits excluded. If the account also runs other workloads, raise
-`monthly_budget_usd` to cover them, or the 80 % and 100 % alerts fire every month and stop meaning anything. The
-specshieldlab.com account runs about $75 a month of other workloads, so its budget is $175 (`terraform.tfvars`).
-
-To import the reminder: Google Calendar, Settings, Import & export, Import, choose `docs/ops/monthly-review.ics`.
-In Apple Calendar or Outlook, open the file.
+`monthly_budget_usd` in `terraform.tfvars` to cover them, or the 80 % and 100 % alerts fire every month and stop
+meaning anything.
 
 ## 6. Synthetic journey check (HOST-T05)
 

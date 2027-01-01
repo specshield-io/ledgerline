@@ -6,7 +6,7 @@ cardholder or personal data, including in tests, fixtures, logs, screenshots and
 ## Before you start
 
 Read [AGENTS.md](AGENTS.md). It holds the architecture rules, the testing rules and the Definition of Done, and it
-applies equally to people and AI agents. For a significant design change, write an ADR in `docs/adr/`
+applies to every change. For a significant design change, write an ADR in `docs/adr/`
 ([ADR 0001](docs/adr/0001-record-architecture-decisions.md) explains how).
 
 ## Workflow

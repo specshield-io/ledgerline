@@ -245,15 +245,14 @@ List prices for `us-east-1` as of this writing, on-demand, before credits; check
 
 AgentGate adds two tasks and their public IPs (about $15 each) to the same load balancer and database.
 
-#### DNS, monitoring, alerts and the monthly review
+#### DNS, monitoring and alerts
 
 [dns-monitoring-alerts.md](dns-monitoring-alerts.md) is the H3 checklist, with most of it as code:
 - **DNS:** `infra/dns`, the Cloudflare records, CAA, SPF/DKIM/DMARC and the apex redirect.
 - **Uptime monitoring:** `infra/monitoring`, the Better Stack monitors, alerts and status page.
 - **Error reporting:** Sentry.
 - **Synthetic check:** the HOST-T05 journey every 30 minutes.
-- **Cost guardrails:** first weekday of each month, run `scripts/aws/cost-review.sh` and go through the checklist in
-  `docs/ops/monthly-review.ics` (import it into your calendar).
+- **Cost guardrails:** AWS Budgets and Cost Anomaly Detection e-mail alerts.
 
 ### Local stack
 
