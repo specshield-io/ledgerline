@@ -211,6 +211,8 @@ class Bai2ParserTest {
                 Reason.MALFORMED_RECORD,
                 3);
         rejects(mutate(",400,3500,1,/", ",400,3500/"), Reason.MALFORMED_RECORD, 3);
+        assertThatThrownBy(() -> Bai2Parser.parse(mutate(",400,3500,1,/", ",400,3500/")))
+                .hasMessageEndingWith(": 03 summary is truncated");
         String bare03 = mutate(
                 "03,000123456789,USD,010,1500000,,,015,1538343,,,100,41843,2,,400,3500,1,/", "03,000123456789,USD/");
         assertThatThrownBy(() -> Bai2Parser.parse(bare03)).hasMessageEndingWith(": 03 has no 010 summary");

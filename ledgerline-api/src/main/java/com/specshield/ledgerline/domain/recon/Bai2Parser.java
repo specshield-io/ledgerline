@@ -214,6 +214,10 @@ public final class Bai2Parser {
             try {
                 int i = 3;
                 while (i < acct.length && !acct[i].isEmpty()) {
+                    // A summary is type, amount, item count, then the funds type: all three must be present.
+                    if (i + 2 >= acct.length) {
+                        throw malformed(recordNo, "03 summary is truncated");
+                    }
                     String type = acct[i];
                     long amount = amount(acct[i + 1], recordNo, true);
                     long count = acct[i + 2].isEmpty() ? 0 : amount(acct[i + 2], recordNo, false);
