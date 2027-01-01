@@ -5,7 +5,17 @@ import { useAdvanceBankDay } from "../../api/queries";
 import { formatMinor } from "../../lib/recon";
 import { useToast } from "../../state/toast";
 
-function Card({ title, icon, children }: { title: string; icon: ReactNode; children: ReactNode }) {
+function Card({
+  title,
+  icon,
+  children,
+  footer,
+}: {
+  title: string;
+  icon: ReactNode;
+  children: ReactNode;
+  footer?: ReactNode;
+}) {
   return (
     <section aria-label={title} className="rounded-md border border-zinc-200 p-4 dark:border-zinc-800">
       <h3 className="flex items-center gap-2 text-sm font-semibold">
@@ -13,6 +23,7 @@ function Card({ title, icon, children }: { title: string; icon: ReactNode; child
         {title}
       </h3>
       <dl className="mt-2 space-y-1 text-sm">{children}</dl>
+      {footer && <div className="flex flex-wrap items-center gap-3">{footer}</div>}
     </section>
   );
 }
@@ -105,7 +116,15 @@ export function SourceTiles({
           );
         })}
       </Card>
-      <Card title="MockPay settlement" icon={<FileText aria-hidden="true" className="size-4" />}>
+      <Card
+        title="MockPay settlement"
+        icon={<FileText aria-hidden="true" className="size-4" />}
+        footer={
+          run.settlementFileName && (
+            <RawLink href={`/api/v1/recon/runs/${run.id}/files/settlement`} what="MockPay settlement CSV" />
+          )
+        }
+      >
         <Row label="File">
           <span className="font-mono text-xs" title={run.settlementFileName ?? undefined}>
             {run.settlementFileName ?? "–"}
@@ -116,11 +135,19 @@ export function SourceTiles({
         <Row label="SHA-256">
           <span className="font-mono text-xs">{settlementSha ? `${settlementSha.slice(0, 12)}…` : "–"}</span>
         </Row>
-        {run.settlementFileName && (
-          <RawLink href={`/api/v1/recon/runs/${run.id}/files/settlement`} what="MockPay settlement CSV" />
-        )}
       </Card>
-      <Card title="Bank" icon={<Landmark aria-hidden="true" className="size-4" />}>
+      <Card
+        title="Bank"
+        icon={<Landmark aria-hidden="true" className="size-4" />}
+        footer={
+          <>
+            {run.bankFileName && (
+              <RawLink href={`/api/v1/recon/runs/${run.id}/files/bank`} what="bank statement" />
+            )}
+            {run.status === "COMPLETED" && moreDays && <AdvanceBankDay run={run} />}
+          </>
+        }
+      >
         <Row label="Format">{run.bankFormat ?? "–"}</Row>
         <Row label="Account">{bank?.accountRef ?? "–"}</Row>
         <Row label="As of">
@@ -131,10 +158,6 @@ export function SourceTiles({
         <Row label="Bank days">
           {run.bankDaysDelivered} of {run.bankDaysTotal ?? "–"}
         </Row>
-        {run.bankFileName && (
-          <RawLink href={`/api/v1/recon/runs/${run.id}/files/bank`} what="bank statement" />
-        )}
-        {run.status === "COMPLETED" && moreDays && <AdvanceBankDay run={run} />}
       </Card>
     </div>
   );

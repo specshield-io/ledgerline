@@ -27,7 +27,7 @@ npm run generate:api   # after an API change: regenerate src/api/schema.d.ts fro
 | `npm run typecheck`     | `tsc --noEmit`                                                             |
 | `npm test`              | Vitest + Testing Library + MSW (LL-F01..LL-F05 and more)                   |
 | `npm run build`         | Production build into `dist/`                                              |
-| `npx playwright test`   | End-to-end (LL-E01..LL-E07) against a running stack, below                 |
+| `npx playwright test`   | End-to-end (LL-E01..LL-E07, reconciliation) against a running stack, below |
 | `scripts/e2e-docker.sh` | The same suite in the pinned Linux Playwright image, exactly as CI runs it |
 
 End-to-end tests need the stack with short outbox retries (`docker-compose.e2e.yml`), from the repository root:
@@ -37,7 +37,9 @@ docker compose -f docker-compose.yml -f docker-compose.e2e.yml up --build --wait
 cd ops-console && npx playwright test     # E2E_BASE_URL defaults to http://localhost:8080
 ```
 
-`E2E_ADMIN_USER` / `E2E_ADMIN_PASSWORD` default to the local profile's synthetic ADMIN account. The suite is serial
+`E2E_ADMIN_USER` / `E2E_ADMIN_PASSWORD` and `E2E_CHECKER_USER` / `E2E_CHECKER_PASSWORD` default to the local profile's
+two synthetic ADMIN accounts (the checker approves what the admin proposes). `e2e/recon.spec.ts` runs the bad-day
+reconciliation from start to locked report, and LL-E06 also checks the reconciliation views and the break drawer. The suite is serial
 (one backend, a 3-run chaos limit) and takes about 30 s. LL-E07 compares phone-sized screenshots; baselines are per
 platform (`e2e/mobile.spec.ts-snapshots/*-darwin.png`, `*-linux.png`). Update the Linux ones only through
 `scripts/e2e-docker.sh --project=mobile --no-deps --update-snapshots`, so they match CI.

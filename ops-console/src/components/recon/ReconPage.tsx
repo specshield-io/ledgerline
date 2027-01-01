@@ -1,10 +1,12 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { Hammer } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { Link, useSearchParams } from "react-router";
 import { useReconRun, useReconRuns } from "../../api/queries";
+import { BreakDetailDrawer } from "./BreakDetailDrawer";
 import { BreakQueue } from "./BreakQueue";
+import { InvariantsChecklist } from "./InvariantsChecklist";
 import { ReconDashboard } from "./ReconDashboard";
+import { ReconReportView } from "./ReconReportView";
 
 const VIEWS = [
   { id: "dashboard", label: "Dashboard" },
@@ -92,13 +94,12 @@ export function ReconPage() {
       <div id="recon-panel" role="tabpanel" aria-labelledby={`recon-tab-${view}`}>
         {view === "dashboard" && <ReconDashboard runId={runId} run={run} />}
         {view === "breaks" && <BreakQueue runId={runId} />}
-        {(view === "invariants" || view === "report") && (
-          <div className="flex items-center gap-2 rounded-md border border-dashed border-zinc-300 p-6 text-sm text-zinc-700 dark:border-zinc-700 dark:text-zinc-300">
-            <Hammer aria-hidden="true" className="size-4" />
-            {view === "invariants" ? "The invariants view" : "The report view"}: added in step 12.
-          </div>
+        {view === "invariants" && (
+          <InvariantsChecklist processorAccountId={run.data?.processorAccountId ?? null} />
         )}
+        {view === "report" && <ReconReportView runId={runId} completed={run.data?.status === "COMPLETED"} />}
       </div>
+      <BreakDetailDrawer />
     </section>
   );
 }

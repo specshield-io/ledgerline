@@ -22,6 +22,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Break lifecycle with maker-checker approval, resolution postings and an append-only break event trail.
 - Daily reconciliation report (JSON, Markdown, CSV) with three-way proof, aging, adjustments and hashed preparer/reviewer sign-off.
 - Reconciliation console page with dashboard, KPIs, source files and break queue.
+- Break detail with evidence and rule trace, maker-checker resolution UI, invariants checklist and signable report view.
 - H3, DNS, monitoring, alerts and cost caps (`docs/dns-monitoring-alerts.md`):
   - `infra/dns`: the Cloudflare zone as Terraform. It covers `www` on Pages, the proxied apex record (the redirect rule
     stays in the dashboard), the `*.labs` hosts (DNS only), the ACM validation record, `status` (once the status page

@@ -1,6 +1,15 @@
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
-import { BREAKS, ORDERS, RECON_REPORT, TRIAL_BALANCE, reconRun, reconRunSummary } from "./fixtures";
+import {
+  BREAKS,
+  INVARIANTS,
+  ORDERS,
+  RECON_REPORT,
+  TRIAL_BALANCE,
+  breakDetail,
+  reconRun,
+  reconRunSummary,
+} from "./fixtures";
 
 /** Handlers every rendered App needs; tests add or override the ones they are about. */
 export const defaultHandlers = [
@@ -37,6 +46,10 @@ export const defaultHandlers = [
     return HttpResponse.json(items);
   }),
   http.get("*/api/v1/recon/runs/:id/report", () => HttpResponse.json(RECON_REPORT)),
+  http.get("*/api/v1/recon/breaks/:id", ({ params }) =>
+    HttpResponse.json(breakDetail({ id: Number(params.id) })),
+  ),
+  http.get("*/api/v1/ledger/invariants", () => HttpResponse.json(INVARIANTS)),
   http.get("*/api/v1/ledger/trial-balance", () => HttpResponse.json(TRIAL_BALANCE)),
 ];
 

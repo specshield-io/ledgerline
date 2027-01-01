@@ -56,6 +56,21 @@ live, what the service does with them:
   - The **break queue** lists the run's breaks with amount, expected → actual, age and bucket, SLA (with "Breached"),
     owner, status and suggestion. It filters by status, type and layer (on the server), and by owner and breached SLA
     (in the browser).
+  - A **break** (`&break=<id>`, over any view) opens a drawer.
+    - The header shows the type, layer, severity, status, owner, age and SLA.
+    - The evidence grid puts the ledger, the MockPay settlement line and the bank line side by side. A differing cell
+      is marked "≠" with the signed delta, and a missing side says "Not present".
+    - "Why it broke" lists the rules R1 to R4 that were tried. The drawer also shows the candidates, the ledger effect
+      per clearing account and the trail of events.
+    - Signed in as an ADMIN, you can assign the break, propose a resolution (a note is required; codes that need
+      approval say so) and approve or reject a proposal. The admin who proposed a resolution cannot approve it
+      (four-eyes): the console says so and disables Approve, and the API refuses it with
+      `urn:ledgerline:problem:recon-four-eyes-violation`. Sign in as `local-checker` to approve locally.
+  - **Invariants** lists I1 to I10 with status, expected and actual figures and how each is checked, then the trial
+    balance with its totals.
+  - **Report** shows the daily report in the same nine sections as its Markdown, with Markdown, CSV and JSON
+    downloads. An ADMIN prepares it, and a different ADMIN reviews and locks it. Once locked, it shows the reviewer,
+    the time and the SHA-256 of the frozen Markdown.
 - **Metrics strip**: webhooks received, events applied, duplicates blocked, signatures rejected, outbox pending
   (`GET /api/v1/stats`, the same meters as `/actuator/prometheus`, counted since the instance started).
 - **How it works**: the architecture diagram and links to the ADRs.

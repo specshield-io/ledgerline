@@ -47,7 +47,16 @@ describe("reconciliation page", () => {
 
     await user.click(screen.getByRole("tab", { name: "Invariants" }));
     expect(screen.getByTestId("location")).toHaveTextContent(`view=invariants&run=${RECON_RUN_ID}`);
-    expect(screen.getByRole("tabpanel")).toHaveTextContent("added in step 12");
+    expect(await screen.findByText("9 of 10 pass · 1 not applicable")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("tab", { name: "Report" }));
+    expect(await screen.findByRole("heading", { name: "9. Sign-off" })).toBeInTheDocument();
+  });
+
+  it("?break= opens the break drawer over any view", async () => {
+    renderPage(`/recon?view=report&run=${RECON_RUN_ID}&break=1`);
+
+    expect(await screen.findByRole("dialog", { name: "BRK-1" })).toBeInTheDocument();
   });
 
   it("an unknown view falls back to the dashboard", () => {

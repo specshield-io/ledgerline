@@ -9,7 +9,15 @@ function Tile({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="rounded-md border border-zinc-200 p-3 dark:border-zinc-800">
       <dt className="text-xs font-medium text-zinc-700 uppercase dark:text-zinc-300">{label}</dt>
-      <dd className="mt-1 text-right text-lg font-semibold tabular-nums">{children}</dd>
+      <dd
+        className="mt-1 text-right text-lg font-semibold tabular-nums"
+        data-testid={`kpi-${label
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, "-")
+          .replace(/-$/, "")}`}
+      >
+        {children}
+      </dd>
     </div>
   );
 }
@@ -62,7 +70,7 @@ export function ReconKpiStrip({ run }: { run: ReconRunDetail }) {
               }
             />
           </dt>
-          <dd className="mt-1 space-y-0.5">
+          <dd className="mt-1 space-y-0.5" data-testid="kpi-unexplained">
             {unexplained.map((u) => (
               <Amount key={u.label} label={u.label} minor={u.minor} />
             ))}

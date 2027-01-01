@@ -1,7 +1,9 @@
 import type {
   Order,
   OutboxMessage,
+  InvariantReport,
   ReconBreakRow,
+  ReconBreakView,
   ReconReportDto,
   ReconRunDetail,
   ReconRunSummary,
@@ -251,6 +253,13 @@ export const RECON_REPORT = {
       openBreakMinor: 0,
     },
   ],
+  processorRollForward: {
+    startingMinor: 0,
+    activityMinor: 508_225,
+    payoutsMinor: 433_438,
+    endingMinor: 74_787,
+    identityHolds: true,
+  },
   autoMatchRateCountBps: 7916,
   autoMatchRateValueBps: 8262,
   breaksByTypeAndAge: [],
@@ -295,3 +304,86 @@ export const TRIAL_BALANCE = {
   totalDebitsMinor: 2_034_159,
   totalCreditsMinor: 2_034_159,
 } as TrialBalance;
+
+/** BRK-1 in full: a fee mismatch, MockPay charged $0.49 more than the ledger booked. */
+export function breakDetail(overrides: Partial<ReconBreakView> = {}): ReconBreakView {
+  const row = breakRow({ id: 1 });
+  return {
+    ...row,
+    ledgerSide: {
+      entryId: "0194a1b2-c3d4-7e5f-8a6b-0000000e0001",
+      entryType: "CAPTURE",
+      gross: 24_500,
+      fee: 733,
+      net: 23_767,
+      effectiveAt: "2026-12-24T14:02:00Z",
+      lines: [],
+    },
+    processorSide: {
+      lineId: 7,
+      balanceTransactionId: "txn_4b1d0c9e7a2f5e8d3c6b9a01",
+      category: "charge",
+      gross: 24_500,
+      fee: 782,
+      net: 23_718,
+      createdAt: "2026-12-24T14:02:05Z",
+      payoutId: "po_6f1a21ff3ffed394c9c90f42",
+    },
+    bankSide: null,
+    candidates: [],
+    rulesTried: [
+      { rule: "R1", result: "MATCHED_WITH_DIFFERENCE", detail: "fee 733 ≠ 782" },
+      { rule: "R2", result: "SKIPPED", detail: "R1 found the pair" },
+    ],
+    events: [
+      {
+        event: "OPENED",
+        fromStatus: null,
+        toStatus: "OPEN",
+        actor: "recon",
+        createdAt: "2026-12-28T15:00:00Z",
+        note: null,
+      },
+    ],
+    allowedResolutionCodes: ["BOOKED_ADJUSTMENT", "PSP_ERROR_CLAIMED", "WRITE_OFF"],
+    requiresApprovalFor: ["WRITE_OFF"],
+    proposedBy: null,
+    proposedAt: null,
+    proposedCandidateRef: null,
+    approvedBy: null,
+    approvedAt: null,
+    resolutionNote: null,
+    adjustmentEntryId: null,
+    ...overrides,
+  } as ReconBreakView;
+}
+
+export const INVARIANTS = {
+  processorAccountId: RECON_ACCOUNT,
+  evaluatedAt: "2026-12-28T15:00:00Z",
+  passed: 9,
+  failed: 0,
+  notApplicable: 1,
+  results: [
+    ["I1", "Every entry balances"],
+    ["I2", "Lines are positive USD"],
+    ["I3", "The journal is append-only"],
+    ["I4", "Trial balance is zero"],
+    ["I5", "One capture per paid order"],
+    ["I6", "Refunds stay within the capture"],
+    ["I7", "Processor receivable ties to MockPay"],
+    ["I8", "Cash in transit ties to open payouts"],
+    ["I9", "Cash ties to the bank"],
+    ["I10", "Suspense is not aged"],
+  ].map(([code, title]) => ({
+    code,
+    name: code,
+    title,
+    status: code === "I9" ? "NOT_APPLICABLE" : "PASS",
+    expectedMinor: code === "I9" ? null : 0,
+    actualMinor: code === "I9" ? null : 0,
+    detail: code === "I9" ? "no bank statement yet" : "ok",
+    howChecked: `How ${code} is checked.`,
+    offendingRefs: [],
+  })),
+} as InvariantReport;

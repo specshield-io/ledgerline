@@ -8,11 +8,13 @@ import {
   type BreakStatus,
   type BreakType,
   type InvariantReport,
+  type JournalEntryList,
   type Meta,
   type ReconApproveRequest,
   type ReconAssignRequest,
   type ReconBankDayAdvanced,
   type ReconBreakDetail,
+  type ReconBreakView,
   type ReconBreakRow,
   type ReconProposeRequest,
   type ReconRejectRequest,
@@ -256,7 +258,7 @@ export function useReconBreak(id: number | null) {
     queryFn: async () =>
       (await unwrap(
         api.GET("/api/v1/recon/breaks/{id}", { params: { path: { id: id ?? 0 } } }),
-      )) as ReconBreakDetail,
+      )) as unknown as ReconBreakView,
   });
 }
 
@@ -283,6 +285,18 @@ export function useTrialBalance(processorAccountId: string | null) {
           params: { query: { processorAccountId: processorAccountId ?? undefined } },
         }),
       )) as TrialBalance,
+  });
+}
+
+/** Journal entries of an order, or of the processor account; loaded on demand (no polling). */
+export function useLedgerEntries(filter: { orderId?: string; processorAccountId?: string } | null) {
+  return useQuery({
+    queryKey: ["ledger", "entries", filter?.orderId ?? "", filter?.processorAccountId ?? ""],
+    enabled: filter !== null,
+    queryFn: async () =>
+      (await unwrap(
+        api.GET("/api/v1/ledger/entries", { params: { query: { ...filter, limit: 50 } } }),
+      )) as JournalEntryList,
   });
 }
 

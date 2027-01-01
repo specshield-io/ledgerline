@@ -1,4 +1,11 @@
-import type { AgingBucket, BreakLayer, BreakType, OwnerTeam } from "../api/client";
+import type {
+  AgingBucket,
+  BreakLayer,
+  BreakType,
+  InvariantResult,
+  OwnerTeam,
+  ReconBreakDetail,
+} from "../api/client";
 
 /** A reconciliation scenario as the console explains it. Separate from the chaos SCENARIOS in scenarios.ts. */
 export interface ReconScenarioCopy {
@@ -152,4 +159,73 @@ export function formatBps(bps: number): string {
   const sign = bps < 0 ? "-" : "";
   const magnitude = Math.abs(Math.trunc(bps));
   return `${sign}${Math.trunc(magnitude / 100)}.${String(magnitude % 100).padStart(2, "0")}%`;
+}
+
+/** The synthetic chart of accounts (ADR 0007, D2), for ledger effects and balances. */
+export const ACCOUNT_NAME: Record<string, string> = {
+  "1000": "Cash - Operating Bank",
+  "1010": "Cash in Transit",
+  "1100": "Processor Receivable",
+  "1900": "Suspense",
+  "3000": "Opening Balance Equity",
+  "4000": "Sales Revenue",
+  "4900": "Refunds and Chargebacks",
+  "6000": "Processor Fees",
+  "6010": "Dispute Fees",
+  "6020": "Bank Fees",
+  "6900": "Reconciliation Write-offs",
+};
+
+export type ResolutionCode = NonNullable<ReconBreakDetail["resolutionCode"]>;
+
+export const RESOLUTION_LABEL: Record<ResolutionCode, string> = {
+  MATCHED_MANUALLY: "Matched manually",
+  MATCHED_LATE: "Matched late",
+  BOOKED_ADJUSTMENT: "Booked adjustment",
+  WRITE_OFF: "Write off",
+  PSP_ERROR_CLAIMED: "Claim from MockPay (PSP error)",
+  BANK_ERROR_CLAIMED: "Claim from the bank (bank error)",
+  DUPLICATE_IGNORED: "Ignore the duplicate",
+};
+
+/** A signed delta with an explicit sign: "+$0.11", "-$4.99", "$0.00". */
+export function formatDelta(minor: number): string {
+  return minor > 0 ? `+${formatMinor(minor)}` : formatMinor(minor);
+}
+
+/** Cents with a typographic minus for negatives ("−$0.33"), as in the ledger-effect lines. */
+export function formatSignedMinor(minor: number): string {
+  return minor < 0 ? `−${formatMinor(-minor)}` : formatMinor(minor);
+}
+
+const utc = new Intl.DateTimeFormat("en-GB", {
+  day: "2-digit",
+  month: "short",
+  year: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+  timeZone: "UTC",
+});
+
+/** An instant as "28 Dec 2026, 15:00 UTC". */
+export function formatUtc(instant: string): string {
+  return `${utc.format(new Date(instant))} UTC`;
+}
+
+/** The statuses a break cannot leave. */
+export const TERMINAL_BREAK_STATUSES = new Set(["RESOLVED", "AUTO_CLEARED", "WRITTEN_OFF"]);
+
+/** An invariant's expected or actual figure: a count for I1, I2, I5, I6 and I10, money for the others, "—" if none. */
+export function formatInvariantFigure(minor: number | null | undefined, code: string): string {
+  if (minor === null || minor === undefined) return "—";
+  return ["I1", "I2", "I5", "I6", "I10"].includes(code) ? String(minor) : formatMinor(minor);
+}
+
+/** Summary such as "9 of 10 pass · 1 not applicable". */
+export function invariantSummary(results: InvariantResult[]): string {
+  const count = (status: InvariantResult["status"]) => results.filter((r) => r.status === status).length;
+  const parts = [`${count("PASS")} of ${results.length} pass`];
+  if (count("FAIL") > 0) parts.push(`${count("FAIL")} fail`);
+  if (count("NOT_APPLICABLE") > 0) parts.push(`${count("NOT_APPLICABLE")} not applicable`);
+  return parts.join(" · ");
 }

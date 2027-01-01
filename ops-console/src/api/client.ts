@@ -41,6 +41,34 @@ export type InvariantStatus = InvariantResult["status"];
 export type TrialBalance = Schema<"TrialBalance">;
 export type JournalEntryList = Schema<"JournalEntryList">;
 export type ReconReportDto = Schema<"ReconReport">;
+export type ReconLedgerSide = Schema<"ReconLedgerSide">;
+export type ReconProcessorSide = Schema<"ReconProcessorSide">;
+export type ReconBankSide = Schema<"ReconBankSide">;
+export type ReconMatchCandidate = Schema<"ReconMatchCandidate">;
+export type ReconRuleAttempt = Schema<"ReconRuleAttempt">;
+export type ReconBreakEvent = Schema<"ReconBreakEvent">;
+/** The break detail with its nested parts complete; a side the break has no record for is null. */
+export type ReconBreakView = Omit<
+  ReconBreakDetail,
+  "ledgerSide" | "processorSide" | "bankSide" | "candidates" | "rulesTried" | "events"
+> & {
+  ledgerSide: ReconLedgerSide | null;
+  processorSide: ReconProcessorSide | null;
+  bankSide: ReconBankSide | null;
+  candidates: ReconMatchCandidate[];
+  rulesTried: ReconRuleAttempt[];
+  events: ReconBreakEvent[];
+};
+export type ReportProof = Schema<"ReportProof">;
+export type ReportLayerResult = Schema<"ReportLayerResult">;
+export type ReportAgingRow = Schema<"ReportAgingRow">;
+export type ReportItem = Schema<"ReportItem">;
+export type ReportOpenBreak = Schema<"ReportOpenBreak">;
+export type ReportAdjustment = Schema<"ReportAdjustment">;
+export type ReportSignOff = Schema<"ReportSignOff">;
+export type ReportRollForward = Schema<"ReportRollForward">;
+export type TrialBalanceRow = Schema<"TrialBalanceRow">;
+export type JournalEntry = Schema<"JournalEntry">;
 export type ReconAssignRequest = components["schemas"]["ReconAssignRequest"];
 export type ReconProposeRequest = components["schemas"]["ReconProposeRequest"];
 export type ReconApproveRequest = components["schemas"]["ReconApproveRequest"];
