@@ -59,7 +59,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
-- Document the ledger and three-way reconciliation, the runbook and the demo script.
+- Document the ledger and three-way reconciliation and the runbook.
 - The image ships a JVM AOT cache recorded at build time, which roughly halves startup (6.3 s to 3.3 s at 1 vCPU,
   76 s to 39 s at 0.25 vCPU, measured locally; see the runbook). The jar is now extracted as `app.jar` plus `lib/`
   and started with `java -jar`, and the image carries the OCI `revision` and `version` labels.

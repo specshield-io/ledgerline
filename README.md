@@ -246,7 +246,7 @@ page. Each run uses a fresh synthetic processor account, so runs never interfere
 
 More screens: [break queue](docs/media/recon-queue.png), [invariants](docs/media/recon-invariants.png),
 [report](docs/media/recon-report.png). They are captured by `ops-console/e2e/screenshots.spec.ts`, which is skipped
-unless `E2E_RECON_SCREENSHOTS=1`. Demo script: [`docs/demo/three-way-recon-demo.md`](docs/demo/three-way-recon-demo.md).
+unless `E2E_RECON_SCREENSHOTS=1`.
 
 | Slug | What to watch for |
 |---|---|
