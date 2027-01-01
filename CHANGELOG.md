@@ -38,7 +38,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
     - the console's DSN comes from `GET /api/v1/meta`, which gains a `sentry` field, and the CSP allows its host.
   - HOST-T05: `synthetic.yml` runs LL-E01 against production every 30 minutes, opens an issue on failure and closes it
     on recovery.
-  - `scripts/aws/cost-review.sh` and a monthly review reminder, `docs/ops/monthly-review.ics`.
 - Production stack for a single server, `docker-compose.prod.yml`: Caddy with automatic HTTPS in front of the app,
   PostgreSQL 17 on an internal network, a daily `pg_dump` with retention, read-only root filesystem, dropped
   capabilities and log rotation. Configuration template in `deploy/prod.env.example`; procedures in the runbook.

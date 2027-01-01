@@ -35,7 +35,7 @@ application-local-override.yml
 *.log
 logs/
 
-# Claude Code local settings
+# Local editor settings
 .claude/settings.local.json
 
 # jqwik example database

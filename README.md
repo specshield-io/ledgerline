@@ -420,7 +420,7 @@ reproduce.
 | [docs/reference.md](docs/reference.md) | API, idempotency, webhooks, outbox, security, observability, domain model, schema |
 | [docs/adr/](docs/adr/0001-record-architecture-decisions.md) | Architecture decisions 0001 to 0006 (MADR) |
 | [docs/runbook.md](docs/runbook.md) | Deploy, reset, rotate secrets, read metrics, common incidents |
-| [AGENTS.md](AGENTS.md) | Engineering rules and Definition of Done (for humans and AI agents) |
+| [AGENTS.md](AGENTS.md) | Engineering rules and Definition of Done |
 | [CONTRIBUTING.md](CONTRIBUTING.md) · [CHANGELOG.md](CHANGELOG.md) · [SECURITY.md](SECURITY.md) | Contributing, releases, vulnerability reports |
 | [ops-console/README.md](ops-console/README.md) | The React operations console |
 

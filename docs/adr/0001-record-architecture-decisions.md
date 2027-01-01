@@ -10,7 +10,7 @@ decision-makers: SpecShield Labs engineering
 
 Ledgerline is small, but most of its value is in *why* it is built the way it is: why an inbox and not a Redis set,
 why an outbox and not a broker, why Testcontainers and not H2. That reasoning lives in pull request threads and in
-people's heads, where a new engineer, a reviewer or an AI agent cannot find it. How do we keep the reasons next to
+people's heads, where a new engineer or a reviewer cannot find it. How do we keep the reasons next to
 the code?
 
 ## Decision Drivers
