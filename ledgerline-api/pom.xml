@@ -60,6 +60,8 @@
         <!-- Coverage gate. Raise it as real code lands; never lower it to make a build pass. -->
         <jacoco.line.minimum>0.90</jacoco.line.minimum>
         <jacoco.domain.line.minimum>0.90</jacoco.domain.line.minimum>
+            <!-- Off by default; see the failsafe configuration. -->
+        <ledgerline.recon.writeSamples>false</ledgerline.recon.writeSamples>
     </properties>
 
     <dependencies>
@@ -360,6 +362,11 @@
                     <systemPropertyVariables>
                         <!-- LL-C01 writes the generated OpenAPI document here; it is committed and diffed in CI. -->
                         <ledgerline.openapi.output>${project.basedir}/../docs/openapi.json</ledgerline.openapi.output>
+                        <!-- The recon report golden test writes its samples (and refreshes its golden file) only with
+                             -Dledgerline.recon.writeSamples=true. -->
+                        <ledgerline.recon.writeSamples>${ledgerline.recon.writeSamples}</ledgerline.recon.writeSamples>
+                        <ledgerline.recon.samples.output>${project.basedir}/../docs/samples</ledgerline.recon.samples.output>
+                        <ledgerline.recon.golden.output>${project.basedir}/src/test/resources/recon/golden/bad-day-report.md</ledgerline.recon.golden.output>
                     </systemPropertyVariables>
                 </configuration>
                 <executions>

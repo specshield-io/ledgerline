@@ -575,6 +575,60 @@ approver:
 * `test`: `test-checker`.
 * `prod`: `LEDGERLINE_CHECKER_USERNAME` and `LEDGERLINE_CHECKER_PASSWORD_HASH`, both required.
 
+### Daily reconciliation report
+
+`application.ReconReportService` builds the daily report of a run from the run, its breaks, its matches and the
+ledger. `GET /api/v1/recon/runs/{id}/report` serves it:
+
+* as JSON (the default);
+* as Markdown (`Accept: text/markdown`), rendered by the pure `domain.recon.ReportMarkdown`;
+* as CSV (`Accept: text/csv`), one row per break.
+
+The report has these sections:
+
+1. **Three-way proof.** 1100 against MockPay's ending balance, 1010 against the `PAID` payouts not yet at the bank,
+   and 1000 against the bank's closing ledger balance. Each row shows the open-break effects that explain the
+   difference. Unexplained = ledger + explained − outside, the same figure as the run's stats and I7 to I9.
+2. **MockPay balance roll-forward.** Starting + activity − payouts = ending.
+3. **Match results per layer.**
+   * L1 counts the deduplicated settlement lines and its R1 matches.
+   * L2 counts the `PAID` payouts and their R2 and R4 matches.
+   * L3 counts the applicable balance invariants I7 to I10, and those that tie.
+   * The auto-match rates are in basis points, rendered as percentages.
+4. **Open breaks by type and age** (business days 0-1, 2-3, 4-7, 8-30, >30).
+5. **Reconciling items.** Captures after the cutoff, payouts in transit, unidentified receipts in suspense, and
+   outstanding claims.
+6. **The ten largest open breaks.**
+7. **Adjustments and write-offs** with their journal entries, proposers and approvers.
+8. **Invariants I1 to I10.**
+9. **Sign-off.**
+
+Markdown money is US dollars with thousands separators. The output is deterministic and does not depend on the
+locale.
+
+**Sign-off** follows the ADR 0007, D10 rule that the preparer and reviewer differ:
+
+* An ADMIN prepares the report of a `COMPLETED` run (`RECON_REPORT_PREPARED`).
+* A different ADMIN reviews it (`RECON_REPORT_REVIEWED`, with the digest). Review renders the Markdown with the
+  sign-off filled in and stores it in `recon_runs.report_markdown`, with its SHA-256 in `report_sha256`.
+* From then on the Markdown is served verbatim, and every representation carries `X-Report-SHA256`.
+* The hash covers the frozen text. The text names the preparer and reviewer but not its own hash.
+
+**The golden test.** `ReconReportGoldenIT` pins the clock and the processor account, then:
+
+1. runs `bad-day`;
+2. delivers the next bank day;
+3. writes off the `AMOUNT_MISMATCH` with four eyes;
+4. signs the report;
+5. compares the normalised Markdown with `src/test/resources/recon/golden/bad-day-report.md`.
+
+With `-Dledgerline.recon.writeSamples=true` it refreshes that golden file instead, and writes these to
+[`docs/samples/`](samples/):
+
+* the normalised report, [`recon-report-bad-day.md`](samples/recon-report-bad-day.md);
+* the raw MockPay settlement CSV and bank-day-1 BAI2 the run reconciled;
+* the same statement as bank CSV.
+
 ### Reconciliation API
 
 Public and rate limited. Starting a scenario and advancing a bank day share the 10 per minute scenario plan with the
@@ -591,6 +645,9 @@ chaos starts; everything else uses the public plan. Both `POST`s need `Idempoten
 | `GET` | `/api/v1/recon/breaks/{id}` | One break with its ledger, processor and bank records, candidates, rules tried and events | `200` |
 | `GET` | `/api/v1/recon/runs/{id}/files/settlement` | The itemized MockPay CSV as received (`text/csv`, `inline`) | `200` |
 | `GET` | `/api/v1/recon/runs/{id}/files/bank` | The current statement as received (BAI2 `text/plain`, CSV `text/csv`, `inline`) | `200` |
+| `GET` | `/api/v1/recon/runs/{id}/report` | The daily report by `Accept`: `application/json` (default), `text/markdown` or `text/csv`; `X-Report-SHA256` once reviewed | `200` |
+| `POST` | `/api/v1/admin/recon/runs/{id}/prepare` | ADMIN: prepare the report of a `COMPLETED` run (needs `Idempotency-Key`) | `200` |
+| `POST` | `/api/v1/admin/recon/runs/{id}/review` | ADMIN other than the preparer: review and freeze the report (needs `Idempotency-Key`) | `200` |
 
 Problems:
 
@@ -602,6 +659,8 @@ Problems:
 | `recon-run-in-progress` | `409` | The run is still `RUNNING`, or another run of the account holds its lock. |
 | `recon-break-not-found` | `404` | The break does not exist. |
 | `recon-bank-day-unavailable` | `409` | The run has no further bank day, or it failed. |
+| `recon-signoff-invalid` | `409` | The report cannot be prepared or reviewed now: the run is not `COMPLETED`, or it was already prepared or reviewed, or not prepared yet. |
+| `recon-four-eyes-violation` | `409` | The approver proposed the resolution, or the reviewer prepared the report. |
 
 A run that has no file yet answers `404` `not-found` on the file endpoints. `allowedResolutionCodes` on a break is
 empty until operator resolution is added.

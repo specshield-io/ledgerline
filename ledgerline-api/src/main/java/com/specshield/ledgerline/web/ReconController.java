@@ -9,6 +9,8 @@ import com.specshield.ledgerline.application.ReconQueryService.BreakDetail;
 import com.specshield.ledgerline.application.ReconQueryService.BreakView;
 import com.specshield.ledgerline.application.ReconQueryService.FileContent;
 import com.specshield.ledgerline.application.ReconQueryService.RunDetail;
+import com.specshield.ledgerline.application.ReconReport;
+import com.specshield.ledgerline.application.ReconReportService;
 import com.specshield.ledgerline.application.ReconRunStore.ReconRun;
 import com.specshield.ledgerline.application.ReconRunStore.RunStatus;
 import com.specshield.ledgerline.application.ReconScenarioService;
@@ -25,6 +27,7 @@ import com.specshield.ledgerline.domain.recon.MatchRule;
 import com.specshield.ledgerline.domain.recon.OwnerTeam;
 import com.specshield.ledgerline.domain.recon.ReconScenario;
 import com.specshield.ledgerline.domain.recon.ReconcilingItem;
+import com.specshield.ledgerline.domain.recon.ReportDocument;
 import com.specshield.ledgerline.domain.recon.ResolutionCode;
 import com.specshield.ledgerline.domain.recon.Severity;
 import io.swagger.v3.oas.annotations.Operation;
@@ -42,12 +45,15 @@ import java.net.URI;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.util.MimeTypeUtils;
+import org.springframework.web.HttpMediaTypeNotAcceptableException;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -71,10 +77,12 @@ public class ReconController {
 
     private final ReconScenarioService scenarios;
     private final ReconQueryService queries;
+    private final ReconReportService reports;
 
-    public ReconController(ReconScenarioService scenarios, ReconQueryService queries) {
+    public ReconController(ReconScenarioService scenarios, ReconQueryService queries, ReconReportService reports) {
         this.scenarios = scenarios;
         this.queries = queries;
+        this.reports = reports;
     }
 
     // ---- DTOs --------------------------------------------------------------------------------------------------
@@ -468,6 +476,46 @@ public class ReconController {
         }
     }
 
+    @Schema(
+            name = "ReconReport",
+            description = "The daily reconciliation report of a run: three-way proof, MockPay roll-forward, match"
+                    + " results, aging, reconciling items, top open breaks, adjustments, invariants and sign-off")
+    public record ReportResponse(
+            ReportDocument.ReportHeader header,
+            List<ReportDocument.ReportProof> proofs,
+            @Schema(nullable = true) ReportDocument.ReportRollForward processorRollForward,
+            List<ReportDocument.ReportLayerResult> matchResults,
+            long autoMatchRateCountBps,
+            long autoMatchRateValueBps,
+            List<ReportDocument.ReportAgingRow> breaksByTypeAndAge,
+
+            @Schema(description = "CAPTURED_AFTER_CUTOFF, IN_TRANSIT, SUSPENSE and CLAIM_OUTSTANDING items")
+            List<ReportDocument.ReportItem> reconcilingItems,
+
+            List<ReportDocument.ReportOpenBreak> topOpenBreaks,
+            List<ReportDocument.ReportAdjustment> adjustments,
+            List<LedgerController.InvariantResultResponse> invariants,
+            ReportDocument.ReportSignOff signOff) {
+
+        static ReportResponse from(ReconReport r) {
+            return new ReportResponse(
+                    r.header(),
+                    r.proofs(),
+                    r.processorRollForward(),
+                    r.matchResults(),
+                    r.autoMatchRateCountBps(),
+                    r.autoMatchRateValueBps(),
+                    r.breaksByTypeAndAge(),
+                    r.reconcilingItems(),
+                    r.topOpenBreaks(),
+                    r.adjustments(),
+                    r.invariants().stream()
+                            .map(LedgerController.InvariantResultResponse::from)
+                            .toList(),
+                    r.signOff());
+        }
+    }
+
     // ---- endpoints ---------------------------------------------------------------------------------------------
 
     @GetMapping("/scenarios")
@@ -666,6 +714,83 @@ public class ReconController {
             content = @Content(mediaType = PROBLEM, schema = @Schema(ref = ProblemTypes.SCHEMA_REF)))
     ResponseEntity<String> reconBankFile(@PathVariable UUID id) {
         return file(queries.bankFile(id));
+    }
+
+    @GetMapping("/runs/{id}/report")
+    @Operation(
+            summary = "The run's daily reconciliation report, as JSON, Markdown or CSV (by Accept)",
+            description = "application/json (the default) is the structured report; text/markdown the readable"
+                    + " report, frozen verbatim once reviewed; text/csv one row per break. A reviewed report carries"
+                    + " the X-Report-SHA256 header: the SHA-256 of its frozen Markdown.")
+    @ApiResponse(
+            responseCode = "200",
+            description = "The report",
+            headers =
+                    @Header(
+                            name = REPORT_SHA_HEADER,
+                            description = "SHA-256 of the frozen Markdown; only once the report is reviewed"),
+            content = {
+                @Content(mediaType = "application/json", schema = @Schema(implementation = ReportResponse.class)),
+                @Content(mediaType = "text/markdown", schema = @Schema(type = "string")),
+                @Content(mediaType = "text/csv", schema = @Schema(type = "string"))
+            })
+    @ApiResponse(
+            responseCode = "404",
+            description = "Unknown run",
+            content = @Content(mediaType = PROBLEM, schema = @Schema(ref = ProblemTypes.SCHEMA_REF)))
+    @ApiResponse(
+            responseCode = "406",
+            description = "None of the three media types is acceptable",
+            content = @Content(mediaType = PROBLEM, schema = @Schema(ref = ProblemTypes.SCHEMA_REF)))
+    ResponseEntity<?> reconReport(
+            @PathVariable UUID id,
+            @Parameter(hidden = true) @RequestHeader(value = HttpHeaders.ACCEPT, required = false) String accept)
+            throws HttpMediaTypeNotAcceptableException {
+        MediaType chosen = chooseReportType(accept);
+        ResponseEntity.BodyBuilder ok = ResponseEntity.ok();
+        reports.lockedSha256(id).ifPresent(sha -> ok.header(REPORT_SHA_HEADER, sha));
+        if (MARKDOWN.equals(chosen)) {
+            return ok.contentType(withUtf8(MARKDOWN)).body(reports.markdown(id));
+        }
+        if (CSV.equals(chosen)) {
+            return ok.contentType(withUtf8(CSV)).body(reports.csv(id));
+        }
+        return ok.contentType(MediaType.APPLICATION_JSON).body(ReportResponse.from(reports.build(id)));
+    }
+
+    static final String REPORT_SHA_HEADER = "X-Report-SHA256";
+    static final MediaType MARKDOWN = MediaType.parseMediaType("text/markdown");
+    static final MediaType CSV = MediaType.parseMediaType("text/csv");
+    static final List<MediaType> REPORT_TYPES = List.of(MediaType.APPLICATION_JSON, MARKDOWN, CSV);
+
+    /** The acceptable report type with the highest quality; JSON when the client accepts anything or says nothing. */
+    static MediaType chooseReportType(String accept) throws HttpMediaTypeNotAcceptableException {
+        if (accept == null || accept.isBlank()) {
+            return MediaType.APPLICATION_JSON;
+        }
+        List<MediaType> requested;
+        try {
+            requested = new java.util.ArrayList<>(MediaType.parseMediaTypes(accept));
+        } catch (org.springframework.http.InvalidMediaTypeException e) {
+            return MediaType.APPLICATION_JSON;
+        }
+        MimeTypeUtils.sortBySpecificity(requested);
+        requested.sort(Comparator.comparingDouble(MediaType::getQualityValue).reversed());
+        for (MediaType wanted : requested) {
+            if (wanted.getQualityValue() <= 0) {
+                continue;
+            }
+            for (MediaType offered : REPORT_TYPES) {
+                if (wanted.includes(offered)) {
+                    return offered;
+                }
+            }
+        }
+        throw new HttpMediaTypeNotAcceptableException(REPORT_TYPES);
+    }
+
+    private static MediaType withUtf8(MediaType type) {
+        return new MediaType(type, java.nio.charset.StandardCharsets.UTF_8);
     }
 
     private static ResponseEntity<String> file(FileContent f) {

@@ -24,6 +24,18 @@ public interface BankStatementStore {
 
     Optional<StoredBankStatement> findStatement(UUID statementId);
 
+    /** What the report shows about a statement. */
+    record StatementHeader(
+            String fileName,
+            BankFormat format,
+            String accountRef,
+            LocalDate asOfDate,
+            Integer asOfModifier,
+            String sha256,
+            Instant receivedAt) {}
+
+    Optional<StatementHeader> statementHeader(UUID statementId);
+
     /** A stored statement as received. */
     record RawStatement(String fileName, BankFormat format, String content) {}
 

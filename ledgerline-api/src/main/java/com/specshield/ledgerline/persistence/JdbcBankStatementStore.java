@@ -144,6 +144,27 @@ public class JdbcBankStatementStore implements BankStatementStore {
     }
 
     @Override
+    public Optional<StatementHeader> statementHeader(UUID statementId) {
+        return jdbc.sql("""
+                        SELECT file_name, format, account_ref, as_of_date, as_of_modifier, raw_sha256, received_at
+                        FROM bank_statements WHERE id = :id
+                        """)
+                .param("id", statementId)
+                .query((rs, n) -> {
+                    int modifier = rs.getInt("as_of_modifier");
+                    return new StatementHeader(
+                            rs.getString("file_name"),
+                            BankFormat.valueOf(rs.getString("format")),
+                            rs.getString("account_ref"),
+                            rs.getObject("as_of_date", LocalDate.class),
+                            rs.wasNull() ? null : modifier,
+                            rs.getString("raw_sha256"),
+                            rs.getTimestamp("received_at").toInstant());
+                })
+                .optional();
+    }
+
+    @Override
     public Optional<RawStatement> rawStatement(UUID statementId) {
         return jdbc.sql("SELECT file_name, format, raw_content FROM bank_statements WHERE id = :id")
                 .param("id", statementId)

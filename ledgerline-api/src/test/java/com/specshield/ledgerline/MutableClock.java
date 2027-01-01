@@ -33,6 +33,10 @@ public final class MutableClock extends Clock {
         now.updateAndGet(t -> t.plus(duration));
     }
 
+    public void set(Instant instant) {
+        now.set(instant);
+    }
+
     public void reset() {
         now.set(START);
     }

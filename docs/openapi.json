@@ -692,6 +692,212 @@
         "tags" : [ "Reconciliation admin" ]
       }
     },
+    "/api/v1/admin/recon/runs/{id}/prepare" : {
+      "post" : {
+        "description" : "The preparer vouches for the report; a different ADMIN then reviews it.",
+        "operationId" : "prepare",
+        "parameters" : [ {
+          "description" : "Unique key for this request (8-128 characters, [A-Za-z0-9_-]); repeating it returns the same answer",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 128,
+            "minLength" : 8,
+            "pattern" : "[A-Za-z0-9_-]+"
+          }
+        }, {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ReconRunDetail"
+                }
+              }
+            },
+            "description" : "The run after the change (or the replayed response)"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Missing Idempotency-Key"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Not signed in"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Not an ADMIN"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Unknown run"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Not in a state to sign (recon-signoff-invalid), or the reviewer prepared it (four eyes)"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Error"
+          }
+        },
+        "security" : [ {
+          "basicAuth" : [ ]
+        } ],
+        "summary" : "Prepare a COMPLETED run's daily report",
+        "tags" : [ "Reconciliation admin" ]
+      }
+    },
+    "/api/v1/admin/recon/runs/{id}/review" : {
+      "post" : {
+        "description" : "Freezes the Markdown report with the sign-off filled in and stores its SHA-256; the report endpoint then serves that text verbatim, with the X-Report-SHA256 header.",
+        "operationId" : "review",
+        "parameters" : [ {
+          "description" : "Unique key for this request (8-128 characters, [A-Za-z0-9_-]); repeating it returns the same answer",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 128,
+            "minLength" : 8,
+            "pattern" : "[A-Za-z0-9_-]+"
+          }
+        }, {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ReconRunDetail"
+                }
+              }
+            },
+            "description" : "The run after the change (or the replayed response)"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Missing Idempotency-Key"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Not signed in"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Not an ADMIN"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Unknown run"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Not in a state to sign (recon-signoff-invalid), or the reviewer prepared it (four eyes)"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Error"
+          }
+        },
+        "security" : [ {
+          "basicAuth" : [ ]
+        } ],
+        "summary" : "Review a prepared report (a different ADMIN than the preparer)",
+        "tags" : [ "Reconciliation admin" ]
+      }
+    },
     "/api/v1/admin/reset" : {
       "post" : {
         "description" : "Truncates orders, inbox, audit log, outbox and the MockPay ledger, then seeds 25 synthetic orders. Same lock as the nightly 03:00 UTC reset; idempotent.",
@@ -2025,6 +2231,81 @@
         "tags" : [ "Reconciliation" ]
       }
     },
+    "/api/v1/recon/runs/{id}/report" : {
+      "get" : {
+        "description" : "application/json (the default) is the structured report; text/markdown the readable report, frozen verbatim once reviewed; text/csv one row per break. A reviewed report carries the X-Report-SHA256 header: the SHA-256 of its frozen Markdown.",
+        "operationId" : "reconReport",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ReconReport"
+                }
+              },
+              "text/csv" : {
+                "schema" : {
+                  "type" : "string"
+                }
+              },
+              "text/markdown" : {
+                "schema" : {
+                  "type" : "string"
+                }
+              }
+            },
+            "description" : "The report",
+            "headers" : {
+              "X-Report-SHA256" : {
+                "description" : "SHA-256 of the frozen Markdown; only once the report is reviewed",
+                "style" : "simple"
+              }
+            }
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Unknown run"
+          },
+          "406" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "None of the three media types is acceptable"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Error"
+          }
+        },
+        "summary" : "The run's daily reconciliation report, as JSON, Markdown or CSV (by Accept)",
+        "tags" : [ "Reconciliation" ]
+      }
+    },
     "/api/v1/recon/scenarios" : {
       "get" : {
         "operationId" : "reconScenarios",
@@ -3316,6 +3597,73 @@
         },
         "required" : [ "note", "version" ]
       },
+      "ReconReport" : {
+        "type" : "object",
+        "description" : "The daily reconciliation report of a run: three-way proof, MockPay roll-forward, match results, aging, reconciling items, top open breaks, adjustments, invariants and sign-off",
+        "properties" : {
+          "adjustments" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ReportAdjustment"
+            }
+          },
+          "autoMatchRateCountBps" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "autoMatchRateValueBps" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "breaksByTypeAndAge" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ReportAgingRow"
+            }
+          },
+          "header" : {
+            "$ref" : "#/components/schemas/ReportHeader"
+          },
+          "invariants" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/InvariantResult"
+            }
+          },
+          "matchResults" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ReportLayerResult"
+            }
+          },
+          "processorRollForward" : {
+            "type" : "null",
+            "$ref" : "#/components/schemas/ReportRollForward"
+          },
+          "proofs" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ReportProof"
+            }
+          },
+          "reconcilingItems" : {
+            "type" : "array",
+            "description" : "CAPTURED_AFTER_CUTOFF, IN_TRANSIT, SUSPENSE and CLAIM_OUTSTANDING items",
+            "items" : {
+              "$ref" : "#/components/schemas/ReportItem"
+            }
+          },
+          "signOff" : {
+            "$ref" : "#/components/schemas/ReportSignOff"
+          },
+          "topOpenBreaks" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ReportOpenBreak"
+            }
+          }
+        }
+      },
       "ReconRuleAttempt" : {
         "type" : "object",
         "properties" : {
@@ -3513,6 +3861,326 @@
             "enum" : [ "CAPTURED_AFTER_CUTOFF", "IN_TRANSIT" ]
           },
           "ref" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ReportAdjustment" : {
+        "type" : "object",
+        "properties" : {
+          "amountMinor" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "approvedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "approvedBy" : {
+            "type" : "string"
+          },
+          "breakId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "entryId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "entryType" : {
+            "type" : "string",
+            "enum" : [ "OPENING_BALANCE", "CAPTURE", "REFUND", "DISPUTE", "FEE_ADJUSTMENT", "PAYOUT", "PAYOUT_REVERSAL", "BANK_DEPOSIT", "BANK_FEE", "UNIDENTIFIED_RECEIPT", "WRITE_OFF", "REVERSAL" ]
+          },
+          "proposedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "proposedBy" : {
+            "type" : "string"
+          },
+          "resolutionCode" : {
+            "type" : "string",
+            "enum" : [ "MATCHED_MANUALLY", "MATCHED_LATE", "BOOKED_ADJUSTMENT", "WRITE_OFF", "PSP_ERROR_CLAIMED", "BANK_ERROR_CLAIMED", "DUPLICATE_IGNORED" ]
+          },
+          "type" : {
+            "type" : "string",
+            "enum" : [ "MISSING_IN_LEDGER", "MISSING_AT_PROCESSOR", "AMOUNT_MISMATCH", "FEE_MISMATCH", "REFUND_NOT_BOOKED", "DISPUTE_NOT_BOOKED", "PAYOUT_REVERSAL_NOT_BOOKED", "DUPLICATE_SETTLEMENT_LINE", "PAYOUT_NETTING_DIFFERENCE", "PAYOUT_IN_TRANSIT", "PAYOUT_OVERDUE", "PAYOUT_AMOUNT_MISMATCH", "AMBIGUOUS_MATCH", "UNEXPECTED_BANK_CREDIT", "UNEXPECTED_BANK_DEBIT", "CLEARING_NOT_EXPLAINED", "CASH_VARIANCE", "SUSPENSE_AGED" ]
+          }
+        }
+      },
+      "ReportAgingRow" : {
+        "type" : "object",
+        "properties" : {
+          "days0to1" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "days2to3" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "days4to7" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "days8to30" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "over30" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "type" : {
+            "type" : "string",
+            "enum" : [ "MISSING_IN_LEDGER", "MISSING_AT_PROCESSOR", "AMOUNT_MISMATCH", "FEE_MISMATCH", "REFUND_NOT_BOOKED", "DISPUTE_NOT_BOOKED", "PAYOUT_REVERSAL_NOT_BOOKED", "DUPLICATE_SETTLEMENT_LINE", "PAYOUT_NETTING_DIFFERENCE", "PAYOUT_IN_TRANSIT", "PAYOUT_OVERDUE", "PAYOUT_AMOUNT_MISMATCH", "AMBIGUOUS_MATCH", "UNEXPECTED_BANK_CREDIT", "UNEXPECTED_BANK_DEBIT", "CLEARING_NOT_EXPLAINED", "CASH_VARIANCE", "SUSPENSE_AGED" ]
+          }
+        }
+      },
+      "ReportBankFileRef" : {
+        "type" : "object",
+        "properties" : {
+          "accountRef" : {
+            "type" : "string"
+          },
+          "asOfDate" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "asOfModifier" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "format" : {
+            "type" : "string",
+            "enum" : [ "BAI2", "CSV" ]
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "receivedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "sha256" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ReportFileRef" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string"
+          },
+          "receivedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "sha256" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ReportHeader" : {
+        "type" : "object",
+        "properties" : {
+          "bankFile" : {
+            "$ref" : "#/components/schemas/ReportBankFileRef"
+          },
+          "businessDate" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "generatedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "processorAccountId" : {
+            "type" : "string"
+          },
+          "runId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "scenario" : {
+            "type" : "string"
+          },
+          "settlementFile" : {
+            "$ref" : "#/components/schemas/ReportFileRef"
+          },
+          "status" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ReportItem" : {
+        "type" : "object",
+        "properties" : {
+          "amountMinor" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "expectedBy" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "kind" : {
+            "type" : "string"
+          },
+          "ref" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ReportLayerResult" : {
+        "type" : "object",
+        "properties" : {
+          "autoMatchedCount" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "autoMatchedMinor" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "eligibleCount" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "layer" : {
+            "type" : "string",
+            "enum" : [ "L1", "L2", "L3" ]
+          },
+          "manualCount" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "openBreakCount" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "openBreakMinor" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "ReportOpenBreak" : {
+        "type" : "object",
+        "properties" : {
+          "ageBusinessDays" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "amountMinor" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "ref" : {
+            "type" : "string"
+          },
+          "severity" : {
+            "type" : "string",
+            "enum" : [ "SEV1", "SEV2", "SEV3", "SEV4" ]
+          },
+          "slaDueAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "OPEN", "IN_TRANSIT", "INVESTIGATING", "PENDING_APPROVAL", "RESOLVED", "AUTO_CLEARED", "WRITTEN_OFF" ]
+          },
+          "type" : {
+            "type" : "string",
+            "enum" : [ "MISSING_IN_LEDGER", "MISSING_AT_PROCESSOR", "AMOUNT_MISMATCH", "FEE_MISMATCH", "REFUND_NOT_BOOKED", "DISPUTE_NOT_BOOKED", "PAYOUT_REVERSAL_NOT_BOOKED", "DUPLICATE_SETTLEMENT_LINE", "PAYOUT_NETTING_DIFFERENCE", "PAYOUT_IN_TRANSIT", "PAYOUT_OVERDUE", "PAYOUT_AMOUNT_MISMATCH", "AMBIGUOUS_MATCH", "UNEXPECTED_BANK_CREDIT", "UNEXPECTED_BANK_DEBIT", "CLEARING_NOT_EXPLAINED", "CASH_VARIANCE", "SUSPENSE_AGED" ]
+          }
+        }
+      },
+      "ReportProof" : {
+        "type" : "object",
+        "properties" : {
+          "accountCode" : {
+            "type" : "string"
+          },
+          "explainedByOpenBreaksMinor" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "externalLabel" : {
+            "type" : "string"
+          },
+          "externalMinor" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "ledgerBalanceMinor" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "openBreakCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "unexplainedMinor" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "ReportRollForward" : {
+        "type" : "object",
+        "properties" : {
+          "activityMinor" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "endingMinor" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "identityHolds" : {
+            "type" : "boolean"
+          },
+          "payoutsMinor" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "startingMinor" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "ReportSignOff" : {
+        "type" : "object",
+        "properties" : {
+          "locked" : {
+            "type" : "boolean"
+          },
+          "preparedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "preparedBy" : {
+            "type" : "string"
+          },
+          "reportSha256" : {
+            "type" : "string"
+          },
+          "reviewedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "reviewedBy" : {
             "type" : "string"
           }
         }

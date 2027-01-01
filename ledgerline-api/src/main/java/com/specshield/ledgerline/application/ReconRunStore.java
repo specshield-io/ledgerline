@@ -53,6 +53,18 @@ public interface ReconRunStore {
 
     Optional<Signoff> findSignoff(UUID runId);
 
+    /** The report frozen at review, if the run has been reviewed. */
+    Optional<String> reportMarkdown(UUID runId);
+
+    /** Records the preparer of a COMPLETED, unprepared run; false when the run is not in that state. */
+    boolean prepare(UUID runId, String preparedBy, Instant at);
+
+    /**
+     * Records the reviewer and freezes the report with its SHA-256; false unless the run is prepared, not yet reviewed,
+     * and prepared by someone else.
+     */
+    boolean review(UUID runId, String reviewedBy, Instant at, String markdown, String sha256);
+
     /** Adds or replaces these keys of the run's stats and keeps the others. */
     void mergeStats(UUID runId, Map<String, Long> stats);
 

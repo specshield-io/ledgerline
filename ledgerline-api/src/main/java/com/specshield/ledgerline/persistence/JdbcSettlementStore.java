@@ -5,6 +5,7 @@ import com.specshield.ledgerline.domain.Money;
 import com.specshield.ledgerline.domain.OrderIds;
 import com.specshield.ledgerline.domain.recon.PayoutStatus;
 import com.specshield.ledgerline.domain.recon.ReportingCategory;
+import com.specshield.ledgerline.domain.recon.SettlementBalanceSummary;
 import com.specshield.ledgerline.domain.recon.SettlementFile;
 import com.specshield.ledgerline.domain.recon.SettlementLine;
 import com.specshield.ledgerline.domain.recon.SettlementPayout;
@@ -143,6 +144,26 @@ public class JdbcSettlementStore implements SettlementStore {
                     .update();
         }
         return id;
+    }
+
+    @Override
+    public Optional<FileHeader> fileHeader(UUID fileId) {
+        return jdbc.sql("""
+                        SELECT file_name, raw_sha256, received_at, starting_balance_minor, activity_minor,
+                            payouts_minor, ending_balance_minor
+                        FROM settlement_files WHERE id = :id
+                        """)
+                .param("id", fileId)
+                .query((rs, n) -> new FileHeader(
+                        rs.getString("file_name"),
+                        rs.getString("raw_sha256"),
+                        rs.getTimestamp("received_at").toInstant(),
+                        new SettlementBalanceSummary(
+                                rs.getLong("starting_balance_minor"),
+                                rs.getLong("activity_minor"),
+                                rs.getLong("payouts_minor"),
+                                rs.getLong("ending_balance_minor"))))
+                .optional();
     }
 
     @Override

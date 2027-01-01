@@ -2,6 +2,7 @@ package com.specshield.ledgerline.web;
 
 import com.specshield.ledgerline.application.BreakQueueService;
 import com.specshield.ledgerline.application.ReconQueryService;
+import com.specshield.ledgerline.application.ReconReportService;
 import com.specshield.ledgerline.domain.recon.OwnerTeam;
 import com.specshield.ledgerline.domain.recon.ResolutionCode;
 import com.specshield.ledgerline.web.ReconController.BreakDetailResponse;
@@ -20,6 +21,7 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
 import java.security.Principal;
+import java.util.UUID;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -43,10 +45,12 @@ public class ReconAdminController {
 
     private final BreakQueueService queue;
     private final ReconQueryService queries;
+    private final ReconReportService reports;
 
-    public ReconAdminController(BreakQueueService queue, ReconQueryService queries) {
+    public ReconAdminController(BreakQueueService queue, ReconQueryService queries, ReconReportService reports) {
         this.queue = queue;
         this.queries = queries;
+        this.reports = reports;
     }
 
     @Schema(name = "ReconAssignRequest")
@@ -176,6 +180,55 @@ public class ReconAdminController {
         return detail(id);
     }
 
+    @PostMapping("/runs/{id}/prepare")
+    @Operation(
+            summary = "Prepare a COMPLETED run's daily report",
+            description = "The preparer vouches for the report; a different ADMIN then reviews it.")
+    @ApiResponse(
+            responseCode = "200",
+            description = "The run after the change (or the replayed response)",
+            content =
+                    @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(implementation = ReconController.RunDetailResponse.class)))
+    @RunErrors
+    ReconController.RunDetailResponse prepare(
+            @Parameter(in = ParameterIn.HEADER, required = true, description = KEY)
+                    @RequestHeader(IdempotencyFilter.HEADER)
+                    @Size(min = 8, max = 128)
+                    @Pattern(regexp = "[A-Za-z0-9_-]+")
+                    String idempotencyKey,
+            Principal principal,
+            @PathVariable UUID id) {
+        reports.prepare(id, actor(principal));
+        return ReconController.RunDetailResponse.from(queries.detail(id));
+    }
+
+    @PostMapping("/runs/{id}/review")
+    @Operation(
+            summary = "Review a prepared report (a different ADMIN than the preparer)",
+            description = "Freezes the Markdown report with the sign-off filled in and stores its SHA-256; the report"
+                    + " endpoint then serves that text verbatim, with the X-Report-SHA256 header.")
+    @ApiResponse(
+            responseCode = "200",
+            description = "The run after the change (or the replayed response)",
+            content =
+                    @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(implementation = ReconController.RunDetailResponse.class)))
+    @RunErrors
+    ReconController.RunDetailResponse review(
+            @Parameter(in = ParameterIn.HEADER, required = true, description = KEY)
+                    @RequestHeader(IdempotencyFilter.HEADER)
+                    @Size(min = 8, max = 128)
+                    @Pattern(regexp = "[A-Za-z0-9_-]+")
+                    String idempotencyKey,
+            Principal principal,
+            @PathVariable UUID id) {
+        reports.review(id, actor(principal));
+        return ReconController.RunDetailResponse.from(queries.detail(id));
+    }
+
     private static final String KEY =
             "Unique key for this request (8-128 characters, [A-Za-z0-9_-]); repeating it returns the same answer";
 
@@ -211,4 +264,29 @@ public class ReconAdminController {
             description = "Transition not allowed, stale version, or the approver proposed it (four eyes)",
             content = @Content(mediaType = PROBLEM, schema = @Schema(ref = ProblemTypes.SCHEMA_REF)))
     @interface StandardErrors {}
+
+    /** The error answers the report sign-off actions share. */
+    @java.lang.annotation.Retention(java.lang.annotation.RetentionPolicy.RUNTIME)
+    @java.lang.annotation.Target(java.lang.annotation.ElementType.METHOD)
+    @ApiResponse(
+            responseCode = "400",
+            description = "Missing Idempotency-Key",
+            content = @Content(mediaType = PROBLEM, schema = @Schema(ref = ProblemTypes.SCHEMA_REF)))
+    @ApiResponse(
+            responseCode = "401",
+            description = "Not signed in",
+            content = @Content(mediaType = PROBLEM, schema = @Schema(ref = ProblemTypes.SCHEMA_REF)))
+    @ApiResponse(
+            responseCode = "403",
+            description = "Not an ADMIN",
+            content = @Content(mediaType = PROBLEM, schema = @Schema(ref = ProblemTypes.SCHEMA_REF)))
+    @ApiResponse(
+            responseCode = "404",
+            description = "Unknown run",
+            content = @Content(mediaType = PROBLEM, schema = @Schema(ref = ProblemTypes.SCHEMA_REF)))
+    @ApiResponse(
+            responseCode = "409",
+            description = "Not in a state to sign (recon-signoff-invalid), or the reviewer prepared it (four eyes)",
+            content = @Content(mediaType = PROBLEM, schema = @Schema(ref = ProblemTypes.SCHEMA_REF)))
+    @interface RunErrors {}
 }

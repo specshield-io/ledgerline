@@ -114,17 +114,7 @@ class ReconScenarioServiceTest {
             ledger,
             ReconSamples.calendar(),
             ReconSamples.properties(),
-            new java.util.random.RandomGenerator() {
-                @Override
-                public long nextLong() {
-                    return 42;
-                }
-
-                @Override
-                public int nextInt() {
-                    return 42;
-                }
-            },
+            () -> ACCT,
             new Inline());
 
     final GeneratedSettlement files = new GeneratedSettlement("s.csv", "itemized", "balance");

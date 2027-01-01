@@ -1,5 +1,6 @@
 package com.specshield.ledgerline.application;
 
+import com.specshield.ledgerline.domain.recon.SettlementBalanceSummary;
 import com.specshield.ledgerline.domain.recon.SettlementFile;
 import com.specshield.ledgerline.domain.recon.SettlementLine;
 import com.specshield.ledgerline.domain.recon.SettlementPayout;
@@ -17,6 +18,11 @@ public interface SettlementStore {
             UUID id, String processorAccountId, LocalDate businessDate, Instant receivedAt, long endingBalanceMinor) {}
 
     Optional<StoredSettlementFile> findFile(UUID fileId);
+
+    /** What the report shows about a file: its name, digest, arrival and MockPay's balance summary. */
+    record FileHeader(String fileName, String sha256, Instant receivedAt, SettlementBalanceSummary summary) {}
+
+    Optional<FileHeader> fileHeader(UUID fileId);
 
     /** A stored file as received. */
     record RawFile(String fileName, String content) {}

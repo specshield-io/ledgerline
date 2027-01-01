@@ -13,12 +13,9 @@ import com.specshield.ledgerline.domain.recon.BusinessCalendar;
 import com.specshield.ledgerline.domain.recon.ReconScenario;
 import com.specshield.ledgerline.domain.recon.ScenarioDataset;
 import com.specshield.ledgerline.domain.recon.ScenarioDatasets;
-import java.security.SecureRandom;
-import java.util.HexFormat;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import java.util.random.RandomGenerator;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
@@ -53,7 +50,7 @@ public class ReconScenarioService {
     private final LedgerService ledger;
     private final BusinessCalendar calendar;
     private final ReconProperties properties;
-    private final RandomGenerator random;
+    private final ReconAccountIds accountIds;
     private final ExecutorService executor;
 
     @Autowired
@@ -68,7 +65,8 @@ public class ReconScenarioService {
             BankStatementStore statements,
             LedgerService ledger,
             BusinessCalendar calendar,
-            ReconProperties properties) {
+            ReconProperties properties,
+            ReconAccountIds accountIds) {
         this(
                 settlementSources,
                 bankSources,
@@ -81,7 +79,7 @@ public class ReconScenarioService {
                 ledger,
                 calendar,
                 properties,
-                new SecureRandom(),
+                accountIds,
                 Executors.newVirtualThreadPerTaskExecutor());
     }
 
@@ -97,7 +95,7 @@ public class ReconScenarioService {
             LedgerService ledger,
             BusinessCalendar calendar,
             ReconProperties properties,
-            RandomGenerator random,
+            ReconAccountIds accountIds,
             ExecutorService executor) {
         this.settlementSources = settlementSources;
         this.bankSources = bankSources;
@@ -110,7 +108,7 @@ public class ReconScenarioService {
         this.ledger = ledger;
         this.calendar = calendar;
         this.properties = properties;
-        this.random = random;
+        this.accountIds = accountIds;
         this.executor = executor;
     }
 
@@ -145,7 +143,7 @@ public class ReconScenarioService {
                             + " deployment.");
         }
         BankFormat format = bankFormat == null ? properties.bankFormat() : bankFormat;
-        String account = "mp_acct_" + HexFormat.of().toHexDigits(random.nextInt());
+        String account = accountIds.next();
         UUID runId = recon.createRun(account, properties.demoBusinessDate(), slug, actor);
         executor.submit(() -> prepareAndExecute(runId, scenario, account, format, settlement, bank));
         return new RunAccepted(runId, slug, account, RunStatus.RUNNING);

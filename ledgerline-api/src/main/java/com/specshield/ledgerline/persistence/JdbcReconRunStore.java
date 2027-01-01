@@ -119,6 +119,43 @@ public class JdbcReconRunStore implements ReconRunStore, BreakStore {
     }
 
     @Override
+    public Optional<String> reportMarkdown(UUID runId) {
+        return jdbc.sql("SELECT report_markdown FROM recon_runs WHERE id = :id AND report_markdown IS NOT NULL")
+                .param("id", runId)
+                .query(String.class)
+                .optional();
+    }
+
+    @Override
+    public boolean prepare(UUID runId, String preparedBy, Instant at) {
+        return jdbc.sql("""
+                        UPDATE recon_runs SET prepared_by = :by, prepared_at = :at
+                        WHERE id = :id AND status = 'COMPLETED' AND prepared_by IS NULL
+                        """)
+                        .param("by", preparedBy)
+                        .param("at", Timestamp.from(at))
+                        .param("id", runId)
+                        .update()
+                == 1;
+    }
+
+    @Override
+    public boolean review(UUID runId, String reviewedBy, Instant at, String markdown, String sha256) {
+        return jdbc.sql("""
+                        UPDATE recon_runs SET reviewed_by = :by, reviewed_at = :at, report_markdown = :markdown,
+                            report_sha256 = :sha
+                        WHERE id = :id AND prepared_by IS NOT NULL AND reviewed_by IS NULL AND prepared_by <> :by
+                        """)
+                        .param("by", reviewedBy)
+                        .param("at", Timestamp.from(at))
+                        .param("markdown", markdown)
+                        .param("sha", sha256)
+                        .param("id", runId)
+                        .update()
+                == 1;
+    }
+
+    @Override
     public void mergeStats(UUID runId, Map<String, Long> stats) {
         jdbc.sql("UPDATE recon_runs SET stats = stats || CAST(:stats AS jsonb) WHERE id = :id")
                 .param("stats", json.writeValueAsString(stats))

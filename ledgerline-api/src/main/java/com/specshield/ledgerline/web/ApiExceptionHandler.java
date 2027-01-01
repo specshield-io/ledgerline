@@ -9,6 +9,7 @@ import com.specshield.ledgerline.application.ReconBreakNotFoundException;
 import com.specshield.ledgerline.application.ReconFileNotFoundException;
 import com.specshield.ledgerline.application.ReconRunInProgressException;
 import com.specshield.ledgerline.application.ReconRunNotFoundException;
+import com.specshield.ledgerline.application.ReconSignoffInvalidException;
 import com.specshield.ledgerline.application.ReconUnavailableException;
 import com.specshield.ledgerline.chaos.ChaosExceptions;
 import com.specshield.ledgerline.domain.IllegalTransitionException;
@@ -155,6 +156,16 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
                 request);
     }
 
+    @ExceptionHandler(ReconSignoffInvalidException.class)
+    ResponseEntity<ProblemDetail> reconSignoffInvalid(ReconSignoffInvalidException e, HttpServletRequest request) {
+        return respond(
+                HttpStatus.CONFLICT,
+                ProblemTypes.RECON_SIGNOFF_INVALID,
+                "Sign-off not allowed",
+                e.getMessage(),
+                request);
+    }
+
     @ExceptionHandler(BreakTransitionException.class)
     ResponseEntity<ProblemDetail> breakTransitionInvalid(BreakTransitionException e, HttpServletRequest request) {
         return respond(
@@ -168,11 +179,7 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(FourEyesViolationException.class)
     ResponseEntity<ProblemDetail> fourEyesViolation(FourEyesViolationException e, HttpServletRequest request) {
         return respond(
-                HttpStatus.CONFLICT,
-                ProblemTypes.RECON_FOUR_EYES_VIOLATION,
-                "Four-eyes rule",
-                "approver must differ from proposer",
-                request);
+                HttpStatus.CONFLICT, ProblemTypes.RECON_FOUR_EYES_VIOLATION, "Four-eyes rule", e.getMessage(), request);
     }
 
     /** A run that has no such file yet: the generic not-found problem, as for an unknown path. */
