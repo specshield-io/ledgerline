@@ -290,6 +290,25 @@ metric counters (`/api/v1/stats` counts since the instance started).
 Three-way reconciliation ([reference](reference.md#ledger-and-reconciliation)) runs on demand: a scenario start or
 **Advance bank day** in the console, or the matching `POST`s under `/api/v1/recon`. All data is synthetic.
 
+### Smoke test after a deploy
+
+```bash
+scripts/recon-smoke.sh https://<host>
+```
+
+The script:
+
+1. checks health;
+2. checks that the 13 scenarios are listed;
+3. starts one `clean-day` run (its only `POST`);
+4. waits up to 60 s for `COMPLETED`;
+5. checks that there are no open breaks, no unexplained cash and no failed invariant;
+6. checks that the Markdown report says "Synthetic demo data".
+
+It exits non-zero and names the failed check. A `404` or `503` on the scenarios means the `demo` profile (and with it
+`ledgerline.recon.enabled`) is not active. The synthetic-check workflow runs the same script every 30 minutes
+against `LEDGERLINE_PUBLIC_URL`, next to LL-E01.
+
 ### A run stays `RUNNING`
 
 Runs of one processor account are serialised by the ShedLock lock `recon-run-<account>`, held for at most 2 minutes

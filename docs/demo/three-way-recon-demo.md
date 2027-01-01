@@ -40,6 +40,22 @@ pinned.
 
 5. **Tabs to have open** in the admin profile: the console on `/recon`, and a terminal for the last segment.
 
+## Recording
+
+A checklist for the take. Nothing here is recorded automatically.
+
+- [ ] **Screen:** 1920 × 1080, browser at 110% zoom. Light theme for the main take; dark theme only for b-roll.
+- [ ] **Two browser profiles** open on the live URL, one signed in as the admin and one as the checker. Sign in after
+      loading `/recon` and before opening any break.
+- [ ] **Smoke first:** `scripts/recon-smoke.sh https://<LEDGERLINE_HOST>` passes.
+- [ ] **Reset the data** just before the take ([Setup](#setup), step 4). Then sign both profiles in again, because a
+      reload signs them out.
+- [ ] **Show the URL bar**, so the viewer sees the live app and the `?view=&run=&break=` links.
+- [ ] **One pass:** record [the 7-minute version](#the-7-minute-version) in a single take. Cut
+      [the 2-minute version](#the-2-minute-version) from it afterwards instead of recording it separately.
+- [ ] **Captions on**, from the "Say" lines.
+- [ ] **Upload as unlisted**, then add both links to the README next to the existing walkthrough link.
+
 ## The 2-minute version
 
 | Time | Click | Say |
